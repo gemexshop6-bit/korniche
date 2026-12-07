@@ -266,6 +266,8 @@ sun.shadow.bias = -0.0006;
 scene.add(sun);
 const hemi = new THREE.HemisphereLight(0xcfe0ee, 0x54504a, 0.5);
 scene.add(hemi);
+const fillAmb = new THREE.AmbientLight(0x2b3a55, 0);
+scene.add(fillAmb);
 // ---------------------------------------------------------------- ليل إسكندرية
 const NIGHT = { on: true };
 function applyNight(on) {
@@ -1905,15 +1907,15 @@ function buildPools() {
   const c = document.createElement('canvas'); c.width = 128; c.height = 128;
   const g2 = c.getContext('2d');
   const grd = g2.createRadialGradient(64, 64, 2, 64, 64, 64);
-  grd.addColorStop(0, 'rgba(255,205,145,0.95)');
-  grd.addColorStop(0.4, 'rgba(255,178,105,0.42)');
-  grd.addColorStop(1, 'rgba(255,150,70,0)');
+  grd.addColorStop(0, 'rgba(255,214,158,1.0)');
+  grd.addColorStop(0.45, 'rgba(255,186,112,0.55)');
+  grd.addColorStop(1, 'rgba(255,148,66,0)');
   g2.fillStyle = grd; g2.fillRect(0, 0, 128, 128);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
   const geos = [];
   for (const nl of NIGHTLIGHTS) {
     if (nl.l.position.y > 9) continue;
-    const gg = new THREE.PlaneGeometry(13, 13);
+    const gg = new THREE.PlaneGeometry(17, 17);
     gg.rotateX(-Math.PI / 2);
     gg.translate(nl.l.position.x, 0.035, nl.l.position.z);
     geos.push(gg);
@@ -1930,9 +1932,9 @@ function buildPools() {
 }
 
 const PRESETS = {
-  low:  { pr: 0.62, fogNear: 55,  fogFar: 420,  lights: 0,  shadows: false, env: false, bake: 0x1d1309, exposure: 0.74 },
-  mid:  { pr: 1.0,  fogNear: 160, fogFar: 900,  lights: 3,  shadows: false, env: true,  bake: 0x000000, exposure: 0.52 },
-  high: { pr: 1.4,  fogNear: 240, fogFar: 1100, lights: 99, shadows: true,  env: true,  bake: 0x000000, exposure: 0.52 },
+  low:  { pr: 0.62, fogNear: 14,  fogFar: 400,  lights: 0,  shadows: false, env: false, bake: 0x261c0f, exposure: 0.80, fill: 0.85, hemi: 0.66 },
+  mid:  { pr: 1.0,  fogNear: 160, fogFar: 900,  lights: 3,  shadows: false, env: true,  bake: 0x000000, exposure: 0.52, fill: 0, hemi: 0.38 },
+  high: { pr: 1.4,  fogNear: 240, fogFar: 1100, lights: 99, shadows: true,  env: true,  bake: 0x000000, exposure: 0.52, fill: 0, hemi: 0.38 },
 };
 const QUALITY = { level: 'low', pr: 1, lights: 0, shadows: false, fogFar: 420 };
 const _MATS = [];
@@ -1979,6 +1981,8 @@ function applyPreset(name) {
     if (r.m.emissive.getHex() !== P.bake) { r.m.emissive.setHex(P.bake); r.m.needsUpdate = true; }
   }
   QUALITY.bake = P.bake;
+  fillAmb.intensity = P.fill || 0;
+  hemi.intensity = P.hemi || 0.38;
   try { localStorage.setItem('korniche.quality', p); } catch (e) {}
   window.__qlevel = p;
   syncSettingsUI();
