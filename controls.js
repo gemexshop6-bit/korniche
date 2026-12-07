@@ -121,3 +121,67 @@ export function turnToward(current, target, dt, rate) {
   while (diff < -Math.PI) diff += Math.PI * 2;
   return current + diff * Math.min(1, dt * rate);
 }
+
+// ---------- قياس باطن الرجل الحقيقي من الـ skinned mesh ----------
+// بيختار الرؤوس اللي بتتحرك مع عظام القدم وبيحسب أقل نقطة فيهم في العالم كل فريم
+export function createSoleProbe(root, THREE, { boneMatch = ['foot', 'toe'], perMesh = 260 } = {}) {
+  const probes = [];
+  root.updateMatrixWorld(true);
+  root.traverse((o) => {
+    if (!o.isSkinnedMesh) return;
+    const g = o.geometry;
+    const pos = g.attributes.position, si = g.attributes.skinIndex, sw = g.attributes.skinWeight;
+    if (!pos || !si || !sw) return;
+    const idx = new Set();
+    o.skeleton.bones.forEach((b, i) => {
+      const n = (b.name || '').toLowerCase();
+      if (boneMatch.some((m) => n.includes(m))) idx.add(i);
+    });
+    if (!idx.size) return;
+    const verts = [];
+    for (let v = 0; v < pos.count && verts.length < perMesh; v++) {
+      for (let k = 0; k < 4; k++) {
+        const w = sw.getComponent(v, k);
+        if (w > 0 && idx.has(si.getComponent(v, k))) { verts.push(v); break; }
+      }
+    }
+    if (verts.length) probes.push({ mesh: o, verts });
+  });
+  const acc = new Float64Array(16);
+  const ap = (e, x, y, z, out) => {
+    out.x = e[0] * x + e[4] * y + e[8] * z + e[12];
+    out.y = e[1] * x + e[5] * y + e[9] * z + e[13];
+    out.z = e[2] * x + e[6] * y + e[10] * z + e[14];
+    return out;
+  };
+  const a = { x: 0, y: 0, z: 0 }, b = { x: 0, y: 0, z: 0 }, c = { x: 0, y: 0, z: 0 }, d = { x: 0, y: 0, z: 0 };
+  return {
+    meshes: probes.length,
+    verts: probes.reduce((n, p) => n + p.verts.length, 0),
+    lowestY() {
+      let min = Infinity;
+      for (const { mesh, verts } of probes) {
+        const skel = mesh.skeleton;
+        if (!skel || !skel.boneMatrices) continue;
+        const bm = skel.boneMatrices, bind = mesh.bindMatrix.elements, bindInv = mesh.bindMatrixInverse.elements, mw = mesh.matrixWorld.elements;
+        const g = mesh.geometry, pos = g.attributes.position, si = g.attributes.skinIndex, sw = g.attributes.skinWeight;
+        for (let i = 0; i < verts.length; i++) {
+          const v = verts[i];
+          acc.fill(0);
+          for (let k = 0; k < 4; k++) {
+            const w = sw.getComponent(v, k);
+            if (!w) continue;
+            const o16 = si.getComponent(v, k) * 16;
+            for (let j = 0; j < 16; j++) acc[j] += bm[o16 + j] * w;
+          }
+          ap(bind, pos.getX(v), pos.getY(v), pos.getZ(v), a);
+          ap(acc, a.x, a.y, a.z, b);
+          ap(bindInv, b.x, b.y, b.z, c);
+          ap(mw, c.x, c.y, c.z, d);
+          if (d.y < min) min = d.y;
+        }
+      }
+      return min === Infinity ? null : min;
+    }
+  };
+}
