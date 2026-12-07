@@ -719,7 +719,8 @@ function walker(x, z, rotY, recIdx, phase, speedAmp) {
 
 
 // ------------------------------------------------------------------ شخص حقيقي + حركات مسروقة من Xbot
-const avatarRec = await gltfLoader.loadAsync('assets/human/human-avatar.glb');
+const HERO = new URLSearchParams(location.search).get('hero');
+const avatarRec = await gltfLoader.loadAsync(HERO === 'rpm' ? 'assets/human/human-avatar.glb' : 'assets/human/man-45k.glb');
 const player = avatarRec.scene;
 player.traverse((o) => {
   if (!o.isMesh) return;
@@ -739,7 +740,14 @@ player.traverse((o) => {
   m.metalness = 0.0;
   m.needsUpdate = true;
 });
-player.position.set(-71, 0.3, -13.5);
+player.updateMatrixWorld(true);
+const bbH = new THREE.Box3().setFromObject(player);
+const hh = bbH.max.y - bbH.min.y;
+console.log('MODEL height raw', hh.toFixed(3), 'scale', player.scale.x);
+if (hh > 0.0001) player.scale.multiplyScalar(1.78 / hh);
+player.updateMatrixWorld(true);
+const bb2 = new THREE.Box3().setFromObject(player);
+player.position.set(-71, 0.3 - bb2.min.y, -13.5);
 player.rotation.y = Math.PI / 2;
 scene.add(player);
 window.__player = player;
@@ -771,7 +779,28 @@ let targetSkin = null, sourceSkin = null;
 player.traverse((o) => { if (!targetSkin && o.isSkinnedMesh) targetSkin = o; });
 if (srcRoot) srcRoot.traverse((o) => { if (!sourceSkin && o.isSkinnedMesh) sourceSkin = o; });
 
-for (const name of ['idle', 'walk', 'run']) {
+const ownWalk = avatarRec.animations.find((c) => c.name.toLowerCase() === 'walk');
+const ownRun = avatarRec.animations.find((c) => c.name.toLowerCase() === 'run');
+if (ownWalk && ownRun) {
+  for (const pair of [['walk', ownWalk], ['run', ownRun]]) {
+    const a = mixer.clipAction(pair[1]);
+    a.setLoop(THREE.LoopRepeat);
+    a.play();
+    a.setEffectiveWeight(0);
+    actions[pair[0]] = a;
+  }
+  const holdClip = ownWalk.clone();
+  holdClip.name = 'idle_hold';
+  const ia = mixer.clipAction(holdClip);
+  ia.setLoop(THREE.LoopRepeat);
+  ia.play();
+  ia.paused = true;
+  ia.time = 0.2;
+  ia.setEffectiveWeight(1);
+  actions.idle = ia;
+  console.log('locomotion: own clips + held idle');
+}
+for (const name of []) {
   const src = xbotRec && xbotRec.animations.find((c) => c.name.toLowerCase() === name);
   if (!src) continue;
   let out = null;
@@ -784,6 +813,7 @@ for (const name of ['idle', 'walk', 'run']) {
     });
   } catch (e) { out = null; console.log('retarget fail', name, e && e.message); }
   if (out && out.tracks.length) {
+    out.tracks = out.tracks.filter((t) => !t.name.endsWith('.position'));
     const a = mixer.clipAction(out);
     a.setLoop(THREE.LoopRepeat);
     a.play();
@@ -1020,12 +1050,20 @@ window.__playOnce = playOnce;
 if (actions.idle) { actions.idle.enabled = true; actions.idle.setEffectiveWeight(1); }
 setWeights(0, 0);
 if (actions.idle) actions.idle.setEffectiveWeight(1);
+mixer.update(0.033);
+player.updateMatrixWorld(true);
+const hipsBone = targetBones.Hips || targetBones.hips;
+if (hipsBone) {
+  const hp = new THREE.Vector3().setFromMatrixPosition(hipsBone.matrixWorld);
+  player.position.y += (0.95 - hp.y);
+  console.log('GROUND hipsY', hp.y.toFixed(3), '-> playerY', player.position.y.toFixed(3));
+}
 
 // ------------------------------------------------------------------ كاميرا شخص ثالث
 const cam = new THREE.PerspectiveCamera(55, W / H, 0.1, 2000);
 let yaw = Math.PI;           // كاميرا خلف اللاعب، البحر على الشمال
-let pitch = 0.13;
-const dist = 5.6;
+let pitch = 0.10;
+const dist = 3.6;
 const camPos = new THREE.Vector3();
 const camLook = new THREE.Vector3();
 let camInit = false;
