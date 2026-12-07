@@ -68,6 +68,39 @@
   const streetDoor = new T.Group(); streetDoor.position.set(ecx - 0.58, GROUND, FRONT - 0.34); street.add(streetDoor);
   const leaf = new T.Mesh(new T.BoxGeometry(1.14, 2.34, 0.07), doorM); leaf.position.set(0.57, 1.17, 0); streetDoor.add(leaf);
   const plate = new T.Mesh(new T.BoxGeometry(0.22, 0.28, 0.03), M({ color: 0xc9b26a, metalness: 0.6, roughness: 0.4 })); plate.position.set(0.9, 1.9, -0.06); streetDoor.add(plate);
+  // ---- مدخل العمارة مضاء: لمبة فوق الباب، بركة نور على الأرض، ولوحة رقم مضيئة ----
+  const glowTex = cvs(64, 64, (g, w, h) => {
+    const gr = g.createRadialGradient(32, 32, 1, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,226,176,1)');
+    gr.addColorStop(0.45, 'rgba(255,190,120,0.45)');
+    gr.addColorStop(1, 'rgba(255,170,90,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  });
+  const glowMat = new T.MeshBasicMaterial({ map: glowTex, transparent: true, blending: T.AdditiveBlending, depthWrite: false });
+  const lampGlowMat = new T.MeshBasicMaterial({ color: 0xffe6bc });
+  const hood = new T.Mesh(new T.BoxGeometry(0.52, 0.11, 0.36), M({ color: 0x26262a, roughness: 0.55, metalness: 0.45 }));
+  hood.position.set(ecx, GROUND + 2.64, FRONT - 0.60); street.add(hood);
+  const bulb = new T.Mesh(new T.BoxGeometry(0.36, 0.06, 0.22), lampGlowMat);
+  bulb.position.set(ecx, GROUND + 2.57, FRONT - 0.60); street.add(bulb);
+  const halo = new T.Mesh(new T.PlaneGeometry(2.8, 2.8), glowMat);
+  halo.position.set(ecx, GROUND + 2.35, FRONT - 0.70); halo.rotation.y = Math.PI; street.add(halo);
+  const pool = new T.Mesh(new T.PlaneGeometry(4.0, 4.0), glowMat);
+  pool.rotation.x = -Math.PI / 2; pool.position.set(ecx, GROUND + 0.03, FRONT - 1.0); street.add(pool);
+  const numTex = cvs(128, 128, (g, w, h) => {
+    g.fillStyle = '#0c0e12'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#e8c877'; g.lineWidth = 7; g.strokeRect(7, 7, w - 14, h - 14);
+    g.fillStyle = '#ffe9b0'; g.font = 'bold 72px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('٣', w / 2, h / 2 + 4);
+  });
+  const numPlate = new T.Mesh(new T.PlaneGeometry(0.36, 0.36), new T.MeshBasicMaterial({ map: numTex }));
+  numPlate.position.set(ecx + 1.02, GROUND + 1.9, FRONT - 0.73); numPlate.rotation.y = Math.PI; street.add(numPlate);
+  const entSign = cvs(256, 64, (g, w, h) => {
+    g.fillStyle = '#12303a'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#ffe9b0'; g.font = 'bold 34px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('مدخل العمارة', w / 2, h / 2 + 2);
+  });
+  const entSignMesh = new T.Mesh(new T.PlaneGeometry(1.5, 0.36), new T.MeshBasicMaterial({ map: entSign }));
+  entSignMesh.position.set(ecx, GROUND + 2.98, FRONT - 0.73); entSignMesh.rotation.y = Math.PI; street.add(entSignMesh);
 
   // ================= الداخل =================
   const intGrp = new T.Group(); intGrp.name = 'interiorKit'; scene.add(intGrp);
@@ -293,7 +326,7 @@
   // ===== المنطقة والأبواب =====
   window.__street = street; window.__int = intGrp; window.__fx = fx; window.__merged = merged;
   const inStair = (p) => p.x > -72.4 && p.x < -70.35 && p.z > 20.0 && p.z < 30.2;
-  const inFlat = (p) => p.x > -70.4 && p.x < -60.8 && p.z > 20.4 && p.z < 28.6 && p.y > 4.2;
+  const inFlat = (p) => p.x > -72.7 && p.x < -60.8 && p.z > 20.4 && p.z < 33.8 && p.y > 4.2;
   let zoneState = null;
   window.__flatTick = (dt, p) => {
     const inside = inStair(p) || inFlat(p);
