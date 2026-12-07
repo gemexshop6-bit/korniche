@@ -1050,6 +1050,36 @@ window.__playOnce = playOnce;
 if (actions.idle) { actions.idle.enabled = true; actions.idle.setEffectiveWeight(1); }
 setWeights(0, 0);
 if (actions.idle) actions.idle.setEffectiveWeight(1);
+
+// idle حقيقي: تنفس وميل بسيط على نفس الهيكل
+(function buildIdle() {
+  const bones = ['Spine','Spine1','Spine2','Neck','LeftArm','RightArm','LeftForeArm','RightForeArm'];
+  const names = {};
+  for (const b of bones) { const t = targetBones[b] || targetBones[b === 'Spine1' ? 'Spine01' : b]; if (t) names[b] = t; }
+  const keys = [ { t: 0.0, a: 0 }, { t: 1.2, a: 1 }, { t: 2.4, a: 0 }, { t: 3.6, a: -1 }, { t: 4.8, a: 0 } ];
+  const tracks = [];
+  const q = new THREE.Quaternion();
+  const e = new THREE.Euler();
+  for (const [b, bone] of Object.entries(names)) {
+    const rest = bone.quaternion.clone();
+    const times = [], vals = [];
+    const amp = (b === 'Spine1' || b === 'Spine') ? 0.022 : (b === 'Neck' ? 0.018 : 0.014);
+    for (const k of keys) {
+      e.set(amp * k.a * 0.5, amp * k.a, 0, 'XYZ');
+      q.copy(rest).multiply(new THREE.Quaternion().setFromEuler(e));
+      times.push(k.t); vals.push(q.x, q.y, q.z, q.w);
+    }
+    tracks.push(new THREE.QuaternionKeyframeTrack(bone.name + '.quaternion', times, vals));
+  }
+  if (tracks.length) {
+    const clip = new THREE.AnimationClip('idle_breath', 4.8, tracks);
+    const a = mixer.clipAction(clip);
+    a.setLoop(THREE.LoopRepeat); a.play(); a.setEffectiveWeight(1);
+    actions.idle = a;
+    console.log('idle_breath built', tracks.length);
+  }
+})();
+
 mixer.update(0.033);
 player.updateMatrixWorld(true);
 const hipsBone = targetBones.Hips || targetBones.hips;
@@ -1203,6 +1233,8 @@ function tick() {
   renderer.render(scene, cam);
   requestAnimationFrame(tick);
 }
+
+window.__info = () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles });
 tick();
 window.__update = update;
 function onResize() {
