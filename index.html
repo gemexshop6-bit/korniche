@@ -629,31 +629,140 @@ function umbrella(x, z, color) {
 const umbColors = [0xd9d3c4, 0xc2543f, 0xd9d3c4, 0x3f6b6a];
 for (let k = 0; k < 3; k++) umbrella(-92 + k * 52, -9.6, umbColors[k % umbColors.length]);
 
-// ------------------------------------------------------------------ عربيات مركونة
-const carRecs = await Promise.all([
-  gltfLoader.loadAsync('assets/car/sedan.glb').catch(() => null),
-  gltfLoader.loadAsync('assets/car/hatchback-sports.glb').catch(() => null),
-  gltfLoader.loadAsync('assets/car/suv.glb').catch(() => null)
-]);
-const carPaints = [0x8c1f1f, 0xdedad2, 0x1f3550];
-function parkCar(x, z, rot, idx) {
-  const rec = carRecs[idx % carRecs.length];
-  if (!rec) return;
-  const g = rec.scene.clone(true);
-  g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-  const box = new THREE.Box3().setFromObject(g);
-  const size = new THREE.Vector3(); box.getSize(size);
-  const scale = 4.3 / Math.max(size.x, size.z, 0.001);
-  g.scale.setScalar(scale);
-  g.position.set(x, 0.25, z);
-  g.rotation.y = rot;
-  scene.add(g);
+// ------------------------------------------------------------------ عربيات: موديلات واقعية بمواد حقيقية
+const CAR_MATS = {
+  glass: new THREE.MeshPhysicalMaterial({ color: 0x1c2226, metalness: 0.1, roughness: 0.06, transparent: true, opacity: 0.92, clearcoat: 1, envMapIntensity: 1.4 }),
+  tire: new THREE.MeshStandardMaterial({ color: 0x14161a, metalness: 0, roughness: 0.92 }),
+  chrome: new THREE.MeshStandardMaterial({ color: 0xc9ced6, metalness: 1, roughness: 0.22 }),
+  rim: new THREE.MeshStandardMaterial({ color: 0x8d949c, metalness: 0.95, roughness: 0.34 })
+};
+const CAR_SPEC = {
+  sedan:     { file: 'assets/car/car-sedan.glb',     paint: 0x151b24, len: 4.60 },
+  hatchback: { file: 'assets/car/car-hatchback.glb', paint: 0xb9bec4, len: 4.00 },
+  minibus:   { file: 'assets/car/car-minibus.glb',   paint: 0xe6e3dc, len: 6.00 },
+  taxi:      { file: 'assets/car/car-taxi.glb',      paint: 0x0b0d10, len: 4.70 }
+};
+function carPaint(hex, clear) {
+  return new THREE.MeshPhysicalMaterial({ color: hex, metalness: 0.75, roughness: 0.3, clearcoat: clear || 0.85, clearcoatRoughness: 0.18, envMapIntensity: 1.1 });
 }
-parkCar(-64, 0.8, Math.PI / 2, 0);
-parkCar(-30, 0.8, Math.PI / 2, 1);
-parkCar(6, 0.8, Math.PI / 2, 2);
-parkCar(48, 0.8, Math.PI / 2, 0);
-parkCar(-14, 7.2, -Math.PI / 2, 1);
+// تقطيع هيكل التاكسي: نص أسود وأجناب برتقالي زي تاكسي إسكندرية
+function splitByWing(geom, len, height) {
+  const g = geom.index ? geom.toNonIndexed() : geom;
+  const pos = g.attributes.position, nor = g.attributes.normal, uv = g.attributes.uv;
+  const mid = [], end = [];
+  const zLim = len * 0.2, yLim = height * 0.66;
+  for (let i = 0; i < pos.count; i += 3) {
+    const cz = (pos.getZ(i) + pos.getZ(i + 1) + pos.getZ(i + 2)) / 3;
+    const cy = (pos.getY(i) + pos.getY(i + 1) + pos.getY(i + 2)) / 3;
+    const target = (Math.abs(cz) > zLim && cy < yLim) ? end : mid;
+    for (let k = 0; k < 3; k++) target.push(i + k);
+  }
+  const build = (idx) => {
+    const out = new THREE.BufferGeometry();
+    const p2 = new Float32Array(idx.length * 3), n2 = new Float32Array(idx.length * 3);
+    const u2 = uv ? new Float32Array(idx.length * 2) : null;
+    idx.forEach((vi, j) => {
+      p2[j * 3] = pos.getX(vi); p2[j * 3 + 1] = pos.getY(vi); p2[j * 3 + 2] = pos.getZ(vi);
+      if (nor) { n2[j * 3] = nor.getX(vi); n2[j * 3 + 1] = nor.getY(vi); n2[j * 3 + 2] = nor.getZ(vi); }
+      if (u2) { u2[j * 2] = uv.getX(vi); u2[j * 2 + 1] = uv.getY(vi); }
+    });
+    out.setAttribute('position', new THREE.BufferAttribute(p2, 3));
+    if (nor) out.setAttribute('normal', new THREE.BufferAttribute(n2, 3));
+    if (u2) out.setAttribute('uv', new THREE.BufferAttribute(u2, 2));
+    return out;
+  };
+  return { mid: build(mid), end: end.length ? build(end) : null };
+}
+async function buildCarTemplate(name) {
+  const spec = CAR_SPEC[name];
+  let gltf = null;
+  try { gltf = await gltfLoader.loadAsync(spec.file); } catch (e) { console.warn('car failed: ' + name); return null; }
+  const root = gltf.scene;
+  const paint = carPaint(spec.paint);
+  root.traverse((n) => {
+    if (!n.isMesh) return;
+    const m0 = Array.isArray(n.material) ? n.material[0] : n.material;
+    const nm = (m0 && m0.name) || '';
+    let m = null;
+    if (/_body_pbr$/.test(nm) || /paint_/.test(nm)) m = paint;
+    else if (/window_glass/.test(nm)) m = CAR_MATS.glass;
+    else if (/tire/.test(nm)) m = CAR_MATS.tire;
+    else if (/trim_|bumper/.test(nm)) m = CAR_MATS.chrome;
+    else if (/hubcap|rim/.test(nm)) m = CAR_MATS.rim;
+    if (m) n.material = m;
+    n.castShadow = true; n.receiveShadow = true;
+  });
+  root.updateMatrixWorld(true);
+  const byMat = new Map();
+  root.traverse((n) => {
+    if (!n.isMesh || !n.geometry) return;
+    let g = n.geometry.clone();
+    if (g.index) g = g.toNonIndexed();
+    g.applyMatrix4(n.matrixWorld);
+    for (const a of Object.keys(g.attributes)) if (a !== 'position' && a !== 'normal' && a !== 'uv') g.deleteAttribute(a);
+    if (!g.attributes.normal) g.computeVertexNormals();
+    if (!g.attributes.uv) { const c = g.attributes.position.count; g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(c * 2), 2)); }
+    const key = n.material.uuid;
+    if (!byMat.has(key)) byMat.set(key, { mat: n.material, geoms: [] });
+    byMat.get(key).geoms.push(g);
+  });
+  let parts = [];
+  for (const [, v] of byMat) {
+    let mg = null;
+    try { mg = v.geoms.length > 1 ? mergeGeometries(v.geoms, false) : v.geoms[0]; } catch (e) { mg = v.geoms[0]; }
+    if (mg) parts.push({ geom: mg, mat: v.mat });
+  }
+  if (!parts.length) return null;
+  const box = new THREE.Box3();
+  parts.forEach((p) => { p.geom.computeBoundingBox(); box.union(p.geom.boundingBox); });
+  const size = box.getSize(new THREE.Vector3());
+  const ctr = box.getCenter(new THREE.Vector3());
+  const sc = spec.len / Math.max(size.x, size.z, 0.001);
+  const m4 = new THREE.Matrix4().makeScale(sc, sc, sc).multiply(new THREE.Matrix4().makeTranslation(-ctr.x, -box.min.y, -ctr.z));
+  parts.forEach((p) => { p.geom.applyMatrix4(m4); p.geom.computeBoundingBox(); });
+  const h = size.y * sc;
+  if (name === 'taxi') {
+    const out = [];
+    for (const p of parts) {
+      if (p.mat === paint) {
+        const sp = splitByWing(p.geom, spec.len, h);
+        out.push({ geom: sp.mid, mat: paint });
+        if (sp.end) out.push({ geom: sp.end, mat: carPaint(0xd2521a, 0.8) });
+      } else out.push(p);
+    }
+    parts = out;
+  }
+  return { parts };
+}
+const carTemplates = {};
+for (const nm of Object.keys(CAR_SPEC)) carTemplates[nm] = await buildCarTemplate(nm);
+const carPlacements = {
+  sedan: [[-64, 0.8, Math.PI / 2], [48, 0.8, Math.PI / 2], [96, 0.8, Math.PI / 2]],
+  hatchback: [[-30, 0.8, Math.PI / 2]],
+  minibus: [[6, 0.8, Math.PI / 2]],
+  taxi: [[-14, 7.2, -Math.PI / 2]]
+};
+const carInstances = [];
+for (const nm of Object.keys(carPlacements)) {
+  const t = carTemplates[nm];
+  if (!t) continue;
+  const list = carPlacements[nm];
+  const q = new THREE.Quaternion(), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), m4 = new THREE.Matrix4();
+  for (const p of t.parts) {
+    const im = new THREE.InstancedMesh(p.geom, p.mat, list.length);
+    im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false;
+    list.forEach((pl, i) => {
+      q.setFromEuler(new THREE.Euler(0, pl[2], 0));
+      v.set(pl[0], 0.25, pl[1]);
+      m4.compose(v, q, one);
+      im.setMatrixAt(i, m4);
+    });
+    im.instanceMatrix.needsUpdate = true;
+    scene.add(im);
+    carInstances.push(im);
+  }
+}
+console.log('CARS templates ' + Object.keys(carTemplates).filter((k) => carTemplates[k]).join(',') + ' instanced meshes ' + carInstances.length);
 
 // ------------------------------------------------------------------ ماشيين
 const civRecs = await Promise.all([
@@ -1013,8 +1122,9 @@ function applyOneShot(dt) {
 }
 
 // عربية نقدر نركبها
-const myCar = (carRecs[0] && carRecs[0].scene) ? carRecs[0].scene.clone(true) : new THREE.Group();
-myCar.position.set(-62, 0, -12.5);
+const myCar = new THREE.Group();
+if (carTemplates.sedan) for (const p of carTemplates.sedan.parts) { const mm = new THREE.Mesh(p.geom, p.mat); mm.castShadow = true; mm.receiveShadow = true; myCar.add(mm); }
+myCar.position.set(-62, 0.25, -12.5);
 myCar.rotation.y = Math.PI / 2;
 myCar.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
 scene.add(myCar);
@@ -1347,6 +1457,7 @@ function tick() {
   scene.traverse((o) => { if (o.isInstancedMesh && o !== myCar) camBlockers.push(o); });
   console.log('OPTIMIZE merged ' + merged + ' into ' + made);
 })();
+window.__diagCars = () => { const out = []; carInstances.slice(0,6).forEach((im) => { const m = new THREE.Matrix4(); im.getMatrixAt(0, m); const v = new THREE.Vector3().setFromMatrixPosition(m); im.geometry.computeBoundingBox(); const bb = im.geometry.boundingBox; out.push({ at: [+v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2)], minY: +bb.min.y.toFixed(2), maxY: +bb.max.y.toFixed(2), size: [+(bb.max.x-bb.min.x).toFixed(2), +(bb.max.y-bb.min.y).toFixed(2), +(bb.max.z-bb.min.z).toFixed(2)], vis: im.visible, count: im.count }); }); return { cars: out, player: [+player.position.x.toFixed(2), +player.position.y.toFixed(2), +player.position.z.toFixed(2)], myCar: [+myCar.position.x.toFixed(2), +myCar.position.y.toFixed(2), +myCar.position.z.toFixed(2)] }; };
 window.__info = () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles });
 tick();
 window.__update = update;
