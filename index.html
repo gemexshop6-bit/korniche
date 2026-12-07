@@ -309,25 +309,47 @@ const acMat = mat({ color: 0xa8adaf, roughness: 0.55, metalness: 0.25 });
 const slabMat = mat({ map: conc, normalMap: conn, color: 0xd8d0c2, roughness: 0.9 });
 const ironMat = mat({ color: 0x2f3338, roughness: 0.45, metalness: 0.7 });
 
+const _facadeTex = new Map();
+function facadeTextures(style) {
+  if (_facadeTex.has(style)) return _facadeTex.get(style);
+  const src = style === 1 ? [fac2c, fac2n, fac2r] : [conc, conn, null];
+  const clone = (t) => {
+    if (!t) return null;
+    const c = t.clone(); c.needsUpdate = true;
+    c.wrapS = c.wrapT = THREE.RepeatWrapping; c.repeat.set(1, 1);
+    return c;
+  };
+  const set = { map: clone(src[0]), normalMap: clone(src[1]), roughnessMap: clone(src[2]) };
+  _facadeTex.set(style, set);
+  return set;
+}
+const _facadeMat = new Map();
 function facadeMaterial(style, w, h, tint) {
-  if (style !== 1) {
-    const m = mat({ map: conc, normalMap: conn, color: tint, roughness: 0.95 });
-    m.map = m.map.clone(); m.map.needsUpdate = true;
-    m.map.wrapS = m.map.wrapT = THREE.RepeatWrapping;
-    m.map.repeat.set(Math.max(1, w / 9), Math.max(1, h / 9));
-    if (m.normalMap) { m.normalMap = m.normalMap.clone(); m.normalMap.needsUpdate = true; m.normalMap.wrapS = m.normalMap.wrapT = THREE.RepeatWrapping; m.normalMap.repeat.copy(m.map.repeat); }
-    return m;
+  const key = style + '|' + tint;
+  if (_facadeMat.has(key)) return _facadeMat.get(key);
+  const tx = facadeTextures(style);
+  const m = mat({ map: tx.map, normalMap: tx.normalMap, roughnessMap: tx.roughnessMap || undefined, color: tint, roughness: style === 1 ? 1 : 0.95 });
+  _facadeMat.set(key, m);
+  return m;
+}
+function scaleBoxUVs(geo, w, h, d, tileW, tileH) {
+  const uv = geo.attributes.uv;
+  const span = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+  for (let f = 0; f < 6; f++) {
+    const su = span[f][0] / tileW, sv = span[f][1] / tileH;
+    for (let i = f * 4; i < f * 4 + 4 && i < uv.count; i++) {
+      uv.setXY(i, uv.getX(i) * su, uv.getY(i) * sv);
+    }
   }
-  const src = [fac2c, fac2n, fac2r];
-  const m = mat({ map: src[0], normalMap: src[1], roughnessMap: src[2], color: tint, roughness: 1 });
-  m.map = m.map.clone(); m.map.needsUpdate = true;
-  m.map.wrapS = m.map.wrapT = THREE.RepeatWrapping;
-  m.map.repeat.set(Math.max(1, w / 13), Math.max(1, h / 12));
-  if (m.normalMap) {
-    m.normalMap = m.normalMap.clone(); m.normalMap.needsUpdate = true;
-    m.normalMap.wrapS = m.normalMap.wrapT = THREE.RepeatWrapping;
-    m.normalMap.repeat.copy(m.map.repeat);
-  }
+  uv.needsUpdate = true;
+  return geo;
+}
+const _baseMat = new Map();
+function baseMaterial(color) {
+  if (_baseMat.has(color)) return _baseMat.get(color);
+  const tx = facadeTextures(0);
+  const m = mat({ map: tx.map, normalMap: tx.normalMap, color, roughness: 0.95 });
+  _baseMat.set(color, m);
   return m;
 }
 
@@ -444,7 +466,8 @@ function roofProps(g, w, h, d, kind) {
 function building({ x, z, w, h, d, style, tint, shop }) {
   shop = Number.isFinite(shop) ? shop : 41;
   const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), facadeMaterial(style === 1 ? 1 : 0, w, h, tint));
+  const bodyGeo = scaleBoxUVs(new THREE.BoxGeometry(w, h, d), w, h, d, style === 1 ? 13 : 9, style === 1 ? 12 : 9);
+  const body = new THREE.Mesh(bodyGeo, facadeMaterial(style === 1 ? 1 : 0, w, h, tint));
   body.position.y = h / 2;
   body.castShadow = true; body.receiveShadow = true;
   g.add(body);
@@ -466,7 +489,9 @@ function building({ x, z, w, h, d, style, tint, shop }) {
 
   // المحلات + اللافتات
   const baseH = 3.6;
-  const base = new THREE.Mesh(new THREE.BoxGeometry(w + 0.5, baseH, d + 0.5), mat({ map: conc, normalMap: conn, color: style === 2 ? 0xb9a992 : 0xbdb2a1, roughness: 0.95 }));
+  const baseColor = style === 2 ? 0xb9a992 : 0xbdb2a1;
+  const baseGeo = scaleBoxUVs(new THREE.BoxGeometry(w + 0.5, baseH, d + 0.5), w + 0.5, baseH, d + 0.5, 9, 9);
+  const base = new THREE.Mesh(baseGeo, baseMaterial(baseColor));
   base.position.y = baseH / 2;
   base.castShadow = true; base.receiveShadow = true;
   g.add(base);
