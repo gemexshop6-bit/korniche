@@ -138,13 +138,16 @@ export function createSoleProbe(root, THREE, { boneMatch = ['foot', 'toe'], perM
       if (boneMatch.some((m) => n.includes(m))) idx.add(i);
     });
     if (!idx.size) return;
-    const verts = [];
-    for (let v = 0; v < pos.count && verts.length < perMesh; v++) {
+    const cand = [];
+    for (let v = 0; v < pos.count; v++) {
       for (let k = 0; k < 4; k++) {
         const w = sw.getComponent(v, k);
-        if (w > 0 && idx.has(si.getComponent(v, k))) { verts.push(v); break; }
+        if (w > 0 && idx.has(si.getComponent(v, k))) { cand.push(v); break; }
       }
     }
+    // الأوطى في وضع الراحة أولًا، عشان الـ cap ما يفوّتش باطن الرجل
+    cand.sort((a, b) => pos.getY(a) - pos.getY(b));
+    const verts = cand.slice(0, perMesh);
     if (verts.length) probes.push({ mesh: o, verts });
   });
   const acc = new Float64Array(16);
