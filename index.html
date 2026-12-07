@@ -85,7 +85,7 @@ import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from './vendor/utils/SkeletonUtils.js';
 import * as SkeletonUtils from './vendor/utils/SkeletonUtils.js';
 import { mergeGeometries } from './vendor/utils/BufferGeometryUtils.js';
-import { createStick, createLookDrag, moveDir, turnToward, stickVector, JOY_DEAD } from './controls.js';
+import { createStick, createLookDrag, moveDir, turnToward, stickVector, JOY_DEAD, createSoleProbe } from './controls.js';
 
 const canvas = document.getElementById('c');
 let W = window.innerWidth, H = window.innerHeight;
@@ -1402,16 +1402,12 @@ window.__toggleCar = toggleCar;
 
 window.__forceMove = (x, y, r) => { moveX = x; moveY = y; runHeld = !!r; };
 // باطن الرجل لازم يقف على الرصيف: بنقيس أقل عظمة في القدم ونصحح ارتفاع اللاعب كل فريم
-const FOOT_TARGET = 0.045; // ارتفاع عظمة القدم عن الأرض لما باطن الرجل ملامس
-const footBones = ['LeftFoot', 'RightFoot', 'LeftToeBase', 'RightToeBase'].map((n) => (typeof targetBones !== 'undefined' ? targetBones[n] : null)).filter(Boolean);
-const _fv = new THREE.Vector3();
-function lowestFootY() {
-  if (!footBones.length) return null;
-  let m = Infinity;
-  for (const b of footBones) { b.getWorldPosition(_fv); if (_fv.y < m) m = _fv.y; }
-  return m;
-}
-window.__footGap = () => { const l = lowestFootY(); return l == null ? null : +(l - FOOT_TARGET).toFixed(4); };
+// باطن الرجل الحقيقي: أقل رأس في الـ skinned mesh، مش عظمة القدم
+const soleProbe = createSoleProbe(player, THREE, { boneMatch: ['foot', 'toe'], perMesh: 320 });
+const SOLE_TARGET = 0.0;
+function lowestFootY() { return soleProbe.lowestY(); }
+window.__soleInfo = () => ({ meshes: soleProbe.meshes, verts: soleProbe.verts, lowest: lowestFootY() });
+window.__footGap = () => { const l = lowestFootY(); return l == null ? null : +(l - SOLE_TARGET).toFixed(4); };
 window.__carState = () => carState;
 window.__playOnce = playOnce;
 window.__dbgClips = () => Object.fromEntries(Object.entries(oneShots).map(([k, v]) => [k, { n: v.getClip().tracks.length, first: v.getClip().tracks.slice(0, 3).map((t) => t.name), dur: v.getClip().duration }]));
@@ -1490,7 +1486,9 @@ if (hipsBone) {
 const cam = new THREE.PerspectiveCamera(55, W / H, 0.1, 2000);
 let yaw = Math.PI;           // كاميرا خلف اللاعب، البحر على الشمال
 let pitch = 0.10;
-const dist = 3.6;
+let dist = 3.6;
+window.__zoom = (v) => { dist = v; };
+window.__pitch = (v) => { pitch = v; };
 const camPos = new THREE.Vector3();
 const camLook = new THREE.Vector3();
 let camInit = false;
@@ -1498,10 +1496,17 @@ let camInit = false;
 const camBlockers = [];
 const camRay = new THREE.Raycaster();
 let camRayTick = 0, camPull = 1;
-// سحب الكاميرا: بيتابع الصباع مباشرة من غير تنعيم
+// سحب الكاميرا: الصباع هو المسيطر الوحيد على الكاميرا وهو على الشاشة
+let lastDragRender = 0;
 const look = createLookDrag(canvas, (dyaw, dpitch) => {
   yaw -= dyaw;
   pitch = Math.max(-0.15, Math.min(0.75, pitch + dpitch));
+  updateCamera(0);
+  const now = performance.now();
+  if (now - lastDragRender > 16) {
+    lastDragRender = now;
+    renderer.render(scene, cam);
+  }
 });
 function updateCamera(dt = 0.016) {
   const px = focusObj.position.x, py = focusObj.position.y + 1.45, pz = focusObj.position.z;
@@ -1511,9 +1516,9 @@ function updateCamera(dt = 0.016) {
   if (!camInit) { camPos.set(cx, cy, cz); camLook.set(px, py, pz); camInit = true; }
   const k = 1 - Math.pow(0.0016, dt);
   const head = new THREE.Vector3(px, py - 0.1, pz);
-  let want = new THREE.Vector3(cx, cy, cz);
+  let want = new THREE.Vector3(cx, Math.max(0.75, cy), cz);
   camRayTick++;
-  if (camBlockers.length && (camRayTick % 5 === 0 || camRayTick < 3)) {
+  if (!look.dragging && camBlockers.length && (camRayTick % 5 === 0 || camRayTick < 3)) {
     const dv = new THREE.Vector3().subVectors(want, head);
     const len = dv.length();
     if (len > 0.01) {
@@ -1524,9 +1529,10 @@ function updateCamera(dt = 0.016) {
       camPull = hits.length ? Math.max(0.25, (hits[0].distance - 0.4) / len) : 1;
     }
   }
-  if (camPull < 0.999) {
+  if (!look.dragging && camPull < 0.999) {
     const dv2 = new THREE.Vector3().subVectors(want, head);
     want = head.clone().addScaledVector(dv2, Math.max(0.25, camPull));
+    want.y = Math.max(0.75, want.y);
   }
   if (look.dragging) {
     camPos.copy(want);
@@ -1630,9 +1636,10 @@ function update(dt) {
   if (actions.run) actions.run.timeScale = Math.max(0.6, Math.min(1.6, speed / BASE_SPEED.run));
   mixer.update(dt);
   // تثبيت الأرجل على الرصيف (مش على الوسط)
-  if (jumpT < 0) {
+  if (jumpT < 0 && carState === 'out') {
+    player.updateMatrixWorld(true);
     const low = lowestFootY();
-    if (low != null) player.position.y += (FOOT_TARGET - low) * Math.min(1, dt * 20);
+    if (low != null) player.position.y += (SOLE_TARGET - low) * Math.min(1, dt * 20);
   }
   seaMat.uniforms.uTime.value += dt;
   updateCamera(dt);
