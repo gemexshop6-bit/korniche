@@ -1047,6 +1047,18 @@ window.__toggleCar = toggleCar;
 window.__forceMove = (x, y, r) => { moveX = x; moveY = y; runHeld = !!r; };
 window.__carState = () => carState;
 window.__playOnce = playOnce;
+window.__dbgClips = () => Object.fromEntries(Object.entries(oneShots).map(([k, v]) => [k, { n: v.getClip().tracks.length, first: v.getClip().tracks.slice(0, 3).map((t) => t.name), dur: v.getClip().duration }]));
+window.__dbgPlay = (name, n) => {
+  const T = window.THREE;
+  const hp = () => { let v=null; window.__player.traverse(o=>{ if(o.isBone && o.name==='RightHand'){ const m=new T.Vector3().setFromMatrixPosition(o.matrixWorld); v=[+m.x.toFixed(2),+m.y.toFixed(2),+m.z.toFixed(2)]; } }); return v; };
+  const before = hp();
+  window.__playOnce(name);
+  const a = oneShots[name];
+  for (let i=0;i<n;i++) window.__update(1/60);
+  return { before, after: hp(), time: +a.time.toFixed(3), w: +a.getEffectiveWeight().toFixed(2), running: a.isRunning(), osMix: +osMix.toFixed(2), idleW: actions.idle ? +actions.idle.getEffectiveWeight().toFixed(2) : null };
+};
+window.__dbgP = () => ({ restR: P.rest.RightArm.toArray().map(n=>+n.toFixed(3)), hitR: P.hit.RightArm.toArray().map(n=>+n.toFixed(3)), windR: P.wind.RightArm.toArray().map(n=>+n.toFixed(3)) });
+window.__dbgBones = () => Object.keys(targetBones).filter((n) => /Arm|Hand|Spine|Hips/.test(n));
 if (actions.idle) { actions.idle.enabled = true; actions.idle.setEffectiveWeight(1); }
 setWeights(0, 0);
 if (actions.idle) actions.idle.setEffectiveWeight(1);
@@ -1251,6 +1263,47 @@ function tick() {
   requestAnimationFrame(tick);
 }
 
+
+(function optimizeScene() {
+  if (new URLSearchParams(location.search).get('opt') === '0') { console.log('OPTIMIZE skipped'); return; }
+  const exclude = [player, myCar];
+  const groups = new Map();
+  const dead = [];
+  const inExcluded = (o) => { let q = o; while (q) { if (exclude.indexOf(q) !== -1) return true; q = q.parent; } return false; };
+  const c = new THREE.Vector3();
+  scene.traverse((o) => {
+    if (!o.isMesh || o.isSkinnedMesh || o.isInstancedMesh) return;
+    if (inExcluded(o)) return;
+    const m = o.material;
+    if (!m || Array.isArray(m) || m.isShaderMaterial) return;
+    const g = o.geometry;
+    if (!g || !g.attributes || !g.attributes.position || g.attributes.skinIndex) return;
+    if (!g.boundingBox) g.computeBoundingBox();
+    o.updateWorldMatrix(true, false);
+    c.copy(g.boundingBox.getCenter(new THREE.Vector3())).applyMatrix4(o.matrixWorld);
+    if (c.y < 0.6) return;
+    const key = m.uuid + '|' + (g.index ? 'i' : 'n');
+    if (!groups.has(key)) groups.set(key, { mat: m, geoms: [], cast: o.castShadow });
+    const gc = g.clone();
+    gc.applyMatrix4(o.matrixWorld);
+    groups.get(key).geoms.push(gc);
+    dead.push(o);
+  });
+  let merged = 0, made = 0;
+  for (const [, grp] of groups) {
+    if (grp.geoms.length < 2) continue;
+    let mg = null;
+    try { mg = mergeGeometries(grp.geoms, false); } catch (e) { mg = null; }
+    if (!mg) continue;
+    const mesh = new THREE.Mesh(mg, grp.mat);
+    mesh.castShadow = grp.cast; mesh.receiveShadow = true;
+    scene.add(mesh);
+    if (typeof camBlockers !== "undefined") camBlockers.push(mesh);
+    merged += grp.geoms.length; made++;
+  }
+  for (const o of dead) if (o.parent) o.parent.remove(o);
+  console.log('OPTIMIZE merged ' + merged + ' into ' + made);
+})();
 window.__info = () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles });
 tick();
 window.__update = update;
