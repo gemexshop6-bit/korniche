@@ -1965,7 +1965,7 @@ function applyPreset(name) {
   renderer.toneMappingExposure = P.exposure;
   scene.fog.near = P.fogNear; scene.fog.far = P.fogFar;
   QUALITY.fogFar = P.fogFar;
-  const wantShadows = P.shadows && !IS_MOBILE && !IS_SOFTWARE_GL;
+  const wantShadows = P.shadows && (!IS_MOBILE || IS_APP) && !IS_SOFTWARE_GL;
   if (renderer.shadowMap.enabled !== wantShadows) {
     renderer.shadowMap.enabled = wantShadows;
     sun.castShadow = wantShadows;
@@ -2016,7 +2016,7 @@ function openSettings(open) {
 }
 // ---------------------------------------------------------------- الأماكن: جدول واحد
 const PLACES = [
-  { name: 'الشقة',          x: -71.29, y: 4.6, z: 29.4, yaw: Math.PI,      indoor: true  },
+  { name: 'الشقة',          x: -67.4, y: 4.56, z: 22.0, yaw: Math.PI,      indoor: true  },
   { name: 'الشارع',         x: -68,   y: 0.32, z: -9,   yaw: -2.2,          indoor: false },
   { name: 'الدكانة (عصير)', x: -64,   y: 0.32, z: 15.2, yaw: -Math.PI / 2,  indoor: false },
   { name: 'باب العمارة',    x: -71.29, y: 0.32, z: 17.4, yaw: -Math.PI / 2, indoor: false },
@@ -2027,11 +2027,23 @@ const PLACES = [
 function goToPlace(i) {
   const pl = PLACES[i];
   if (!pl || !window.__player) return;
-  window.__player.position.set(pl.x, pl.y, pl.z);
-  if (window.__yaw) window.__yaw(pl.yaw);
-  if (window.__flatZone) window.__flatZone(!!pl.indoor);
   openSettings(false);
   openPlaces(false);
+  const put = () => {
+    if (pl.indoor && window.__flatZone) window.__flatZone(true);
+    window.__player.position.set(pl.x, pl.y, pl.z);
+    if (window.__yaw) window.__yaw(pl.yaw);
+  };
+  if (pl.indoor && !window.__flatReady) {
+    // الموديل الداخلي بيوصل بعد الشارع، وقيود الشارع بترجّع اللاعب لـz 18 لحد ما يخلص.
+    // فبنسيبه مكانه لحد ما يبقى جاهز وبعدين بننقله مرة واحدة.
+    let n = 0;
+    const t = setInterval(() => {
+      if (window.__flatReady || ++n > 400) { clearInterval(t); put(); }
+    }, 150);
+  } else {
+    put();
+  }
 }
 window.__goToPlace = goToPlace;
 window.__places = () => PLACES.map((p, i) => ({ i, name: p.name, x: p.x, y: p.y, z: p.z, indoor: p.indoor }));
@@ -2081,7 +2093,10 @@ window.__openSettings = openSettings;
     b.addEventListener('click', () => applyPreset(b.getAttribute('data-q')));
   });
 }
-let _savedQ = 'low';
+// جوه تطبيق الأندرويد (WebView) بنبدأ على الجودة العالية، وفي المتصفح زي ما هو
+const IS_APP = /;\s*wv\)/.test(navigator.userAgent) || /[?&]app=1(?:&|$)/.test(location.search);
+window.__isApp = IS_APP;
+let _savedQ = IS_APP ? 'high' : 'low';
 try { const s = localStorage.getItem('korniche.quality'); if (s && PRESETS[s]) _savedQ = s; } catch (e) {}
 applyPreset(_savedQ);
 // الشارع بيبني أنواره بعد تحميل الموديلات، فبنعيد التجميع كام مرة في أول ثواني
