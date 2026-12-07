@@ -354,6 +354,13 @@ function baseMaterial(color) {
 }
 
 // نافذة + شبّاك + تكييف
+// مواد مشتركة للعناصر المتكررة
+const CLOTH_COLS = [0xd94f4f, 0x4f7fd9, 0xe8e2cf, 0x4fd98a, 0xd9c14f];
+const clothMats = CLOTH_COLS.map((c) => mat({ color: c, roughness: 0.95, side: THREE.DoubleSide }));
+const laundryLineMat = mat({ color: 0xdddddd, roughness: 0.9 });
+const glassRailMat = mat({ color: 0x9fc3cf, roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.45, side: THREE.DoubleSide });
+const parapetMat = mat({ map: conc, normalMap: conn, color: 0xc7bcaa, roughness: 0.95 });
+
 function windowUnit(g, x, y, z, w, h, shutter, ac) {
   const glass = new THREE.Mesh(new THREE.PlaneGeometry(w, h), glassMat);
   glass.position.set(x, y, z);
@@ -379,14 +386,13 @@ function windowUnit(g, x, y, z, w, h, shutter, ac) {
 }
 
 function laundry(g, x1, x2, y, z) {
-  const line = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, Math.abs(x2 - x1), 4), mat({ color: 0xdddddd, roughness: 0.9 }));
+  const line = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, Math.abs(x2 - x1), 4), laundryLineMat);
   line.rotation.z = Math.PI / 2;
   line.position.set((x1 + x2) / 2, y, z);
   g.add(line);
-  const cols = [0xd94f4f, 0x4f7fd9, 0xe8e2cf, 0x4fd98a, 0xd9c14f];
   const n = Math.max(2, Math.round(Math.abs(x2 - x1) / 0.7));
   for (let k = 0; k < n; k++) {
-    const cloth = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.6), mat({ color: cols[k % cols.length], roughness: 0.95, side: THREE.DoubleSide }));
+    const cloth = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.6), clothMats[k % clothMats.length]);
     cloth.position.set(x1 + (k + 0.5) * ((x2 - x1) / n), y - 0.32, z + 0.01);
     cloth.castShadow = true;
     g.add(cloth);
@@ -410,7 +416,7 @@ function balcony(g, x, y, z, w, style) {
     g.add(top);
   } else {
     // درابزين زجاج
-    const gl = new THREE.Mesh(new THREE.PlaneGeometry(w, 0.95), mat({ color: 0x9fc3cf, roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.45, side: THREE.DoubleSide }));
+    const gl = new THREE.Mesh(new THREE.PlaneGeometry(w, 0.95), glassRailMat);
     gl.position.set(x, y + 0.55, z + 1.45);
     g.add(gl);
     const top = new THREE.Mesh(new THREE.BoxGeometry(w, 0.06, 0.06), ironMat);
@@ -420,7 +426,7 @@ function balcony(g, x, y, z, w, style) {
 }
 
 function roofProps(g, w, h, d, kind) {
-  const parapet = new THREE.Mesh(new THREE.BoxGeometry(w + 0.3, 0.85, d + 0.3), mat({ map: conc, normalMap: conn, color: 0xc7bcaa, roughness: 0.95 }));
+  const parapet = new THREE.Mesh(new THREE.BoxGeometry(w + 0.3, 0.85, d + 0.3), parapetMat);
   parapet.position.y = h + 0.42;
   parapet.castShadow = true;
   g.add(parapet);
@@ -1486,6 +1492,48 @@ function tick() {
 }
 
 
+
+// دمج العناصر المتطابقة جوه كل Group (نفس المادة) قبل الـmerge الكبير
+function collapseIdenticalChildren() {
+  const groups = [];
+  scene.traverse((o) => { if (o.isGroup) groups.push(o); });
+  let made = 0, eaten = 0;
+  for (const g of groups) {
+    const buckets = new Map();
+    for (const c of g.children.slice()) {
+      if (!c.isMesh || c.isInstancedMesh || c.isSkinnedMesh) continue;
+      const m = c.material;
+      if (!m || Array.isArray(m) || m.isShaderMaterial) continue;
+      if (!c.geometry || !c.geometry.attributes || !c.geometry.attributes.position) continue;
+      const key = [m.type, m.color ? m.color.getHexString() : '', m.map ? m.map.uuid : '', m.roughness, m.metalness, m.transparent, m.opacity, m.side].join('|');
+      if (!buckets.has(key)) buckets.set(key, { mat: m, list: [] });
+      buckets.get(key).list.push(c);
+    }
+    for (const [, b] of buckets) {
+      if (b.list.length < 6) continue;
+      const geos = [];
+      for (const c of b.list) {
+        c.updateWorldMatrix(true, false);
+        let gg = c.geometry.index ? c.geometry.toNonIndexed() : c.geometry.clone();
+        gg.applyMatrix4(c.matrixWorld);
+        for (const a of Object.keys(gg.attributes)) if (a !== 'position' && a !== 'normal' && a !== 'uv') gg.deleteAttribute(a);
+        if (!gg.attributes.normal) gg.computeVertexNormals();
+        if (!gg.attributes.uv) { const n = gg.attributes.position.count; gg.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2)); }
+        geos.push(gg);
+      }
+      let merged = null;
+      try { merged = mergeGeometries(geos, false); } catch (e) { merged = null; }
+      if (!merged) continue;
+      const mesh = new THREE.Mesh(merged, b.mat);
+      mesh.castShadow = true; mesh.receiveShadow = true;
+      scene.add(mesh);
+      for (const c of b.list) if (c.parent) c.parent.remove(c);
+      made++; eaten += b.list.length;
+    }
+  }
+  console.log('COLLAPSE ' + eaten + ' -> ' + made);
+}
+collapseIdenticalChildren();
 (function optimizeScene() {
   if (new URLSearchParams(location.search).get('opt') === '0') { console.log('OPTIMIZE skipped'); return; }
   const exclude = [player, myCar];
@@ -1534,6 +1582,101 @@ window.__yaw = (v) => { yaw = v; };
 window.__pPos = () => [+player.position.x.toFixed(3), +player.position.y.toFixed(3), +player.position.z.toFixed(3)];
 window.__feet = () => ['LeftFoot', 'RightFoot', 'LeftToeBase', 'RightToeBase'].map((n) => { const b = targetBones[n]; if (!b) return null; const v = new THREE.Vector3(); b.getWorldPosition(v); return [+v.x.toFixed(4), +v.y.toFixed(4), +v.z.toFixed(4)]; });
 window.__traffic = () => TRAFFIC.map((t) => [+t.x.toFixed(1), t.z, t.type]);
+window.__whiteParent = () => {
+  let hit = null;
+  scene.traverse((o) => {
+    if (hit || !o.isMesh) return;
+    const m = Array.isArray(o.material) ? o.material[0] : o.material;
+    if (m && m.color && m.color.getHexString() === 'ffffff' && !m.map && m.type === 'MeshBasicMaterial') hit = o;
+  });
+  if (!hit) return 'none';
+  const g = hit.parent;
+  const kids = g.children.slice(0, 6).map((c) => ({ t: c.type, n: c.name || '', mat: c.material ? (c.material.type + '#' + (c.material.color ? c.material.color.getHexString() : '')) : '', geo: c.geometry ? c.geometry.type + ':' + (c.geometry.attributes.position ? c.geometry.attributes.position.count : 0) : '' }));
+  return { groupName: g.name, groupChildren: g.children.length, groupPos: [g.position.x, g.position.y, g.position.z], sample: kids, hitName: hit.name, hitUserData: JSON.stringify(hit.userData).slice(0, 120) };
+};
+window.__whiteSample = () => {
+  const out = []; const uuids = new Set();
+  scene.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh) return;
+    const m = Array.isArray(o.material) ? o.material[0] : o.material;
+    if (!m || !m.color || m.color.getHexString() !== 'ffffff' || m.map) return;
+    uuids.add(m.uuid);
+    if (out.length < 8) {
+      const v = new THREE.Vector3(); o.getWorldPosition(v);
+      out.push({ geo: o.geometry.type, pos: [+v.x.toFixed(1), +v.y.toFixed(1), +v.z.toFixed(1)], matType: m.type, parent: o.parent ? (o.parent.name || o.parent.type) : '?', gp: o.parent && o.parent.parent ? (o.parent.parent.name || o.parent.parent.type) : '?' });
+    }
+  });
+  return { distinctWhiteMaterials: uuids.size, sample: out };
+};
+window.__meshGroups = () => {
+  const g = new Map();
+  scene.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh) return;
+    const m = Array.isArray(o.material) ? o.material[0] : o.material;
+    const bb = new THREE.Box3().setFromObject(o);
+    if (bb.max.y < 0.6) return;
+    const k = (m ? (m.color ? '#' + m.color.getHexString() : m.type) : 'none') + '|' + (m && m.map ? 'map' : 'nomap') + '|' + (o.parent ? (o.parent.name || o.parent.type) : '?');
+    if (!g.has(k)) g.set(k, { k, n: 0, verts: 0, sampleY: [+bb.min.y.toFixed(1), +bb.max.y.toFixed(1)] });
+    const v = g.get(k); v.n++; v.verts += o.geometry && o.geometry.attributes.position ? o.geometry.attributes.position.count : 0;
+  });
+  return [...g.values()].sort((a, b) => b.n - a.n).slice(0, 12);
+};
+window.__meshes = () => {
+  const out = [];
+  scene.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh) return;
+    const m = Array.isArray(o.material) ? o.material[0] : o.material;
+    const bb = new THREE.Box3().setFromObject(o);
+    out.push({
+      p: o.parent ? (o.parent.name || o.parent.type) : '?',
+      y: [+bb.min.y.toFixed(2), +bb.max.y.toFixed(2)],
+      x: [+bb.min.x.toFixed(0), +bb.max.x.toFixed(0)],
+      verts: o.geometry && o.geometry.attributes.position ? o.geometry.attributes.position.count : 0,
+      mat: m ? (m.type + (m.color ? '#' + m.color.getHexString() : '')) : 'none',
+      arr: Array.isArray(o.material), shader: !!(m && m.isShaderMaterial)
+    });
+  });
+  const buckets = {};
+  for (const o of out) {
+    const k = o.shader ? 'shader' : o.arr ? 'arrayMat' : (o.y[1] < 0.6 ? 'ground' : 'above');
+    buckets[k] = (buckets[k] || 0) + 1;
+  }
+  const groundVerts = out.filter((o) => o.y[1] < 0.6).reduce((a, o) => a + o.verts, 0);
+  const big = out.sort((a, b) => b.verts - a.verts).slice(0, 8);
+  return { count: out.length, buckets, groundVerts, big };
+};
+window.__dupes = () => {
+  const g = new Map();
+  scene.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh) return;
+    if (Array.isArray(o.material)) return;
+    const key = (o.geometry ? o.geometry.uuid : 'x') + '|' + (o.material ? o.material.uuid : 'x');
+    if (!g.has(key)) {
+      const bb = new THREE.Box3().setFromObject(o);
+      g.set(key, { n: 0, color: o.material && o.material.color ? '#' + o.material.color.getHexString() : null, y: [+bb.min.y.toFixed(2), +bb.max.y.toFixed(2)], size: [+(bb.max.x - bb.min.x).toFixed(1), +(bb.max.y - bb.min.y).toFixed(1), +(bb.max.z - bb.min.z).toFixed(1)], verts: o.geometry && o.geometry.attributes.position ? o.geometry.attributes.position.count : 0, map: !!(o.material && o.material.map) });
+    }
+    g.get(key).n++;
+  });
+  const top = [...g.values()].filter((v) => v.n > 1).sort((a, b) => b.n - a.n).slice(0, 14);
+  const singles = [...g.values()].filter((v) => v.n === 1).length;
+  return { uniqueGroups: g.size, repeatedGroups: [...g.values()].filter((v) => v.n > 1).length, singles, top };
+};
+window.__breakdown = () => {
+  const cat = {};
+  const add = (k) => { cat[k] = (cat[k] || 0) + 1; };
+  scene.traverse((o) => {
+    if (!o.isMesh && !o.isSkinnedMesh && !o.isInstancedMesh && !o.isLine && !o.isPoints) return;
+    let vis = o.visible; let q = o.parent; while (q) { if (!q.visible) vis = false; q = q.parent; }
+    if (!vis) return;
+    if (o.isInstancedMesh) add('instanced:' + (o.material && o.material.name ? o.material.name : 'x'));
+    else if (o.isSkinnedMesh) add('skinned');
+    else if (Array.isArray(o.material)) add('multi');
+    else if (o.geometry && o.geometry.attributes && o.geometry.attributes.position && o.geometry.attributes.position.count > 3000) add('big:' + (o.material && o.material.name || 'x'));
+    else add('plain:' + (o.material && o.material.name || 'x'));
+  });
+  const top = Object.entries(cat).sort((a, b) => b[1] - a[1]).slice(0, 18);
+  return { total: Object.values(cat).reduce((a, b) => a + b, 0), info: window.__info(), top };
+};
 window.__info = () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles });
 tick();
 window.__update = update;
