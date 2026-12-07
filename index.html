@@ -657,6 +657,7 @@ function roofProps(g, w, h, d, kind) {
 }
 
 // style 0: عمارة قديمة إسكندرية / 1: عمارة حديثة / 2: مبنى تجاري بمحلات / 3: بيت ضيق ملوّن
+const COLLIDERS = [];
 function building({ x, z, w, h, d, style, tint, shop }) {
   shop = Number.isFinite(shop) ? shop : 41;
   const g = new THREE.Group();
@@ -714,6 +715,7 @@ function building({ x, z, w, h, d, style, tint, shop }) {
   }
 
   roofProps(g, w, h, d, style === 1 ? 1 : 0);
+  COLLIDERS.push({ x, z, hw: (w + 0.5) / 2, hd: (d + 0.5) / 2 });
   g.position.set(x, 0, z);
   g.userData.style = style;
   g.userData.tint = tint;
@@ -778,6 +780,7 @@ for (const rec of palmRecs) {
 }
 
 function placePalm(x, z, s, variant) {
+  COLLIDERS.push({ x, z, r: 0.5 });
   const rec = palmRecs[variant];
   if (!rec) return;
   const g = rec.scene.clone(true);
@@ -1655,6 +1658,25 @@ function update(dt) {
   player.position.x = Math.max(-290, Math.min(290, player.position.x));
   player.position.z = Math.max(-18.5, Math.min(18, player.position.z));
 
+  // تصادم: مفيش دخول في المباني ولا النخل
+  const PR = 0.38;
+  for (let ci = 0; ci < COLLIDERS.length; ci++) {
+    const c = COLLIDERS[ci];
+    const dx = player.position.x - c.x, dz = player.position.z - c.z;
+    if (c.r) {
+      const rr = c.r + PR, d2 = dx * dx + dz * dz;
+      if (d2 < rr * rr && d2 > 1e-6) {
+        const d = Math.sqrt(d2);
+        player.position.x = c.x + (dx / d) * rr;
+        player.position.z = c.z + (dz / d) * rr;
+      }
+    } else if (Math.abs(dx) < c.hw + PR && Math.abs(dz) < c.hd + PR) {
+      const ox = c.hw + PR - Math.abs(dx), oz = c.hd + PR - Math.abs(dz);
+      if (ox < oz) player.position.x = c.x + Math.sign(dx || 1) * (c.hw + PR);
+      else player.position.z = c.z + Math.sign(dz || 1) * (c.hd + PR);
+    }
+  }
+
   // بلند بين وقوف/مشي/جري حسب السرعة، ومزامنة زمن الحركة مع السرعة الفعلية
   const walkW = Math.max(0, Math.min(1, (speed - 0.2) / 1.6));
   const runW = Math.max(0, Math.min(1, (speed - 2.6) / 2.4));
@@ -1668,7 +1690,9 @@ function update(dt) {
   if (jumpT < 0 && carState === 'out') {
     player.updateMatrixWorld(true);
     const low = lowestFootY();
-    if (low != null) player.position.y += ((groundY + 0.002) - low) * Math.min(1, dt * 22);
+    const gTarget = groundY + 0.002;
+    if (low != null && Math.abs(gTarget - low) < 3) player.position.y += (gTarget - low) * Math.min(1, dt * 22);
+    if (player.position.y < groundY) player.position.y = gTarget;
   }
   updateBlob(dt);
   seaMat.uniforms.uTime.value += dt;
@@ -2019,12 +2043,12 @@ blob.renderOrder = 3;
 blob.name = 'contactShadow';
 scene.add(blob);
 const groundRay = new THREE.Raycaster();
-groundRay.far = 8;
+groundRay.far = 130;
 let groundY = 0.02, groundTick = 0;
 // الأسطح اللي بيتحرك عليها: الرصيف، الطريق، الرصيف التاني، والأرض
 const walkables = [ground, promenade, road, walk2];
 function sampleGround(x, z) {
-  groundRay.set(new THREE.Vector3(x, player.position.y + 2.5, z), new THREE.Vector3(0, -1, 0));
+  groundRay.set(new THREE.Vector3(x, 60, z), new THREE.Vector3(0, -1, 0));
   const hits = groundRay.intersectObjects(walkables, false);
   return hits.length ? hits[0].point.y : 0.02;
 }
@@ -2043,6 +2067,7 @@ window.__blobState = () => ({ v: blob.visible, p: blob.position.toArray().map(n 
 window.__ground = () => ({ groundY: +groundY.toFixed(3), playerY: +player.position.y.toFixed(3), air: +(player.position.y - groundY).toFixed(3) });
 window.__pPos = () => [+player.position.x.toFixed(3), +player.position.y.toFixed(3), +player.position.z.toFixed(3)];
 window.__feet = () => ['LeftFoot', 'RightFoot', 'LeftToeBase', 'RightToeBase'].map((n) => { const b = targetBones[n]; if (!b) return null; const v = new THREE.Vector3(); b.getWorldPosition(v); return [+v.x.toFixed(4), +v.y.toFixed(4), +v.z.toFixed(4)]; });
+window.__colliders = () => COLLIDERS.length;
 window.__traffic = () => TRAFFIC.map((t) => [+t.x.toFixed(1), t.z, t.type]);
 window.__whiteParent = () => {
   let hit = null;
@@ -2196,4 +2221,4 @@ window.__ready = true;
 #car{right:94px;bottom:100px}
 </style>
 </body>
-    </html>
+  </html>
