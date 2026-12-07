@@ -1480,27 +1480,27 @@ function tick() {
     c.copy(g.boundingBox.getCenter(new THREE.Vector3())).applyMatrix4(o.matrixWorld);
     if (c.y < 0.6) return;
     const key = m.uuid + '|' + (g.index ? 'i' : 'n');
-    if (!groups.has(key)) groups.set(key, { mat: m, geoms: [], cast: o.castShadow });
+    if (!groups.has(key)) groups.set(key, { mat: m, geoms: [], cast: o.castShadow, objs: [] });
     const gc = g.clone();
     gc.applyMatrix4(o.matrixWorld);
     groups.get(key).geoms.push(gc);
-    dead.push(o);
+    groups.get(key).objs.push(o);
   });
-  let merged = 0, made = 0;
+  let merged = 0, made = 0, kept = 0;
   for (const [, grp] of groups) {
     if (grp.geoms.length < 2) continue;
     let mg = null;
     try { mg = mergeGeometries(grp.geoms, false); } catch (e) { mg = null; }
-    if (!mg) continue;
+    if (!mg) { kept += grp.geoms.length; continue; }
     const mesh = new THREE.Mesh(mg, grp.mat);
     mesh.castShadow = grp.cast; mesh.receiveShadow = true;
     scene.add(mesh);
     if (typeof camBlockers !== "undefined") camBlockers.push(mesh);
+    for (const o of grp.objs) if (o.parent) o.parent.remove(o);
     merged += grp.geoms.length; made++;
   }
-  for (const o of dead) if (o.parent) o.parent.remove(o);
   scene.traverse((o) => { if (o.isInstancedMesh && o !== myCar) camBlockers.push(o); });
-  console.log('OPTIMIZE merged ' + merged + ' into ' + made);
+  console.log('OPTIMIZE merged ' + merged + ' into ' + made + ' left alone ' + kept);
 })();
 window.__diagCars = () => { const out = []; carInstances.slice(0,6).forEach((im) => { const m = new THREE.Matrix4(); im.getMatrixAt(0, m); const v = new THREE.Vector3().setFromMatrixPosition(m); im.geometry.computeBoundingBox(); const bb = im.geometry.boundingBox; out.push({ at: [+v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2)], minY: +bb.min.y.toFixed(2), maxY: +bb.max.y.toFixed(2), size: [+(bb.max.x-bb.min.x).toFixed(2), +(bb.max.y-bb.min.y).toFixed(2), +(bb.max.z-bb.min.z).toFixed(2)], vis: im.visible, count: im.count }); }); return { cars: out, player: [+player.position.x.toFixed(2), +player.position.y.toFixed(2), +player.position.z.toFixed(2)], myCar: [+myCar.position.x.toFixed(2), +myCar.position.y.toFixed(2), +myCar.position.z.toFixed(2)] }; };
 window.__setBase = (v) => { BASE_SPEED.walk = v; };
