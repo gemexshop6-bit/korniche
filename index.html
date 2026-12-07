@@ -650,7 +650,7 @@ function splitByWing(geom, len, height) {
   const g = geom.index ? geom.toNonIndexed() : geom;
   const pos = g.attributes.position, nor = g.attributes.normal, uv = g.attributes.uv;
   const mid = [], end = [];
-  const zLim = len * 0.2, yLim = height * 0.66;
+  const zLim = len * 0.26, yLim = height * 0.5;
   for (let i = 0; i < pos.count; i += 3) {
     const cz = (pos.getZ(i) + pos.getZ(i + 1) + pos.getZ(i + 2)) / 3;
     const cy = (pos.getY(i) + pos.getY(i + 1) + pos.getY(i + 2)) / 3;
@@ -764,6 +764,49 @@ for (const nm of Object.keys(carPlacements)) {
 }
 console.log('CARS templates ' + Object.keys(carTemplates).filter((k) => carTemplates[k]).join(',') + ' instanced meshes ' + carInstances.length);
 
+// ------------------------------------------------------------------ عربيات ماشية
+const TRAFFIC = [
+  { type: 'taxi',  z: 1.8, dir: 1,  speed: 9.5,  x: -140 },
+  { type: 'sedan', z: 1.8, dir: 1,  speed: 11.5, x: -40 },
+  { type: 'taxi',  z: 6.8, dir: -1, speed: 10.5, x: 90 },
+  { type: 'sedan', z: 6.8, dir: -1, speed: 8.5,  x: 190 }
+];
+const trafficGroups = [];
+{
+  const byType = new Map();
+  TRAFFIC.forEach((t, i) => { if (!byType.has(t.type)) byType.set(t.type, []); byType.get(t.type).push(i); });
+  for (const [type, idxs] of byType) {
+    const tpl = carTemplates[type];
+    if (!tpl) continue;
+    for (const p of tpl.parts) {
+      const im = new THREE.InstancedMesh(p.geom, p.mat, idxs.length);
+      im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false;
+      scene.add(im);
+      trafficGroups.push({ im, idxs });
+    }
+  }
+}
+const _tq = new THREE.Quaternion(), _tv = new THREE.Vector3(), _tone = new THREE.Vector3(1, 1, 1), _tm = new THREE.Matrix4(), _te = new THREE.Euler();
+function updateTraffic(dt) {
+  for (const t of TRAFFIC) {
+    t.x += t.dir * t.speed * dt;
+    if (t.x > 290) t.x = -290;
+    if (t.x < -290) t.x = 290;
+  }
+  for (const g of trafficGroups) {
+    g.idxs.forEach((ti, i) => {
+      const t = TRAFFIC[ti];
+      _te.set(0, t.dir > 0 ? Math.PI / 2 : -Math.PI / 2, 0);
+      _tq.setFromEuler(_te);
+      _tv.set(t.x, 0.2, t.z);
+      _tm.compose(_tv, _tq, _tone);
+      g.im.setMatrixAt(i, _tm);
+    });
+    g.im.instanceMatrix.needsUpdate = true;
+  }
+}
+updateTraffic(0);
+
 // ------------------------------------------------------------------ ماشيين
 const civRecs = await Promise.all([
   gltfLoader.loadAsync('assets/civilians/rigged/modular_men_Casual.glb').catch(() => null),
@@ -870,7 +913,7 @@ if (srcRoot) srcRoot.updateMatrixWorld(true);
 
 const mixer = new THREE.AnimationMixer(player);
 const actions = {};
-const BASE_SPEED = { idle: 0, walk: 1.35, run: 4.2 };
+const BASE_SPEED = { idle: 0, walk: 1.42, run: 4.2 };
 
 // خريطة أسماء العظام: mixamorig:Hips → Hips
 const boneNames = {};
@@ -1365,7 +1408,7 @@ function update(dt) {
     return;
   }
   const running = keys['shift'] || runHeld;
-  const target = mag > 0.05 ? (running ? 5.6 : 2.4) : 0;
+  const target = mag > 0.05 ? (running ? 5.6 : 2.0) : 0;
   const rate = target > speed ? 16 : 22; // تسريع ووقوف أسرع
   speed += (target - speed) * Math.min(1, dt * rate);
   if (speed < 0.05 && target === 0) speed = 0;
@@ -1395,7 +1438,7 @@ function update(dt) {
   setWeights(walkW * (1 - runW), runW);
   applyOneShot(dt);
   applyWeights();
-  if (actions.walk) actions.walk.timeScale = Math.max(0.55, Math.min(1.9, speed / BASE_SPEED.walk));
+  if (actions.walk) actions.walk.timeScale = Math.max(0.55, Math.min(2.6, speed / BASE_SPEED.walk));
   if (actions.run) actions.run.timeScale = Math.max(0.6, Math.min(1.6, speed / BASE_SPEED.run));
   mixer.update(dt);
   seaMat.uniforms.uTime.value += dt;
@@ -1404,7 +1447,9 @@ function update(dt) {
 let fpsFrames = 0, fpsT = performance.now();
 const fpsEl = document.getElementById('fps');
 function tick() {
-  update(Math.min(clock.getDelta(), 0.05));
+  const _dt = Math.min(clock.getDelta(), 0.05);
+  update(_dt);
+  updateTraffic(_dt);
   fpsFrames++;
   const now = performance.now();
   if (now - fpsT > 600 && fpsEl) {
@@ -1458,6 +1503,12 @@ function tick() {
   console.log('OPTIMIZE merged ' + merged + ' into ' + made);
 })();
 window.__diagCars = () => { const out = []; carInstances.slice(0,6).forEach((im) => { const m = new THREE.Matrix4(); im.getMatrixAt(0, m); const v = new THREE.Vector3().setFromMatrixPosition(m); im.geometry.computeBoundingBox(); const bb = im.geometry.boundingBox; out.push({ at: [+v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2)], minY: +bb.min.y.toFixed(2), maxY: +bb.max.y.toFixed(2), size: [+(bb.max.x-bb.min.x).toFixed(2), +(bb.max.y-bb.min.y).toFixed(2), +(bb.max.z-bb.min.z).toFixed(2)], vis: im.visible, count: im.count }); }); return { cars: out, player: [+player.position.x.toFixed(2), +player.position.y.toFixed(2), +player.position.z.toFixed(2)], myCar: [+myCar.position.x.toFixed(2), +myCar.position.y.toFixed(2), +myCar.position.z.toFixed(2)] }; };
+window.__setBase = (v) => { BASE_SPEED.walk = v; };
+window.__tp = (x, z) => { player.position.set(x, 0.3, z); };
+window.__yaw = (v) => { yaw = v; };
+window.__pPos = () => [+player.position.x.toFixed(3), +player.position.y.toFixed(3), +player.position.z.toFixed(3)];
+window.__feet = () => ['LeftFoot', 'RightFoot', 'LeftToeBase', 'RightToeBase'].map((n) => { const b = targetBones[n]; if (!b) return null; const v = new THREE.Vector3(); b.getWorldPosition(v); return [+v.x.toFixed(4), +v.y.toFixed(4), +v.z.toFixed(4)]; });
+window.__traffic = () => TRAFFIC.map((t) => [+t.x.toFixed(1), t.z, t.type]);
 window.__info = () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles });
 tick();
 window.__update = update;
