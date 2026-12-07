@@ -2,6 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <title>حي الكورنيش — معاينة واقعية 2</title>
 <style>
   html, body { margin: 0; background: #0a0f14; font-family: "Cairo", system-ui, sans-serif; overflow: hidden; }
@@ -1191,15 +1192,21 @@ addEventListener('pointermove', (e) => {
 const joy = document.getElementById('joy');
 const knob = document.getElementById('knob');
 let moveX = 0, moveY = 0, joyId = null;
+const JOY_DEAD = 0.14; // منطقة ميتة: الإبهام اللي يلمس بعيد عن المركز ما يحركش اللاعب
 function joyMove(t) {
   const r = joy.getBoundingClientRect();
   const dx = (t.clientX - (r.left + r.width / 2)) / (r.width / 2);
   const dy = (t.clientY - (r.top + r.height / 2)) / (r.height / 2);
-  const l = Math.hypot(dx, dy) || 1;
-  const k = Math.min(1, l);
-  moveX = (dx / l) * k; moveY = (dy / l) * k;
-  knob.style.transform = `translate(${moveX * r.width * 0.32}px, ${moveY * r.height * 0.32}px)`;
+  const l = Math.hypot(dx, dy);
+  if (l < JOY_DEAD) { moveX = 0; moveY = 0; }
+  else {
+    const k = Math.min(1, (l - JOY_DEAD) / (1 - JOY_DEAD));
+    moveX = (dx / l) * k; moveY = (dy / l) * k;
+  }
+  const shown = Math.min(1, l), ux = l ? dx / l : 0, uy = l ? dy / l : 0;
+  knob.style.transform = `translate(${ux * shown * r.width * 0.32}px, ${uy * shown * r.height * 0.32}px)`;
 }
+window.__joyState = () => [moveX, moveY];
 joy.addEventListener('touchstart', (e) => { joyId = e.changedTouches[0].identifier; joyMove(e.changedTouches[0]); e.preventDefault(); }, { passive: false });
 joy.addEventListener('touchmove', (e) => {
   for (const t of e.changedTouches) if (t.identifier === joyId) joyMove(t);
@@ -1233,6 +1240,7 @@ addEventListener('keydown', (e) => {
 // ------------------------------------------------------------------ حركة
 const clock = new THREE.Clock();
 let speed = 0;
+window.__spd = () => speed;
 function update(dt) {
   let ix = moveX, iz = moveY;
   if (keys['w'] || keys['arrowup']) iz -= 1;
@@ -1247,10 +1255,12 @@ function update(dt) {
     return;
   }
   const running = keys['shift'] || runHeld;
-  const target = mag > 0.08 ? (running ? 5.6 : 2.4) : 0;
-  speed += (target - speed) * Math.min(1, dt * 8);
+  const target = mag > 0.05 ? (running ? 5.6 : 2.4) : 0;
+  const rate = target > speed ? 16 : 22; // تسريع ووقوف أسرع
+  speed += (target - speed) * Math.min(1, dt * rate);
+  if (speed < 0.05 && target === 0) speed = 0;
 
-  if (mag > 0.08) {
+  if (mag > 0.05) {
     const nx = ix / mag, nz = iz / mag;
     // اتجاه الحركة بالنسبة للكاميرا
     const fx = Math.cos(yaw + Math.PI), fz = Math.sin(yaw + Math.PI);
@@ -1264,7 +1274,7 @@ function update(dt) {
     let diff = want - player.rotation.y;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
-    player.rotation.y += diff * Math.min(1, dt * 10);
+    player.rotation.y += diff * Math.min(1, dt * 13);
   }
   player.position.x = Math.max(-290, Math.min(290, player.position.x));
   player.position.z = Math.max(-18.5, Math.min(18, player.position.z));
@@ -1362,10 +1372,14 @@ window.__ready = true;
 <style>
 #joy{position:fixed;left:26px;bottom:26px;width:150px;height:150px;border-radius:50%;background:rgba(12,18,24,.32);border:1px solid rgba(255,255,255,.28);z-index:20;touch-action:none}
 #knob{position:absolute;left:50%;top:50%;width:62px;height:62px;margin:-31px 0 0 -31px;border-radius:50%;background:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.8);transition:transform .06s linear}
-#run{position:fixed;right:30px;bottom:44px;width:104px;height:104px;border-radius:50%;background:rgba(12,18,24,.4);border:1px solid rgba(255,255,255,.35);color:#fff;font:600 22px "Cairo",system-ui,sans-serif;display:flex;align-items:center;justify-content:center;z-index:20;touch-action:none;user-select:none}
+#run{position:fixed;right:20px;bottom:20px;width:100px;height:100px;border-radius:50%;background:rgba(12,18,24,.42);border:1px solid rgba(255,255,255,.35);color:#fff;font:600 21px "Cairo",system-ui,sans-serif;display:flex;align-items:center;justify-content:center;z-index:22;touch-action:none;user-select:none}
 #hint{position:fixed;left:0;right:0;bottom:6px;text-align:center;color:rgba(255,255,255,.55);font:13px "Cairo",system-ui,sans-serif;z-index:15}
-#act{position:fixed;right:36px;bottom:170px;display:flex;flex-direction:column;gap:14px;z-index:21}
-.ab{width:86px;height:86px;border-radius:50%;background:rgba(12,18,24,.45);border:1px solid rgba(255,255,255,.35);color:#fff;font:600 19px "Cairo",system-ui,sans-serif;display:flex;align-items:center;justify-content:center;touch-action:none;user-select:none}
+@media (hover:none){#hint{display:none}}
+#act{position:fixed;right:0;bottom:0;width:0;height:0;z-index:21}
+.ab{position:fixed;width:80px;height:80px;border-radius:50%;background:rgba(12,18,24,.42);border:1px solid rgba(255,255,255,.35);color:#fff;font:600 18px "Cairo",system-ui,sans-serif;display:flex;align-items:center;justify-content:center;touch-action:none;user-select:none}
+#jump{right:112px;bottom:128px}
+#punch{right:126px;bottom:22px}
+#car{right:20px;bottom:132px}
 </style>
 </body>
 </html>
