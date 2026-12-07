@@ -75,6 +75,19 @@
       winMesh.instanceMatrix.needsUpdate = true;
       if (winMesh.instanceColor) winMesh.instanceColor.needsUpdate = true;
       grp.add(winMesh);
+      // إطار غامق وحلق تحت كل شباك
+      const frameMesh = new T.InstancedMesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ color: 0x0d0d11 }), wins.length);
+      const sillMesh = new T.InstancedMesh(new T.BoxGeometry(1, 0.12, 0.18), new T.MeshStandardMaterial({ color: 0x8a8579, roughness: 0.9 }), wins.length);
+      const fs = new T.Vector3(1.74, 1.96, 1), ss = new T.Vector3(1.5, 1, 1);
+      wins.forEach((v, i) => {
+        m4.compose(new T.Vector3(v.x, v.y, v.z + 0.02), q, fs);
+        frameMesh.setMatrixAt(i, m4);
+        m4.compose(new T.Vector3(v.x, v.y - 0.86, v.z + 0.07), q, ss);
+        sillMesh.setMatrixAt(i, m4);
+      });
+      frameMesh.instanceMatrix.needsUpdate = true;
+      sillMesh.instanceMatrix.needsUpdate = true;
+      grp.add(frameMesh); grp.add(sillMesh);
     }
     // أعمدة نور على الكورنيش - على نفس أماكن الأعمدة الحقيقية
     for (const [lx, lz] of [[-106, 11.0], [-58, 11.0], [-10, 11.0], [-94, -5.9], [-46, -5.9]]) {
@@ -87,6 +100,15 @@
     const mq2 = new T.PointLight(0xffe3b0, 45, 70, 2); mq2.position.set(-60, 34, 62); grp.add(mq2);
     // نور المحلات اللي على الرصيف
     const shopL = new T.PointLight(0xffd9a0, 34, 26, 2); shopL.position.set(-65, 3.4, 17.5); grp.add(shopL);
+    // موديلات الشارع: معظم GLB بتيجي metalness = 1 فتبقى سودة بالليل
+    grp.traverse((o) => {
+      if (o.isMesh && o.material && o.material.isMeshStandardMaterial) {
+        const mt = o.material;
+        if (mt.metalness > 0.5) mt.metalness = 0.25;
+        mt.envMapIntensity = 0.6;
+        mt.needsUpdate = true;
+      }
+    });
     // البحر والانعكاسات على وضع الليل
     scene.traverse((o) => {
       const u = o.material && o.material.uniforms;
@@ -95,9 +117,7 @@
         u.uDeep.value.setHex(0x050b12); u.uMid.value.setHex(0x0a2233); u.uShallow.value.setHex(0x123c4a);
         u.uSunColor.value.setHex(0x3d5675);
       }
-      if (o.isMesh && o.material && o.material.isMeshStandardMaterial) {
-        o.material.envMapIntensity = 0.18;
-      }
+
     });
     window.__realStreet = grp;
     console.log('REALSTREET meshes', calls);

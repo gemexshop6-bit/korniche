@@ -245,6 +245,8 @@ if (hdr) scene.environment = hdr;
     vertexShader: `varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
     fragmentShader: `varying vec3 vP; uniform vec3 top; uniform vec3 mid; uniform vec3 bot;
       void main(){ float h = normalize(vP).y; vec3 c = h > 0.08 ? mix(mid, top, smoothstep(0.08, 0.75, h)) : mix(bot, mid, smoothstep(-0.08, 0.08, h));
+      float glow = exp(-abs(h) * 11.0);
+      c += vec3(0.30, 0.14, 0.05) * glow;
       gl_FragColor = vec4(c, 1.0); }`
   });
   scene.add(new THREE.Mesh(skyGeo, skyMat));
@@ -269,9 +271,9 @@ function applyNight(on) {
   NIGHT.on = !!on;
   if (on) {
     scene.fog.color.setHex(0x0d131d); scene.fog.near = 240; scene.fog.far = 1100;
-    sun.color.setHex(0x9db6d8); sun.intensity = 0.6; sun.position.set(-140, 96, -170);
-    hemi.color.setHex(0x1b2740); hemi.groundColor.setHex(0x100e0c); hemi.intensity = 0.5;
-    renderer.toneMappingExposure = 0.62;
+    sun.color.setHex(0x9db6d8); sun.intensity = 0.42; sun.position.set(-140, 96, -170);
+    hemi.color.setHex(0x1b2740); hemi.groundColor.setHex(0x100e0c); hemi.intensity = 0.38;
+    renderer.toneMappingExposure = 0.52;
     if (window.__skyMat) { const u = window.__skyMat.uniforms; u.top.value.setHex(0x05080f); u.mid.value.setHex(0x0d1830); u.bot.value.setHex(0x2c2436); }
   } else {
     scene.fog.color.setHex(0xd3dbe0); scene.fog.near = 420; scene.fog.far = 1400;
@@ -285,7 +287,7 @@ window.__setNight = applyNight;
 applyNight(true);
 
 // ------------------------------------------------------------------ أرضيات
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), mat({ map: conc, normalMap: conn, color: 0x9d8f79, roughness: 1 }));
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), mat({ map: conc, normalMap: conn, color: 0x9d8f79, roughness: 1, envMapIntensity: 0.25 }));
 ground.rotation.x = -Math.PI / 2;
 ground.position.set(0, 0.02, 1182);
 ground.receiveShadow = true;
@@ -439,7 +441,7 @@ sea.rotation.x = -Math.PI / 2;
 sea.position.set(0, -0.5, -460);
 scene.add(sea);
 
-const promenade = new THREE.Mesh(new THREE.BoxGeometry(600, 0.3, 16), mat({ map: pavc, normalMap: pavn, roughnessMap: pavr, color: 0x9b968c, roughness: 1.0, metalness: 0.0 }));
+const promenade = new THREE.Mesh(new THREE.BoxGeometry(600, 0.3, 16), mat({ map: pavc, normalMap: pavn, roughnessMap: pavr, color: 0x9b968c, roughness: 1.0, metalness: 0.0, envMapIntensity: 0.25 }));
 promenade.position.set(0, 0.15, -12);
 promenade.receiveShadow = true;
 scene.add(promenade);
@@ -459,12 +461,12 @@ const rail = new THREE.Mesh(new THREE.BoxGeometry(600, 0.12, 0.14), railMat);
 rail.position.set(0, 2.15, -20.2);
 scene.add(rail);
 
-const road = new THREE.Mesh(new THREE.BoxGeometry(600, 0.2, 16), mat({ map: aspc, normalMap: aspn, roughnessMap: aspr, roughness: 1 }));
+const road = new THREE.Mesh(new THREE.BoxGeometry(600, 0.2, 16), mat({ map: aspc, normalMap: aspn, roughnessMap: aspr, roughness: 1, envMapIntensity: 0.3 }));
 road.position.set(0, 0.1, 4);
 road.receiveShadow = true;
 scene.add(road);
 
-const walk2 = new THREE.Mesh(new THREE.BoxGeometry(600, 0.32, 10), mat({ map: pavc2, normalMap: pavn2, roughnessMap: pavr2, color: 0x9b968c, roughness: 1.0, metalness: 0.0 }));
+const walk2 = new THREE.Mesh(new THREE.BoxGeometry(600, 0.32, 10), mat({ map: pavc2, normalMap: pavn2, roughnessMap: pavr2, color: 0x9b968c, roughness: 1.0, metalness: 0.0, envMapIntensity: 0.25 }));
 walk2.position.set(0, 0.16, 17);
 walk2.receiveShadow = true;
 scene.add(walk2);
@@ -506,7 +508,8 @@ function signMaterial(idx) {
   const key = idx % SHOPS.length;
   if (_signMats.has(key)) return _signMats.get(key);
   const info = SHOPS[key];
-  const m = new THREE.MeshStandardMaterial({ map: signTexture(info[0], info[1], info[2]), roughness: 0.7, emissive: 0x111111, emissiveIntensity: 0.15 });
+  const _st = signTexture(info[0], info[1], info[2]);
+  const m = new THREE.MeshStandardMaterial({ map: _st, roughness: 0.7, emissiveMap: _st, emissive: 0xffffff, emissiveIntensity: 0.5 });
   _signMats.set(key, m);
   return m;
 }
@@ -745,14 +748,18 @@ function building({ x, z, w, h, d, style, tint, shop, hi }) {
       glass.position.set(sx, 1.5, z0 + 0.32);
       glass.rotation.y = Math.PI;
       g.add(glass);
-      for (const dx of [-sw / 2, sw / 2]) {
-        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.11, 2.34, 0.13), frameM);
-        bar.position.set(sx + dx, 1.5, z0 + 0.34);
-        g.add(bar);
+      const revealM = mat({ color: 0x2e2b28, roughness: 0.9 });
+      for (const dx of [-sw / 2 - 0.09, sw / 2 + 0.09]) {
+        const side = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.6, 0.42), revealM);
+        side.position.set(sx + dx, 1.42, z0 + 0.12);
+        g.add(side);
       }
-      const top = new THREE.Mesh(new THREE.BoxGeometry(sw + 0.2, 0.13, 0.15), frameM);
-      top.position.set(sx, 2.64, z0 + 0.34);
-      g.add(top);
+      const lintel = new THREE.Mesh(new THREE.BoxGeometry(sw + 0.36, 0.22, 0.42), revealM);
+      lintel.position.set(sx, 2.73, z0 + 0.12);
+      g.add(lintel);
+      const sillB = new THREE.Mesh(new THREE.BoxGeometry(sw + 0.36, 0.18, 0.46), revealM);
+      sillB.position.set(sx, 0.4, z0 + 0.14);
+      g.add(sillB);
       const shutter = new THREE.Mesh(new THREE.BoxGeometry(sw, 0.6, 0.1), mat({ color: 0x9aa1a8, roughness: 0.5, metalness: 0.65 }));
       shutter.position.set(sx, 2.9, z0 + 0.36);
       g.add(shutter);
