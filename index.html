@@ -715,6 +715,9 @@ function building({ x, z, w, h, d, style, tint, shop }) {
 
   roofProps(g, w, h, d, style === 1 ? 1 : 0);
   g.position.set(x, 0, z);
+  g.userData.style = style;
+  g.userData.tint = tint;
+  g.userData.row = z;
   scene.add(g);
   return g;
 }
@@ -1006,7 +1009,16 @@ const trafficGroups = [];
 const _tq = new THREE.Quaternion(), _tv = new THREE.Vector3(), _tone = new THREE.Vector3(1, 1, 1), _tm = new THREE.Matrix4(), _te = new THREE.Euler();
 function updateTraffic(dt) {
   for (const t of TRAFFIC) {
-    t.x += t.dir * t.speed * dt;
+    let sp = t.speed;
+    // لو اللاعب واقف أو ماشي قدام العربية في نفس الحارة: العربية تفرمل وتقف
+    try {
+      if (typeof carState !== 'undefined' && carState === 'out' && player) {
+        const dz = Math.abs(player.position.z - t.z);
+        const ahead = (player.position.x - t.x) * t.dir;
+        if (dz < 2.8 && ahead > -1.2 && ahead < 10) sp = Math.max(0, (ahead - 2.4) * 2.4);
+      }
+    } catch (e) {}
+    t.x += t.dir * sp * dt;
     if (t.x > 290) t.x = -290;
     if (t.x < -290) t.x = 290;
   }
@@ -1386,7 +1398,7 @@ function applyOneShot(dt) {
 // عربية نقدر نركبها
 const myCar = new THREE.Group();
 if (carTemplates.sedan) for (const p of carTemplates.sedan.parts) { const mm = new THREE.Mesh(p.geom, p.mat); mm.castShadow = true; mm.receiveShadow = true; myCar.add(mm); }
-myCar.position.set(-62, 0.25, -12.5);
+myCar.position.set(-62, 0.22, 9.8);
 myCar.rotation.y = Math.PI / 2;
 myCar.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
 scene.add(myCar);
