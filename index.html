@@ -301,6 +301,17 @@ const SHOPS = [
   ['حلاق', '#1e3b46', '#e8f6ff'],
   ['فول وطعمية', '#3d2a12', '#ffe6b0']
 ];
+const _signMats = new Map();
+function signMaterial(idx) {
+  const key = idx % SHOPS.length;
+  if (_signMats.has(key)) return _signMats.get(key);
+  const info = SHOPS[key];
+  const m = new THREE.MeshStandardMaterial({ map: signTexture(info[0], info[1], info[2]), roughness: 0.7, emissive: 0x111111, emissiveIntensity: 0.15 });
+  _signMats.set(key, m);
+  return m;
+}
+
+
 
 // ------------------------------------------------------------------ العمارات
 const shutterMats = [mat({ color: 0x3c5a4a, roughness: 0.8 }), mat({ color: 0x6b4a2f, roughness: 0.8 }), mat({ color: 0x4a5568, roughness: 0.8 })];
@@ -513,10 +524,7 @@ function building({ x, z, w, h, d, style, tint, shop }) {
     g.add(front);
     // لافتة
     const info = SHOPS[(shop + s) % SHOPS.length];
-    const sign = new THREE.Mesh(
-      new THREE.PlaneGeometry(sw, 0.85),
-      new THREE.MeshStandardMaterial({ map: signTexture(info[0], info[1], info[2]), roughness: 0.7, emissive: 0x111111, emissiveIntensity: 0.15 })
-    );
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(sw, 0.85), signMaterial((shop + s) % SHOPS.length));
     sign.position.set(sx, 3.05, -d / 2 - 0.28);
     sign.rotation.y = Math.PI;
     g.add(sign);
