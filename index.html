@@ -731,7 +731,9 @@ while (bx < 120) {
   const st = styles[i % styles.length];
   const w = st === 3 ? 9 + (i % 3) * 1.5 : 14 + ((i * 7) % 9);
   const h = st === 1 ? 22 + (i % 3) * 3 : st === 3 ? 10 + (i % 3) * 2 : 12 + ((i * 5) % 6);
-  building({ x: bx + w / 2, z: 26, w, h, d: 14, style: st, tint: tints[i % tints.length], shop: i * 2 });
+  const cx26 = bx + w / 2;
+  const shopStretch = (cx26 > -80 && cx26 < -56);   // بلوك المحلات اليدوي (المخبز والصيدلية ومدخل الشقة)
+  if (shopStretch) building({ x: cx26, z: 26, w, h, d: 14, style: st, tint: tints[i % tints.length], shop: i * 2 });
   bx += w + (st === 3 ? 1.5 : 3.5);
   i++;
 }
@@ -1541,10 +1543,22 @@ const look = createLookDrag(canvas, (dyaw, dpitch) => {
   }
 });
 function updateCamera(dt = 0.016) {
-  const px = focusObj.position.x, py = focusObj.position.y + 0.90, pz = focusObj.position.z;
-  const cx = px + Math.cos(yaw) * dist * Math.cos(pitch);
-  const cz = pz + Math.sin(yaw) * dist * Math.cos(pitch);
-  const cy = py + Math.sin(pitch) * dist + 0.25;
+  if (window.__camLock) return;
+  if (window.__stairCam && window.__stairX !== undefined) {
+    const pp = focusObj.position;
+    cam.position.set(window.__stairX, pp.y + 1.45, pp.z - 2.0);
+    cam.lookAt(pp.x, pp.y + 0.85, pp.z);
+    camPos.copy(cam.position);
+    return;
+  }
+  const indoor = (window.__camMin || 0.25) > 0.3;
+  const stair = !!window.__stairCam;
+  const dUse = stair ? 2.05 : (indoor ? 2.05 : dist);
+  const pitchU = stair ? Math.max(0.18, Math.min(0.6, pitch + 0.30)) : (indoor ? Math.max(0.06, Math.min(0.55, pitch + 0.16)) : pitch);
+  const px = focusObj.position.x, py = focusObj.position.y + (stair ? 1.30 : (indoor ? 0.72 : 0.90)), pz = focusObj.position.z;
+  const cx = px + Math.cos(yaw) * dUse * Math.cos(pitchU);
+  const cz = pz + Math.sin(yaw) * dUse * Math.cos(pitchU);
+  const cy = py + Math.sin(pitchU) * dUse + (indoor ? 0.12 : 0.25);
   if (!camInit) { camPos.set(cx, cy, cz); camLook.set(px, py, pz); camInit = true; }
   const k = 1 - Math.pow(0.0016, dt);
   const head = new THREE.Vector3(px, py - 0.1, pz);
@@ -1558,12 +1572,12 @@ function updateCamera(dt = 0.016) {
       camRay.set(head, dv);
       camRay.far = len;
       const hits = camRay.intersectObjects(camBlockers, false);
-      camPull = hits.length ? Math.max(0.25, (hits[0].distance - 0.4) / len) : 1;
+      camPull = hits.length ? Math.max(window.__camMin || 0.25, (hits[0].distance - ((window.__camMin || 0.25) > 0.3 ? 0.15 : 0.4)) / len) : 1;
     }
   }
   if (!look.dragging && camPull < 0.999) {
     const dv2 = new THREE.Vector3().subVectors(want, head);
-    want = head.clone().addScaledVector(dv2, Math.max(0.25, camPull));
+    want = head.clone().addScaledVector(dv2, Math.max(window.__camMin || 0.25, camPull));
     want.y = Math.max(0.75, want.y);
   }
   if (look.dragging) {
@@ -1577,8 +1591,11 @@ function updateCamera(dt = 0.016) {
   cam.lookAt(camLook);
 }
 updateCamera();
+window.__camAt = (x, y, z, tx, ty, tz) => { window.__camLock = true; cam.position.set(x, y, z); cam.lookAt(tx, ty, tz); camPos.copy(cam.position); camLook.set(tx, ty, tz); renderer.render(scene, cam); return cam.position.toArray().map(v => +v.toFixed(2)); };
+window.__camFree = () => { window.__camLock = false; };
 window.__camPull = () => +camPull.toFixed(2);
 window.__blk = () => camBlockers.length;
+window.__addBlk = (objs) => { for (const o of objs) camBlockers.push(o); return camBlockers.length; };
 window.__near = () => { const out = []; scene.traverse((o) => { if (o.isMesh) { const q = new THREE.Vector3().setFromMatrixPosition(o.matrixWorld); const d = q.distanceTo(player.position); if (d < 15) out.push([o.name || o.type, +d.toFixed(1), [+q.x.toFixed(1), +q.y.toFixed(1), +q.z.toFixed(1)]]); } }); return out.sort((a, b) => a[1] - b[1]).slice(0, 8); };
 window.__rayTest = (dx, dy, dz) => {
   const head = new THREE.Vector3(focusObj.position.x, focusObj.position.y + 1.35, focusObj.position.z);
@@ -1656,12 +1673,14 @@ function update(dt) {
     }
   }
   player.position.x = Math.max(-290, Math.min(290, player.position.x));
-  player.position.z = Math.max(-18.5, Math.min(18, player.position.z));
+  const zTop = (window.__zCap ? window.__zCap(player.position) : 18);
+  player.position.z = Math.max(-18.5, Math.min(zTop, player.position.z));
 
   // تصادم: مفيش دخول في المباني ولا النخل
   const PR = 0.38;
   for (let ci = 0; ci < COLLIDERS.length; ci++) {
     const c = COLLIDERS[ci];
+    if (window.__noCollide && window.__noCollide(player.position)) break;
     const dx = player.position.x - c.x, dz = player.position.z - c.z;
     if (c.r) {
       const rr = c.r + PR, d2 = dx * dx + dz * dz;
@@ -1695,13 +1714,22 @@ function update(dt) {
     if (player.position.y < groundY) player.position.y = gTarget;
   }
   updateBlob(dt);
+  if (window.__flatTick) window.__flatTick(dt, player.position);
   seaMat.uniforms.uTime.value += dt;
   updateCamera(dt);
 }
 let fpsFrames = 0, fpsT = performance.now(), fpsAvg = 0, prT = 0;
 const fpsEl = document.getElementById('fps');
+const msEl = document.getElementById('msread');
+let msLast = performance.now(), msAcc = 0, msN = 0, msWin = performance.now();
 function tick() {
   if (window.__frozen) { requestAnimationFrame(tick); return; }
+  const _now0 = performance.now();
+  msAcc += _now0 - msLast; msLast = _now0; msN++;
+  if (_now0 - msWin > 1000 && msEl && msN > 3) {
+    msEl.textContent = (msAcc / msN).toFixed(1) + ' ms';
+    msAcc = 0; msN = 0; msWin = _now0;
+  }
   const _dt = Math.min(clock.getDelta(), 0.05);
   update(_dt);
   updateTraffic(_dt);
@@ -2047,6 +2075,7 @@ groundRay.far = 130;
 let groundY = 0.02, groundTick = 0;
 // الأسطح اللي بيتحرك عليها: الرصيف، الطريق، الرصيف التاني، والأرض
 const walkables = [ground, promenade, road, walk2];
+window.__walkables = walkables;
 function sampleGround(x, z) {
   groundRay.set(new THREE.Vector3(x, 60, z), new THREE.Vector3(0, -1, 0));
   const hits = groundRay.intersectObjects(walkables, false);
@@ -2068,6 +2097,7 @@ window.__ground = () => ({ groundY: +groundY.toFixed(3), playerY: +player.positi
 window.__pPos = () => [+player.position.x.toFixed(3), +player.position.y.toFixed(3), +player.position.z.toFixed(3)];
 window.__feet = () => ['LeftFoot', 'RightFoot', 'LeftToeBase', 'RightToeBase'].map((n) => { const b = targetBones[n]; if (!b) return null; const v = new THREE.Vector3(); b.getWorldPosition(v); return [+v.x.toFixed(4), +v.y.toFixed(4), +v.z.toFixed(4)]; });
 window.__colliders = () => COLLIDERS.length;
+window.__COLLIDERS = COLLIDERS;
 window.__traffic = () => TRAFFIC.map((t) => [+t.x.toFixed(1), t.z, t.type]);
 window.__whiteParent = () => {
   let hit = null;
@@ -2207,6 +2237,7 @@ window.__ready = true;
 <div id="act"><div class="ab" id="jump">نط</div><div class="ab" id="punch">ضرب</div><div class="ab" id="car">عربية</div></div>
 <div id="hint">اسحب بالماوس للف</div>
 <div id="fps">FPS --</div>
+<div id="msread" style="position:fixed;left:8px;top:44px;z-index:60;font:600 12px/1.2 system-ui,sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:3px 7px;border-radius:6px;pointer-events:none">-- ms</div>
 <style>#fps{position:fixed;top:10px;left:12px;color:#eaf6ff;font:700 19px ui-monospace,monospace;background:rgba(0,0,0,.55);padding:6px 12px;border-radius:9px;z-index:30;letter-spacing:.5px}</style>
 <style>
 #joy{position:fixed;left:14px;bottom:12px;width:118px;height:118px;border-radius:50%;background:rgba(12,18,24,.32);border:1px solid rgba(255,255,255,.28);z-index:20;touch-action:none}
@@ -2220,5 +2251,7 @@ window.__ready = true;
 #punch{right:94px;bottom:12px}
 #car{right:94px;bottom:100px}
 </style>
+<script type="module" src="flat.js"></script>
+<script type="module" src="street.js"></script>
 </body>
-  </html>
+</html>
