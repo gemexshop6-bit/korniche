@@ -27,10 +27,12 @@
     const rowX = [];
     for (let x = -104; x <= 46; x += 13.2) { if (x > -80 && x < -56) continue; rowX.push(x); }
     const tints = [1.0, 0.93, 1.06, 0.97, 1.02, 0.9, 1.05, 0.95, 1.02, 0.9, 1.08];
+    const rowBoxes = [];
     rowX.forEach((x, i) => {
       const src = (i === 3 || i === 7) ? frame : (i === rowX.length - 1 ? paris : city);
       const o = src.clone(true);
       place(o, x, 26, 0, 10.2, tints[i % tints.length]);
+      rowBoxes.push(new T.Box3().setFromObject(o));
     });
     // الميدان خلف الصف
     const m = mosque.clone(true);
@@ -45,6 +47,58 @@
       place(o, x, 12.2 + (k % 2) * 0.3, (k % 3) * 0.04, 2.05, [1, 0.88, 1.08, 0.95][k % 4]);
       k++;
     }
+    // ================= ليل إسكندرية =================
+    // شبابيك مولعة على واجهات الصف
+    const wins = [];
+    for (const box of rowBoxes) {
+      const w = box.max.x - box.min.x, h = box.max.y - box.min.y, zf = box.min.z - 0.07;
+      const cols = Math.max(2, Math.floor(w / 2.7));
+      const rows = Math.max(2, Math.floor((h - 4.4) / 2.9));
+      for (let c = 0; c < cols; c++) {
+        for (let r = 0; r < rows; r++) {
+          if (Math.random() > 0.6) continue;
+          wins.push({ x: box.min.x + (c + 0.5) * (w / cols), y: 3.9 + r * 2.9, z: zf, k: Math.random() });
+        }
+      }
+    }
+    if (wins.length) {
+      const winMat = new T.MeshBasicMaterial({ color: 0xffffff });
+      const winMesh = new T.InstancedMesh(new T.PlaneGeometry(1, 1), winMat, wins.length);
+      const m4 = new T.Matrix4(), q = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), Math.PI);
+      const sc = new T.Vector3(1.3, 1.55, 1), col = new T.Color();
+      wins.forEach((v, i) => {
+        m4.compose(new T.Vector3(v.x, v.y, v.z), q, sc);
+        winMesh.setMatrixAt(i, m4);
+        col.setHex(v.k > 0.78 ? 0xfff4da : (v.k > 0.4 ? 0xffd79b : 0xffb877));
+        winMesh.setColorAt(i, col);
+      });
+      winMesh.instanceMatrix.needsUpdate = true;
+      if (winMesh.instanceColor) winMesh.instanceColor.needsUpdate = true;
+      grp.add(winMesh);
+    }
+    // أعمدة نور على الكورنيش - على نفس أماكن الأعمدة الحقيقية
+    for (const [lx, lz] of [[-106, 11.0], [-58, 11.0], [-10, 11.0], [-94, -5.9], [-46, -5.9]]) {
+      const pl = new T.PointLight(0xffb877, 42, 38, 2);
+      pl.position.set(lx, 6.9, lz);
+      grp.add(pl);
+    }
+    // الميدان والمسجد
+    const mq1 = new T.PointLight(0xffd7a3, 90, 110, 2); mq1.position.set(-74, 24, 56); grp.add(mq1);
+    const mq2 = new T.PointLight(0xffe3b0, 45, 70, 2); mq2.position.set(-60, 34, 62); grp.add(mq2);
+    // نور المحلات اللي على الرصيف
+    const shopL = new T.PointLight(0xffd9a0, 34, 26, 2); shopL.position.set(-65, 3.4, 17.5); grp.add(shopL);
+    // البحر والانعكاسات على وضع الليل
+    scene.traverse((o) => {
+      const u = o.material && o.material.uniforms;
+      if (u && u.uDeep) {
+        u.uSky.value.setHex(0x0b1a2c); u.uFogColor.value.setHex(0x0d131d);
+        u.uDeep.value.setHex(0x050b12); u.uMid.value.setHex(0x0a2233); u.uShallow.value.setHex(0x123c4a);
+        u.uSunColor.value.setHex(0x3d5675);
+      }
+      if (o.isMesh && o.material && o.material.isMeshStandardMaterial) {
+        o.material.envMapIntensity = 0.18;
+      }
+    });
     window.__realStreet = grp;
     console.log('REALSTREET meshes', calls);
   } catch (e) { console.warn('REALSTREET failed', e && e.message); }
