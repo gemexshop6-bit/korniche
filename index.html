@@ -15,6 +15,68 @@
 </head>
 <body>
 <div id="wrap"><canvas id="c"></canvas></div>
+<div id="ov">
+  <div id="ovbox">
+    <div id="ovtitle">حي الكورنيش</div>
+    <div id="ovstage">بحمّل…</div>
+    <pre id="overr"></pre>
+    <a id="ovchrome" href="#" style="display:none;margin-top:14px;padding:12px 18px;background:#2f6f8f;color:#fff;border-radius:10px;text-decoration:none;font-weight:700">افتح اللينك في كروم</a>
+  </div>
+</div>
+<style>
+#ov{position:fixed;inset:0;background:#0a0f14;color:#eef4f8;display:flex;align-items:center;justify-content:center;z-index:9999;font-family:"Cairo",system-ui,sans-serif;direction:rtl;padding:24px}
+#ov.done{opacity:0;pointer-events:none;transition:opacity .5s}
+#ovbox{max-width:560px;width:100%;text-align:center}
+#ovtitle{font-size:22px;font-weight:700;margin-bottom:10px;color:#cfe3ef}
+#ovstage{font-size:17px;line-height:1.7;color:#9fb6c6;min-height:26px}
+#overr{display:none;margin-top:16px;padding:12px;background:#1b1113;border:1px solid #6b2b33;border-radius:10px;color:#ffb4b4;font:12px/1.5 ui-monospace,monospace;direction:ltr;text-align:left;white-space:pre-wrap;max-height:45vh;overflow:auto}
+#overr.on{display:block}
+</style>
+<script>
+(function(){
+  var stageEl = null, errEl = null, ovEl = null, ready = false;
+  window.__stage = function(t){ if(!stageEl){stageEl=document.getElementById('ovstage');errEl=document.getElementById('overr');ovEl=document.getElementById('ov');} if(stageEl) stageEl.textContent = t; };
+  var failed = false;
+  window.__fail = function(msg){
+    if(!errEl){stageEl=document.getElementById('ovstage');errEl=document.getElementById('overr');ovEl=document.getElementById('ov');}
+    if(!errEl) return;
+    ready = true;
+    if (failed) { errEl.textContent += '\n+ ' + String(msg || ''); return; }
+    failed = true;
+    var last = stageEl ? stageEl.textContent : '';
+    errEl.classList.add('on');
+    errEl.textContent = (last ? ('المرحلة: ' + last + '\n\n') : '') + String(msg || 'خطأ غير معروف');
+    if (stageEl) stageEl.textContent = 'حصل خطأ قبل ما اللعبة تبدأ';
+    try { if (window.__capsText) errEl.textContent += '\n\nالجهاز: ' + window.__capsText(); } catch (e2) {}
+    try {
+      var probe = function () {
+        var c = document.createElement('canvas'), out = {};
+        ['webgl2', 'webgl', 'experimental-webgl'].forEach(function (k) {
+          var g = null; try { g = c.getContext(k); } catch (e3) { g = null; }
+          out[k] = !!g;
+        });
+        return out;
+      }();
+      errEl.textContent += '\n\nWebGL: ' + JSON.stringify(probe);
+      if (!probe.webgl2 && !probe.webgl) {
+        errEl.textContent += '\n\nالمتصفح ده مش شغال فيه WebGL خالص. افتح اللينك في كروم.';
+      }
+      var a = document.getElementById('ovchrome');
+      if (a) {
+        var u = location.href;
+        if (/Android/i.test(navigator.userAgent)) {
+          a.href = 'intent://' + u.replace(/^https?:\/\//, '') + '#Intent;scheme=https;package=com.android.chrome;end';
+        } else { a.href = u; }
+        a.style.display = 'inline-block';
+      }
+    } catch (e4) {}
+  };
+  window.__ovDone = function(){ ready = true; var o = document.getElementById('ov'); if(o){ o.classList.add('done'); setTimeout(function(){ if(o && o.parentNode) o.parentNode.removeChild(o); }, 700); } };
+  window.addEventListener('error', function(e){ window.__fail((e && e.message ? e.message : 'error') + (e && e.filename ? ('\n' + e.filename + ':' + e.lineno) : '')); });
+  window.addEventListener('unhandledrejection', function(e){ var r = e && e.reason; window.__fail((r && (r.stack || r.message)) ? (r.stack || r.message) : String(r)); });
+  setTimeout(function(){ if(!ready && window.__stage) { window.__fail('واقف عند المرحلة اللي فوق من أكتر من 30 ثانية. غالبًا الذاكرة أو الشبكة.'); } }, 30000);
+})();
+</script>
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/" } }</script>
 <script type="module">
 import * as THREE from 'three';
@@ -29,15 +91,109 @@ let W = window.innerWidth, H = window.innerHeight;
 canvas.style.width = '100%'; canvas.style.height = '100%';
 
 const IS_MOBILE = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: !IS_MOBILE, preserveDrawingBuffer: true });
+let renderer = null;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: !IS_MOBILE, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: false });
+} catch (e) {
+  window.__fail('متصفحك ما قدرش يفتح WebGL: ' + (e && e.message ? e.message : e));
+  throw e;
+}
 renderer.setSize(W, H, false);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, IS_MOBILE ? 1.25 : 2));
+let GL_NAME = '';
+try {
+  const gl = renderer.getContext();
+  const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+  if (dbg) GL_NAME = String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '');
+} catch (e) {}
+const IS_SOFTWARE_GL = /swiftshader|software|llvmpipe|basic render|angle \(google/i.test(GL_NAME);
+const LOW_MEM = (typeof navigator !== 'undefined' && navigator.deviceMemory) ? navigator.deviceMemory <= 4 : false;
+window.__glInfo = () => ({ gl: GL_NAME, software: IS_SOFTWARE_GL, lowMem: LOW_MEM, mem: (navigator.deviceMemory || null), cores: navigator.hardwareConcurrency || null });
+// ---- تشخيص الجهاز: القدرات الحقيقية + خطة إنقاذ لو الرسم فشل ----
+window.__caps = (() => {
+  const gl = renderer.getContext();
+  const isGL2 = (typeof WebGL2RenderingContext !== 'undefined') && (gl instanceof WebGL2RenderingContext);
+  const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+  const ext = gl.getSupportedExtensions() || [];
+  return {
+    webgl2: isGL2,
+    version: gl.getParameter(gl.VERSION),
+    shading: gl.getParameter(gl.SHADING_LANGUAGE_VERSION),
+    vendor: dbg ? gl.getParameter(dbg.UNMASKED_VENDOR_WEBGL) : gl.getParameter(gl.VENDOR),
+    renderer: dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER),
+    maxTexture: gl.getParameter(gl.MAX_TEXTURE_SIZE),
+    maxRenderbuffer: gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),
+    maxVaryings: gl.getParameter(gl.MAX_VARYING_VECTORS),
+    maxVertexUniforms: gl.getParameter(gl.MAX_VERTEX_UNIFORM_VECTORS),
+    maxFragmentUniforms: gl.getParameter(gl.MAX_FRAGMENT_UNIFORM_VECTORS),
+    extCount: ext.length,
+    mem: navigator.deviceMemory || null,
+    cores: navigator.hardwareConcurrency || null,
+    dpr: window.devicePixelRatio || 1
+  };
+})();
+window.__capsText = () => JSON.stringify(window.__caps);
+
+let SAFE_LEVEL = 0;
+window.__safeLevel = () => SAFE_LEVEL;
+function safeModeStep(reason) {
+  SAFE_LEVEL++;
+  if (SAFE_LEVEL === 1) {
+    renderer.shadowMap.enabled = false;
+    scene.environment = null;
+    scene.fog = null;
+    prNow = 0.6;
+    renderer.setPixelRatio(prNow);
+    console.warn('safe mode 1 (no env/shadow/fog): ' + reason);
+    return true;
+  }
+  if (SAFE_LEVEL === 2) {
+    scene.traverse((o) => {
+      if (!o.isMesh && !o.isPoints && !o.isLine) return;
+      const list = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of list) {
+        if (!m) continue;
+        if (m.isShaderMaterial) {
+          const col = (m.uniforms && m.uniforms.uColor && m.uniforms.uColor.value) ? m.uniforms.uColor.value.clone() : new THREE.Color(0x2b6b7a);
+          o.material = new THREE.MeshBasicMaterial({ color: col });
+        } else {
+          m.map = null; m.normalMap = null; m.roughnessMap = null; m.metalnessMap = null;
+          m.aoMap = null; m.emissiveMap = null; m.envMap = null; m.lightMap = null;
+          m.needsUpdate = true;
+        }
+      }
+    });
+    console.warn('safe mode 2 (no textures / basic shaders): ' + reason);
+    return true;
+  }
+  return false;
+}
+window.__safe = () => { let ok = true, n = 0; while (ok && n < 3) { ok = safeModeStep('manual'); n++; } return SAFE_LEVEL; };
+renderer.debug.checkShaderErrors = true;
+renderer.debug.onShaderError = function (gl, program, vs, fs) {
+  let msg = 'shader compile/link failed';
+  try {
+    msg = gl.getProgramInfoLog(program) || msg;
+    const v = gl.getShaderInfoLog(vs), f = gl.getShaderInfoLog(fs);
+    if (v) msg += '\nVS: ' + v;
+    if (f) msg += '\nFS: ' + f;
+  } catch (e) {}
+  window.__shaderError = msg;
+  console.error('[shader] ' + msg);
+  if (!safeModeStep('shader error')) window.__fail(msg);
+};
+canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); window.__fail('الرسومات فقدت الاتصال بالمعالج (context lost). قفل التاب وافتحه تاني.'); });
+const PR_CAP = IS_MOBILE ? 1.25 : 2;
+const PR_MIN = 0.75;
+let prNow = Math.min(window.devicePixelRatio || 1, IS_MOBILE ? 1.0 : PR_CAP);
+if (IS_SOFTWARE_GL || LOW_MEM) prNow = Math.min(prNow, 0.75);
+renderer.setPixelRatio(prNow);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.92;
-renderer.shadowMap.enabled = !IS_MOBILE;
+renderer.shadowMap.enabled = !IS_MOBILE && !IS_SOFTWARE_GL && !LOW_MEM;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
+window.__stage('بحمّل الخامات…');
 const TEX = 'assets/realistic/tex/';
 const loader = new THREE.TextureLoader();
 const load = (file, srgb, repeat) => new Promise((res) => {
@@ -51,6 +207,7 @@ const load = (file, srgb, repeat) => new Promise((res) => {
 });
 
 const gltfLoader = new GLTFLoader();
+window.__stage('بحمّل إضاءة السماء…');
 const hdr = await new Promise((res) => new RGBELoader().load('assets/realistic/hdri/sky.hdr', (t) => { t.mapping = THREE.EquirectangularReflectionMapping; res(t); }, undefined, () => res(null)));
 const [fac1c, fac1n, fac1r] = await Promise.all([load('facade1_color.jpg', true), load('facade1_normal.jpg'), load('facade1_rough.jpg')]);
 const [fac2c, fac2n, fac2r] = await Promise.all([load('facade2_color.jpg', true), load('facade2_normal.jpg'), load('facade2_rough.jpg')]);
@@ -178,7 +335,7 @@ const seaMat = new THREE.ShaderMaterial({
       gl_Position = projectionMatrix * viewMatrix * wp;
     }`,
   fragmentShader: `
-    precision highp float;
+    precision mediump float;
     uniform float uTime, uFogNear, uFogFar, uShore;
     uniform sampler2D uNormal, uFoam;
     uniform vec3 uSun, uSunColor, uDeep, uMid, uShallow, uSky, uFogColor, uCam;
@@ -218,9 +375,11 @@ const seaMat = new THREE.ShaderMaterial({
 
       // رغوة عند السور
       float shoreBand = smoothstep(6.5, 0.0, uShore - vWorld.z);
-      float foamNoise = texture2D(uFoam, vec2(vWorld.x * 0.06 + uTime * 0.01, (uShore - vWorld.z) * 0.32)).r;
-      float foam = smoothstep(0.45, 0.95, foamNoise + shoreBand * 0.55) * shoreBand;
-      col = mix(col, vec3(0.96, 0.97, 0.96), foam * 0.85);
+      if (shoreBand > 0.01) {
+        float foamNoise = texture2D(uFoam, vec2(vWorld.x * 0.06 + uTime * 0.01, (uShore - vWorld.z) * 0.32)).r;
+        float foam = smoothstep(0.45, 0.95, foamNoise + shoreBand * 0.55) * shoreBand;
+        col = mix(col, vec3(0.96, 0.97, 0.96), foam * 0.85);
+      }
 
       // خط رغوة رقيق أبعد شوية
       float line = smoothstep(0.85, 1.0, sin((uShore - vWorld.z) * 1.7 - uTime * 0.9) * 0.5 + 0.5);
@@ -773,6 +932,7 @@ async function buildCarTemplate(name) {
   }
   return { parts };
 }
+window.__stage('بحمّل العربيات…');
 const carTemplates = {};
 for (const nm of Object.keys(CAR_SPEC)) carTemplates[nm] = await buildCarTemplate(nm);
 const carPlacements = {
@@ -912,6 +1072,7 @@ function walker(x, z, rotY, recIdx, phase, speedAmp) {
 
 // ------------------------------------------------------------------ شخص حقيقي + حركات مسروقة من Xbot
 const HERO = new URLSearchParams(location.search).get('hero');
+window.__stage('بحمّل الشخصية…');
 const avatarRec = await gltfLoader.loadAsync(HERO === 'rpm' ? 'assets/human/human-avatar.glb' : 'assets/human/man-45k.glb');
 const player = avatarRec.scene;
 player.traverse((o) => {
@@ -946,7 +1107,8 @@ window.__player = player;
 window.THREE = THREE;
 window.__renderer = renderer;
 
-const xbotRec = await gltfLoader.loadAsync('assets/human/xbot.glb').catch((e) => { console.log('xbot load fail', e && e.message); return null; });
+const needXbot = !avatarRec.animations.find((c) => c.name.toLowerCase() === 'walk') || !avatarRec.animations.find((c) => c.name.toLowerCase() === 'run');
+const xbotRec = needXbot ? await gltfLoader.loadAsync('assets/human/xbot.glb').catch((e) => { console.log('xbot load fail', e && e.message); return null; }) : null;
 const srcRoot = xbotRec ? xbotRec.scene : null;
 if (srcRoot) srcRoot.updateMatrixWorld(true);
 
@@ -1483,7 +1645,7 @@ function update(dt) {
   seaMat.uniforms.uTime.value += dt;
   updateCamera(dt);
 }
-let fpsFrames = 0, fpsT = performance.now();
+let fpsFrames = 0, fpsT = performance.now(), fpsAvg = 0, prT = 0;
 const fpsEl = document.getElementById('fps');
 function tick() {
   const _dt = Math.min(clock.getDelta(), 0.05);
@@ -1492,10 +1654,36 @@ function tick() {
   fpsFrames++;
   const now = performance.now();
   if (now - fpsT > 600 && fpsEl) {
-    fpsEl.textContent = 'FPS ' + Math.round(fpsFrames / ((now - fpsT) / 1000));
+    const fps = fpsFrames / ((now - fpsT) / 1000);
+    fpsEl.textContent = 'FPS ' + Math.round(fps);
     fpsFrames = 0; fpsT = now;
+    if (IS_MOBILE) {
+      fpsAvg = fpsAvg ? fpsAvg * 0.75 + fps * 0.25 : fps;
+      if (now - prT > 1500) {
+        const hiCap = Math.min(window.devicePixelRatio || 1, PR_CAP);
+        let next = prNow;
+        if (fpsAvg < 27 && prNow > PR_MIN + 0.01) next = Math.max(PR_MIN, prNow - 0.1);
+        else if (fpsAvg > 54 && prNow < hiCap - 0.01) next = Math.min(hiCap, prNow + 0.05);
+        if (next !== prNow) { prNow = next; renderer.setPixelRatio(prNow); renderer.setSize(window.innerWidth, window.innerHeight); }
+        prT = now;
+      }
+    }
   }
-  renderer.render(scene, cam);
+  try {
+    renderer.render(scene, cam);
+    if (!window.__firstFrameOk) {
+      window.__firstFrameOk = true;
+      try {
+        const gl = renderer.getContext();
+        const px = new Uint8Array(4);
+        gl.readPixels(Math.floor(gl.drawingBufferWidth / 2), Math.floor(gl.drawingBufferHeight / 2), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        if (px[0] + px[1] + px[2] === 0 && safeModeStep('first frame rendered black')) { window.__firstFrameOk = false; }
+      } catch (e) {}
+    }
+  } catch (e) {
+    window.__renderError = (e && (e.stack || e.message)) || String(e);
+    if (!safeModeStep(window.__renderError)) window.__fail('الرسم فشل: ' + window.__renderError);
+  }
   requestAnimationFrame(tick);
 }
 
@@ -1524,7 +1712,7 @@ function collapseIdenticalChildren() {
         c.updateWorldMatrix(true, false);
         let gg = c.geometry.index ? c.geometry.toNonIndexed() : c.geometry.clone();
         gg.applyMatrix4(c.matrixWorld);
-        for (const a of Object.keys(gg.attributes)) if (a !== 'position' && a !== 'normal' && a !== 'uv') gg.deleteAttribute(a);
+        for (const a of Object.keys(gg.attributes)) if (a !== 'position' && a !== 'normal' && a !== 'uv' && a !== 'color') gg.deleteAttribute(a);
         if (!gg.attributes.normal) gg.computeVertexNormals();
         if (!gg.attributes.uv) { const n = gg.attributes.position.count; gg.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2)); }
         geos.push(gg);
@@ -1541,6 +1729,46 @@ function collapseIdenticalChildren() {
   }
   console.log('COLLAPSE ' + eaten + ' -> ' + made);
 }
+
+// توحيد المواد المسطحة (بدون خرائط) في مادة واحدة بالـvertex colors عشان تتجمع في درو كول واحد
+function unifyFlatMaterials() {
+  const buckets = new Map();
+  let n = 0;
+  scene.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh) return;
+    const m = o.material;
+    if (!m || Array.isArray(m) || m.isShaderMaterial) return;
+    if (m.map || m.normalMap || m.roughnessMap || m.metalnessMap || m.alphaMap || m.emissiveMap || m.aoMap) return;
+    if (m.transparent && m.opacity < 0.98) return;
+    if (!(m.isMeshStandardMaterial || m.isMeshBasicMaterial || m.isMeshLambertMaterial)) return;
+    if (!m.color) return;
+    const key = [m.isMeshBasicMaterial ? 'b' : m.isMeshStandardMaterial ? 's' : 'l', m.roughness, m.metalness, m.side, !!m.flatShading, m.emissive ? m.emissive.getHexString() : ''].join('|');
+    let bucket = buckets.get(key);
+    if (!bucket) {
+      const nm = m.clone();
+      nm.vertexColors = true;
+      nm.color = new THREE.Color(0xffffff);
+      nm.needsUpdate = true;
+      bucket = { mat: nm };
+      buckets.set(key, bucket);
+    }
+    let g = o.geometry;
+    if (!g || !g.attributes || !g.attributes.position) return;
+    if (!g.attributes.color) {
+      const cnt = g.attributes.position.count;
+      const arr = new Float32Array(cnt * 3);
+      const c = m.color;
+      for (let i = 0; i < cnt; i++) { arr[i * 3] = c.r; arr[i * 3 + 1] = c.g; arr[i * 3 + 2] = c.b; }
+      g = g.clone();
+      g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+      o.geometry = g;
+    }
+    o.material = bucket.mat;
+    n++;
+  });
+  console.log('UNIFY flat ' + n + ' meshes into ' + buckets.size + ' materials');
+}
+unifyFlatMaterials();
 collapseIdenticalChildren();
 (function optimizeScene() {
   if (new URLSearchParams(location.search).get('opt') === '0') { console.log('OPTIMIZE skipped'); return; }
@@ -1685,8 +1913,29 @@ window.__breakdown = () => {
   const top = Object.entries(cat).sort((a, b) => b[1] - a[1]).slice(0, 18);
   return { total: Object.values(cat).reduce((a, b) => a + b, 0), info: window.__info(), top };
 };
+window.__perfToggle = (what, on) => {
+  if (what === 'env') {
+    scene.environment = on ? scene.environment || window.__envSaved : null;
+    if (!on && scene.environment) { window.__envSaved = scene.environment; scene.environment = null; }
+    scene.traverse((o) => { if (o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach((m) => { m.needsUpdate = true; }); } });
+  }
+  if (what === 'sea') { if (typeof sea !== 'undefined') sea.visible = on; }
+  if (what === 'fog') { scene.fog = on ? window.__fogSaved : null; if (!on && scene.fog) window.__fogSaved = scene.fog; }
+  return { env: !!scene.environment, fog: !!scene.fog };
+};
+window.__prNow = () => prNow;
+window.__bench = (n) => {
+  n = n || 30;
+  const t0 = performance.now();
+  for (let i = 0; i < n; i++) { update(1 / 60); renderer.render(scene, cam); }
+  const ms = (performance.now() - t0) / n;
+  return { frameMs: +ms.toFixed(2), calls: renderer.info.render.calls, tris: renderer.info.render.triangles, pr: renderer.getPixelRatio() };
+};
+window.__setPR = (v) => { renderer.setPixelRatio(v); renderer.setSize(window.innerWidth, window.innerHeight); };
 window.__info = () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles });
 tick();
+window.__stage('جاهزة');
+setTimeout(() => window.__ovDone(), 400);
 window.__update = update;
 function onResize() {
   W = window.innerWidth; H = window.innerHeight;
