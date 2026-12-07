@@ -1,0 +1,1972 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<title>حي الكورنيش — معاينة واقعية 2</title>
+<style>
+  html, body { margin: 0; background: #0a0f14; font-family: "Cairo", system-ui, sans-serif; overflow: hidden; }
+  #wrap { position: relative; }
+  canvas { display: block; }
+  .cap { position: absolute; bottom: 0; left: 0; right: 0; padding: 10px 16px; color: #f2ede2; font-size: 17px;
+    background: linear-gradient(180deg, rgba(10,15,20,0) 0%, rgba(10,15,20,0.92) 55%, rgba(10,15,20,0.98) 100%); }
+  .cap .en { color: #8fa2b0; font-size: 12px; font-family: ui-monospace, monospace; direction: ltr; }
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="c"></canvas></div>
+<div id="ov">
+  <div id="ovbox">
+    <div id="ovtitle">حي الكورنيش</div>
+    <div id="ovstage">بحمّل…</div>
+    <pre id="overr"></pre>
+    <a id="ovchrome" href="#" style="display:none;margin-top:14px;padding:12px 18px;background:#2f6f8f;color:#fff;border-radius:10px;text-decoration:none;font-weight:700">افتح اللينك في كروم</a>
+  </div>
+</div>
+<style>
+#ov{position:fixed;inset:0;background:#0a0f14;color:#eef4f8;display:flex;align-items:center;justify-content:center;z-index:9999;font-family:"Cairo",system-ui,sans-serif;direction:rtl;padding:24px}
+#ov.done{opacity:0;pointer-events:none;transition:opacity .5s}
+#ovbox{max-width:560px;width:100%;text-align:center}
+#ovtitle{font-size:22px;font-weight:700;margin-bottom:10px;color:#cfe3ef}
+#ovstage{font-size:17px;line-height:1.7;color:#9fb6c6;min-height:26px}
+#overr{display:none;margin-top:16px;padding:12px;background:#1b1113;border:1px solid #6b2b33;border-radius:10px;color:#ffb4b4;font:12px/1.5 ui-monospace,monospace;direction:ltr;text-align:left;white-space:pre-wrap;max-height:45vh;overflow:auto}
+#overr.on{display:block}
+</style>
+<script>
+(function(){
+  var stageEl = null, errEl = null, ovEl = null, ready = false;
+  window.__stage = function(t){ if(!stageEl){stageEl=document.getElementById('ovstage');errEl=document.getElementById('overr');ovEl=document.getElementById('ov');} if(stageEl) stageEl.textContent = t; };
+  var failed = false;
+  window.__fail = function(msg){
+    if(!errEl){stageEl=document.getElementById('ovstage');errEl=document.getElementById('overr');ovEl=document.getElementById('ov');}
+    if(!errEl) return;
+    ready = true;
+    if (failed) { errEl.textContent += '\n+ ' + String(msg || ''); return; }
+    failed = true;
+    var last = stageEl ? stageEl.textContent : '';
+    errEl.classList.add('on');
+    errEl.textContent = (last ? ('المرحلة: ' + last + '\n\n') : '') + String(msg || 'خطأ غير معروف');
+    if (stageEl) stageEl.textContent = 'حصل خطأ قبل ما اللعبة تبدأ';
+    try { if (window.__capsText) errEl.textContent += '\n\nالجهاز: ' + window.__capsText(); } catch (e2) {}
+    try {
+      var probe = function () {
+        var c = document.createElement('canvas'), out = {};
+        ['webgl2', 'webgl', 'experimental-webgl'].forEach(function (k) {
+          var g = null; try { g = c.getContext(k); } catch (e3) { g = null; }
+          out[k] = !!g;
+        });
+        return out;
+      }();
+      errEl.textContent += '\n\nWebGL: ' + JSON.stringify(probe);
+      if (!probe.webgl2 && !probe.webgl) {
+        errEl.textContent += '\n\nالمتصفح ده مش شغال فيه WebGL خالص. افتح اللينك في كروم.';
+      }
+      var a = document.getElementById('ovchrome');
+      if (a) {
+        var u = location.href;
+        if (/Android/i.test(navigator.userAgent)) {
+          a.href = 'intent://' + u.replace(/^https?:\/\//, '') + '#Intent;scheme=https;package=com.android.chrome;end';
+        } else { a.href = u; }
+        a.style.display = 'inline-block';
+      }
+    } catch (e4) {}
+  };
+  window.__ovDone = function(){ ready = true; var o = document.getElementById('ov'); if(o){ o.classList.add('done'); setTimeout(function(){ if(o && o.parentNode) o.parentNode.removeChild(o); }, 700); } };
+  window.addEventListener('error', function(e){ window.__fail((e && e.message ? e.message : 'error') + (e && e.filename ? ('\n' + e.filename + ':' + e.lineno) : '')); });
+  window.addEventListener('unhandledrejection', function(e){ var r = e && e.reason; window.__fail((r && (r.stack || r.message)) ? (r.stack || r.message) : String(r)); });
+  setTimeout(function(){ if(!ready && window.__stage) { window.__fail('واقف عند المرحلة اللي فوق من أكتر من 30 ثانية. غالبًا الذاكرة أو الشبكة.'); } }, 30000);
+})();
+</script>
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/" } }</script>
+<script type="module">
+import * as THREE from 'three';
+import { RGBELoader } from './vendor/loaders/RGBELoader.js';
+import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
+import { clone as cloneSkinned } from './vendor/utils/SkeletonUtils.js';
+import * as SkeletonUtils from './vendor/utils/SkeletonUtils.js';
+import { mergeGeometries } from './vendor/utils/BufferGeometryUtils.js';
+
+const canvas = document.getElementById('c');
+let W = window.innerWidth, H = window.innerHeight;
+canvas.style.width = '100%'; canvas.style.height = '100%';
+
+const IS_MOBILE = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
+let renderer = null;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: !IS_MOBILE, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: false });
+} catch (e) {
+  window.__fail('متصفحك ما قدرش يفتح WebGL: ' + (e && e.message ? e.message : e));
+  throw e;
+}
+renderer.setSize(W, H, false);
+let GL_NAME = '';
+try {
+  const gl = renderer.getContext();
+  const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+  if (dbg) GL_NAME = String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '');
+} catch (e) {}
+const IS_SOFTWARE_GL = /swiftshader|software|llvmpipe|basic render|angle \(google/i.test(GL_NAME);
+const LOW_MEM = (typeof navigator !== 'undefined' && navigator.deviceMemory) ? navigator.deviceMemory <= 4 : false;
+window.__glInfo = () => ({ gl: GL_NAME, software: IS_SOFTWARE_GL, lowMem: LOW_MEM, mem: (navigator.deviceMemory || null), cores: navigator.hardwareConcurrency || null });
+// ---- تشخيص الجهاز: القدرات الحقيقية + خطة إنقاذ لو الرسم فشل ----
+window.__caps = (() => {
+  const gl = renderer.getContext();
+  const isGL2 = (typeof WebGL2RenderingContext !== 'undefined') && (gl instanceof WebGL2RenderingContext);
+  const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+  const ext = gl.getSupportedExtensions() || [];
+  return {
+    webgl2: isGL2,
+    version: gl.getParameter(gl.VERSION),
+    shading: gl.getParameter(gl.SHADING_LANGUAGE_VERSION),
+    vendor: dbg ? gl.getParameter(dbg.UNMASKED_VENDOR_WEBGL) : gl.getParameter(gl.VENDOR),
+    renderer: dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER),
+    maxTexture: gl.getParameter(gl.MAX_TEXTURE_SIZE),
+    maxRenderbuffer: gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),
+    maxVaryings: gl.getParameter(gl.MAX_VARYING_VECTORS),
+    maxVertexUniforms: gl.getParameter(gl.MAX_VERTEX_UNIFORM_VECTORS),
+    maxFragmentUniforms: gl.getParameter(gl.MAX_FRAGMENT_UNIFORM_VECTORS),
+    extCount: ext.length,
+    mem: navigator.deviceMemory || null,
+    cores: navigator.hardwareConcurrency || null,
+    dpr: window.devicePixelRatio || 1
+  };
+})();
+window.__capsText = () => JSON.stringify(window.__caps);
+
+let SAFE_LEVEL = 0;
+window.__safeLevel = () => SAFE_LEVEL;
+function safeModeStep(reason) {
+  SAFE_LEVEL++;
+  if (SAFE_LEVEL === 1) {
+    renderer.shadowMap.enabled = false;
+    scene.environment = null;
+    scene.fog = null;
+    prNow = 0.6;
+    renderer.setPixelRatio(prNow);
+    console.warn('safe mode 1 (no env/shadow/fog): ' + reason);
+    return true;
+  }
+  if (SAFE_LEVEL === 2) {
+    scene.traverse((o) => {
+      if (!o.isMesh && !o.isPoints && !o.isLine) return;
+      const list = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of list) {
+        if (!m) continue;
+        if (m.isShaderMaterial) {
+          const col = (m.uniforms && m.uniforms.uColor && m.uniforms.uColor.value) ? m.uniforms.uColor.value.clone() : new THREE.Color(0x2b6b7a);
+          o.material = new THREE.MeshBasicMaterial({ color: col });
+        } else {
+          m.map = null; m.normalMap = null; m.roughnessMap = null; m.metalnessMap = null;
+          m.aoMap = null; m.emissiveMap = null; m.envMap = null; m.lightMap = null;
+          m.needsUpdate = true;
+        }
+      }
+    });
+    console.warn('safe mode 2 (no textures / basic shaders): ' + reason);
+    return true;
+  }
+  return false;
+}
+window.__safe = () => { let ok = true, n = 0; while (ok && n < 3) { ok = safeModeStep('manual'); n++; } return SAFE_LEVEL; };
+renderer.debug.checkShaderErrors = true;
+renderer.debug.onShaderError = function (gl, program, vs, fs) {
+  let msg = 'shader compile/link failed';
+  try {
+    msg = gl.getProgramInfoLog(program) || msg;
+    const v = gl.getShaderInfoLog(vs), f = gl.getShaderInfoLog(fs);
+    if (v) msg += '\nVS: ' + v;
+    if (f) msg += '\nFS: ' + f;
+  } catch (e) {}
+  window.__shaderError = msg;
+  console.error('[shader] ' + msg);
+  if (!safeModeStep('shader error')) window.__fail(msg);
+};
+canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); window.__fail('الرسومات فقدت الاتصال بالمعالج (context lost). قفل التاب وافتحه تاني.'); });
+const PR_CAP = IS_MOBILE ? 1.25 : 2;
+const PR_MIN = 0.75;
+let prNow = Math.min(window.devicePixelRatio || 1, IS_MOBILE ? 1.0 : PR_CAP);
+if (IS_SOFTWARE_GL || LOW_MEM) prNow = Math.min(prNow, 0.75);
+renderer.setPixelRatio(prNow);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.92;
+renderer.shadowMap.enabled = !IS_MOBILE && !IS_SOFTWARE_GL && !LOW_MEM;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+window.__stage('بحمّل الخامات…');
+const TEX = 'assets/realistic/tex/';
+const loader = new THREE.TextureLoader();
+const load = (file, srgb, repeat) => new Promise((res) => {
+  loader.load(TEX + file, (t) => {
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    if (repeat) t.repeat.set(repeat[0], repeat[1]);
+    t.anisotropy = 8;
+    res(t);
+  }, undefined, () => res(null));
+});
+
+const gltfLoader = new GLTFLoader();
+window.__stage('بحمّل إضاءة السماء…');
+const hdr = await new Promise((res) => new RGBELoader().load('assets/realistic/hdri/sky.hdr', (t) => { t.mapping = THREE.EquirectangularReflectionMapping; res(t); }, undefined, () => res(null)));
+const [fac1c, fac1n, fac1r] = await Promise.all([load('facade1_color.jpg', true), load('facade1_normal.jpg'), load('facade1_rough.jpg')]);
+const [fac2c, fac2n, fac2r] = await Promise.all([load('facade2_color.jpg', true), load('facade2_normal.jpg'), load('facade2_rough.jpg')]);
+const [aspc, aspn, aspr] = await Promise.all([load('asphalt_color.jpg', true, [150, 4]), load('asphalt_normal.jpg', null, [150, 4]), load('asphalt_rough.jpg', null, [150, 4])]);
+const [pavc, pavn] = await Promise.all([load('paving_color.jpg', true, [300, 8]), load('paving_normal.jpg', null, [300, 8])]);
+const [conc, conn] = await Promise.all([load('concrete_color.jpg', true, [4, 2]), load('concrete_normal.jpg', null, [4, 2])]);
+
+const mat = (o) => new THREE.MeshStandardMaterial(o);
+const scene = new THREE.Scene();
+if (hdr) scene.environment = hdr;
+{
+  const skyGeo = new THREE.SphereGeometry(1500, 32, 20);
+  const skyMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false,
+    uniforms: { top: { value: new THREE.Color(0x2f6ea8) }, mid: { value: new THREE.Color(0x9dc3dd) }, bot: { value: new THREE.Color(0xe8e2d2) } },
+    vertexShader: `varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+    fragmentShader: `varying vec3 vP; uniform vec3 top; uniform vec3 mid; uniform vec3 bot;
+      void main(){ float h = normalize(vP).y; vec3 c = h > 0.08 ? mix(mid, top, smoothstep(0.08, 0.75, h)) : mix(bot, mid, smoothstep(-0.08, 0.08, h));
+      gl_FragColor = vec4(c, 1.0); }`
+  });
+  scene.add(new THREE.Mesh(skyGeo, skyMat));
+}
+scene.fog = new THREE.Fog(0xd3dbe0, 420, 1400);
+
+const sun = new THREE.DirectionalLight(0xffe9c9, 3.3);
+sun.position.set(-60, 48, -95);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.camera.left = -140; sun.shadow.camera.right = 140;
+sun.shadow.camera.top = 140; sun.shadow.camera.bottom = -140;
+sun.shadow.camera.far = 420;
+sun.shadow.bias = -0.0006;
+scene.add(sun);
+scene.add(new THREE.HemisphereLight(0xcfe0ee, 0x54504a, 0.5));
+
+// ------------------------------------------------------------------ أرضيات
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), mat({ map: conc, normalMap: conn, color: 0x9d8f79, roughness: 1 }));
+ground.rotation.x = -Math.PI / 2;
+ground.position.set(0, 0.02, 1182);
+ground.receiveShadow = true;
+scene.add(ground);
+
+// ------------------------------------------------------------------ بحر بشادر حقيقي
+function makeWaterNormal(size) {
+  // ارتفاع من موجات جيبية متراكبة → خريطة نورمال قابلة للتكرار
+  const c = document.createElement('canvas'); c.width = c.height = size;
+  const x = c.getContext('2d');
+  const img = x.createImageData(size, size);
+  const waves = [
+    [1, 0.0, 1.0, 0.55], [0.0, 2, 1.0, 0.35], [2, 1, 0.7, 0.28],
+    [-1, 3, 0.5, 0.2], [3, -2, 0.6, 0.16], [2, 5, 0.35, 0.1]
+  ];
+  const H = (u, v) => {
+    let h = 0;
+    for (const [a, b, amp, k] of waves) h += amp * Math.sin(2 * Math.PI * (a * u + b * v) * k);
+    return h;
+  };
+  const d = 1 / size;
+  for (let j = 0; j < size; j++) {
+    for (let i = 0; i < size; i++) {
+      const u = i / size, v = j / size;
+      const dx = (H(u + d, v) - H(u - d, v)) / (2 * d);
+      const dy = (H(u, v + d) - H(u, v - d)) / (2 * d);
+      const nx = -dx * 0.012, ny = -dy * 0.012, nz = 1;
+      const l = Math.hypot(nx, ny, nz);
+      const o = (j * size + i) * 4;
+      img.data[o] = ((nx / l) * 0.5 + 0.5) * 255;
+      img.data[o + 1] = ((ny / l) * 0.5 + 0.5) * 255;
+      img.data[o + 2] = ((nz / l) * 0.5 + 0.5) * 255;
+      img.data[o + 3] = 255;
+    }
+  }
+  x.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+function makeFoamTex(size) {
+  const c = document.createElement('canvas'); c.width = c.height = size;
+  const x = c.getContext('2d');
+  x.clearRect(0, 0, size, size);
+  for (let i = 0; i < 5200; i++) {
+    const a = Math.random() * 0.55 + 0.06;
+    x.fillStyle = 'rgba(255,255,255,' + a.toFixed(3) + ')';
+    const w = 2 + Math.random() * 16, h = 1 + Math.random() * 3;
+    x.beginPath();
+    x.ellipse(Math.random() * size, Math.random() * size, w, h, Math.random() * 3.14, 0, 6.283);
+    x.fill();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+
+
+
+const waterNormal = makeWaterNormal(256);
+const foamTex = makeFoamTex(512);
+const SHORE_Z = -20.6;
+
+const seaMat = new THREE.ShaderMaterial({
+  uniforms: {
+    uTime: { value: 0 },
+    uNormal: { value: waterNormal },
+    uFoam: { value: foamTex },
+    uSun: { value: new THREE.Vector3(-60, 48, -95).normalize() },
+    uSunColor: { value: new THREE.Color(0xfff0d2) },
+    uDeep: { value: new THREE.Color(0x0d3446) },
+    uMid: { value: new THREE.Color(0x166b7e) },
+    uShallow: { value: new THREE.Color(0x63b8b4) },
+    uSky: { value: new THREE.Color(0x9dc3dd) },
+    uFogColor: { value: new THREE.Color(0xd3dbe0) },
+    uFogNear: { value: 420.0 },
+    uFogFar: { value: 1400.0 },
+    uShore: { value: SHORE_Z },
+    uCam: { value: new THREE.Vector3() }
+  },
+  vertexShader: `
+    varying vec3 vWorld;
+    varying vec3 vView;
+    void main() {
+      vec4 wp = modelMatrix * vec4(position, 1.0);
+      vWorld = wp.xyz;
+      vView = cameraPosition - wp.xyz;
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }`,
+  fragmentShader: `
+    precision mediump float;
+    uniform float uTime, uFogNear, uFogFar, uShore;
+    uniform sampler2D uNormal, uFoam;
+    uniform vec3 uSun, uSunColor, uDeep, uMid, uShallow, uSky, uFogColor, uCam;
+    varying vec3 vWorld;
+    varying vec3 vView;
+
+    vec3 sampleNormal(vec2 uv) {
+      return texture2D(uNormal, uv).xyz * 2.0 - 1.0;
+    }
+    void main() {
+      // عمق: قريب من السور = فاتح، بعيد = غامق
+      float depthT = clamp((uShore - vWorld.z) / 260.0, 0.0, 1.0);
+      vec3 base = mix(uShallow, uMid, smoothstep(0.0, 0.35, depthT));
+      base = mix(base, uDeep, smoothstep(0.3, 1.0, depthT));
+
+      // نورمال: طبقتين بيتحركوا باتجاهات مختلفة
+      vec2 uv1 = vWorld.xz * 0.035 + vec2(uTime * 0.012, uTime * 0.021);
+      vec2 uv2 = vWorld.xz * 0.011 - vec2(uTime * 0.008, uTime * 0.006);
+      vec3 n1 = sampleNormal(uv1);
+      vec3 n2 = sampleNormal(uv2);
+      vec3 nrm = normalize(vec3(n1.x + n2.x * 0.7, 1.6, n1.y + n2.y * 0.7));
+
+      vec3 V = normalize(vView);
+      vec3 N = normalize(vec3(nrm.x, nrm.y, nrm.z));
+      N = normalize(mix(vec3(0.0, 1.0, 0.0), N, 0.85));
+
+      // فرينل: الزاوية المنخفضة بتاخد لون السما
+      float fres = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 3.0);
+      vec3 col = mix(base, uSky, fres * 0.75);
+
+      // لمعة الشمس
+      vec3 H = normalize(uSun + V);
+      float spec = pow(max(dot(N, H), 0.0), 220.0);
+      col += uSunColor * spec * 2.4;
+      float glint = pow(max(dot(N, H), 0.0), 24.0);
+      col += uSunColor * glint * 0.12;
+
+      // رغوة عند السور
+      float shoreBand = smoothstep(6.5, 0.0, uShore - vWorld.z);
+      if (shoreBand > 0.01) {
+        float foamNoise = texture2D(uFoam, vec2(vWorld.x * 0.06 + uTime * 0.01, (uShore - vWorld.z) * 0.32)).r;
+        float foam = smoothstep(0.45, 0.95, foamNoise + shoreBand * 0.55) * shoreBand;
+        col = mix(col, vec3(0.96, 0.97, 0.96), foam * 0.85);
+      }
+
+      // خط رغوة رقيق أبعد شوية
+      float line = smoothstep(0.85, 1.0, sin((uShore - vWorld.z) * 1.7 - uTime * 0.9) * 0.5 + 0.5);
+      col = mix(col, vec3(0.92, 0.95, 0.94), line * 0.18 * smoothstep(30.0, 6.0, uShore - vWorld.z));
+
+      // ضباب
+      float dist = length(vView);
+      float f = clamp((dist - uFogNear) / (uFogFar - uFogNear), 0.0, 1.0);
+      col = mix(col, uFogColor, f);
+
+      gl_FragColor = vec4(col, 1.0);
+    }`
+});
+const sea = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1000), seaMat);
+sea.rotation.x = -Math.PI / 2;
+sea.position.set(0, -0.5, -460);
+scene.add(sea);
+
+const promenade = new THREE.Mesh(new THREE.BoxGeometry(600, 0.3, 16), mat({ map: pavc, normalMap: pavn, color: 0xc7c0b2, roughness: 0.92 }));
+promenade.position.set(0, 0.15, -12);
+promenade.receiveShadow = true;
+scene.add(promenade);
+
+const wall = new THREE.Mesh(new THREE.BoxGeometry(600, 1.15, 0.9), mat({ map: conc, normalMap: conn, color: 0xd6ccba, roughness: 0.95 }));
+wall.position.set(0, 0.57, -20.2);
+wall.castShadow = true; wall.receiveShadow = true;
+scene.add(wall);
+
+const railMat = mat({ color: 0x2a3138, roughness: 0.45, metalness: 0.75 });
+for (let x = -300; x <= 300; x += 3) {
+  const post = new THREE.Mesh(new THREE.BoxGeometry(0.09, 1.0, 0.09), railMat);
+  post.position.set(x, 1.65, -20.2);
+  scene.add(post);
+}
+const rail = new THREE.Mesh(new THREE.BoxGeometry(600, 0.12, 0.14), railMat);
+rail.position.set(0, 2.15, -20.2);
+scene.add(rail);
+
+const road = new THREE.Mesh(new THREE.BoxGeometry(600, 0.2, 16), mat({ map: aspc, normalMap: aspn, roughnessMap: aspr, roughness: 1 }));
+road.position.set(0, 0.1, 4);
+road.receiveShadow = true;
+scene.add(road);
+
+const walk2 = new THREE.Mesh(new THREE.BoxGeometry(600, 0.32, 10), mat({ map: pavc, normalMap: pavn, roughness: 0.9 }));
+walk2.position.set(0, 0.16, 17);
+walk2.receiveShadow = true;
+scene.add(walk2);
+
+const lineMat = mat({ color: 0xe6e0cf, roughness: 0.75 });
+for (let x = -300; x < 300; x += 8) {
+  const dash = new THREE.Mesh(new THREE.BoxGeometry(4, 0.02, 0.22), lineMat);
+  dash.position.set(x, 0.22, 4);
+  scene.add(dash);
+}
+
+// ------------------------------------------------------------------ لافتات عربية
+function signTexture(text, bg, fg) {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = bg; g.fillRect(0, 0, 512, 128);
+  g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 6; g.strokeRect(6, 6, 500, 116);
+  g.fillStyle = fg;
+  g.font = 'bold 74px Cairo, Tahoma, sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(text, 256, 68);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const SHOPS = [
+  ['مطعم الأسماك', '#12343b', '#f6e7c1'],
+  ['كافيه الكورنيش', '#3a1f1a', '#ffe9c9'],
+  ['صيدلية النور', '#0f3d2e', '#dff5e6'],
+  ['سوبر ماركت', '#40201f', '#ffe2b8'],
+  ['عصير فريش', '#2b2f52', '#ffe9a8'],
+  ['ورشة نجارة', '#33261a', '#f0dcc0'],
+  ['حلاق', '#1e3b46', '#e8f6ff'],
+  ['فول وطعمية', '#3d2a12', '#ffe6b0']
+];
+const _signMats = new Map();
+function signMaterial(idx) {
+  const key = idx % SHOPS.length;
+  if (_signMats.has(key)) return _signMats.get(key);
+  const info = SHOPS[key];
+  const m = new THREE.MeshStandardMaterial({ map: signTexture(info[0], info[1], info[2]), roughness: 0.7, emissive: 0x111111, emissiveIntensity: 0.15 });
+  _signMats.set(key, m);
+  return m;
+}
+
+
+
+// ------------------------------------------------------------------ العمارات
+const shutterMats = [mat({ color: 0x3c5a4a, roughness: 0.8 }), mat({ color: 0x6b4a2f, roughness: 0.8 }), mat({ color: 0x4a5568, roughness: 0.8 })];
+const glassMat = mat({ color: 0x22313a, roughness: 0.15, metalness: 0.35, envMapIntensity: 1.2 });
+const acMat = mat({ color: 0xa8adaf, roughness: 0.55, metalness: 0.25 });
+const slabMat = mat({ map: conc, normalMap: conn, color: 0xd8d0c2, roughness: 0.9 });
+const ironMat = mat({ color: 0x2f3338, roughness: 0.45, metalness: 0.7 });
+
+const _facadeTex = new Map();
+function facadeTextures(style) {
+  if (_facadeTex.has(style)) return _facadeTex.get(style);
+  const src = style === 1 ? [fac2c, fac2n, fac2r] : [conc, conn, null];
+  const clone = (t) => {
+    if (!t) return null;
+    const c = t.clone(); c.needsUpdate = true;
+    c.wrapS = c.wrapT = THREE.RepeatWrapping; c.repeat.set(1, 1);
+    return c;
+  };
+  const set = { map: clone(src[0]), normalMap: clone(src[1]), roughnessMap: clone(src[2]) };
+  _facadeTex.set(style, set);
+  return set;
+}
+const _facadeMat = new Map();
+function facadeMaterial(style, w, h, tint) {
+  const key = style + '|' + tint;
+  if (_facadeMat.has(key)) return _facadeMat.get(key);
+  const tx = facadeTextures(style);
+  const m = mat({ map: tx.map, normalMap: tx.normalMap, roughnessMap: tx.roughnessMap || undefined, color: tint, roughness: style === 1 ? 1 : 0.95 });
+  _facadeMat.set(key, m);
+  return m;
+}
+function scaleBoxUVs(geo, w, h, d, tileW, tileH) {
+  const uv = geo.attributes.uv;
+  const span = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+  for (let f = 0; f < 6; f++) {
+    const su = span[f][0] / tileW, sv = span[f][1] / tileH;
+    for (let i = f * 4; i < f * 4 + 4 && i < uv.count; i++) {
+      uv.setXY(i, uv.getX(i) * su, uv.getY(i) * sv);
+    }
+  }
+  uv.needsUpdate = true;
+  return geo;
+}
+const _baseMat = new Map();
+function baseMaterial(color) {
+  if (_baseMat.has(color)) return _baseMat.get(color);
+  const tx = facadeTextures(0);
+  const m = mat({ map: tx.map, normalMap: tx.normalMap, color, roughness: 0.95 });
+  _baseMat.set(color, m);
+  return m;
+}
+
+// نافذة + شبّاك + تكييف
+// مواد مشتركة للعناصر المتكررة
+const CLOTH_COLS = [0xd94f4f, 0x4f7fd9, 0xe8e2cf, 0x4fd98a, 0xd9c14f];
+const clothMats = CLOTH_COLS.map((c) => mat({ color: c, roughness: 0.95, side: THREE.DoubleSide }));
+const laundryLineMat = mat({ color: 0xdddddd, roughness: 0.9 });
+const glassRailMat = mat({ color: 0x9fc3cf, roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.45, side: THREE.DoubleSide });
+const parapetMat = mat({ map: conc, normalMap: conn, color: 0xc7bcaa, roughness: 0.95 });
+
+function windowUnit(g, x, y, z, w, h, shutter, ac) {
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(w, h), glassMat);
+  glass.position.set(x, y, z);
+  glass.rotation.y = Math.PI;
+  g.add(glass);
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(w + 0.16, 0.1, 0.12), slabMat);
+  frame.position.set(x, y + h / 2, z + 0.02);
+  g.add(frame);
+  if (shutter) {
+    for (const s of [-1, 1]) {
+      const sh = new THREE.Mesh(new THREE.BoxGeometry(w * 0.52, h, 0.08), shutterMats[shutter % shutterMats.length]);
+      sh.position.set(x + s * (w * 0.52), y, z + 0.08);
+      sh.castShadow = true;
+      g.add(sh);
+    }
+  }
+  if (ac) {
+    const box = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.6, 0.55), acMat);
+    box.position.set(x + w * 0.9, y - h / 2 + 0.35, z + 0.3);
+    box.castShadow = true;
+    g.add(box);
+  }
+}
+
+function laundry(g, x1, x2, y, z) {
+  const line = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, Math.abs(x2 - x1), 4), laundryLineMat);
+  line.rotation.z = Math.PI / 2;
+  line.position.set((x1 + x2) / 2, y, z);
+  g.add(line);
+  const n = Math.max(2, Math.round(Math.abs(x2 - x1) / 0.7));
+  for (let k = 0; k < n; k++) {
+    const cloth = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.6), clothMats[k % clothMats.length]);
+    cloth.position.set(x1 + (k + 0.5) * ((x2 - x1) / n), y - 0.32, z + 0.01);
+    cloth.castShadow = true;
+    g.add(cloth);
+  }
+}
+
+function balcony(g, x, y, z, w, style) {
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(w, 0.16, 1.5), slabMat);
+  slab.position.set(x, y, z + 0.75);
+  slab.castShadow = true; slab.receiveShadow = true;
+  g.add(slab);
+  if (style === 0) {
+    // درابزين حديد
+    for (let b = -2; b <= 2; b++) {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.95, 0.05), ironMat);
+      bar.position.set(x + b * (w / 5), y + 0.55, z + 1.45);
+      g.add(bar);
+    }
+    const top = new THREE.Mesh(new THREE.BoxGeometry(w, 0.07, 0.07), ironMat);
+    top.position.set(x, y + 1.03, z + 1.45);
+    g.add(top);
+  } else {
+    // درابزين زجاج
+    const gl = new THREE.Mesh(new THREE.PlaneGeometry(w, 0.95), glassRailMat);
+    gl.position.set(x, y + 0.55, z + 1.45);
+    g.add(gl);
+    const top = new THREE.Mesh(new THREE.BoxGeometry(w, 0.06, 0.06), ironMat);
+    top.position.set(x, y + 1.03, z + 1.45);
+    g.add(top);
+  }
+}
+
+function roofProps(g, w, h, d, kind) {
+  const parapet = new THREE.Mesh(new THREE.BoxGeometry(w + 0.3, 0.85, d + 0.3), parapetMat);
+  parapet.position.y = h + 0.42;
+  parapet.castShadow = true;
+  g.add(parapet);
+  const tankMat = mat({ color: 0xdad6cb, roughness: 0.7 });
+  for (let k = 0; k < 2; k++) {
+    const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 1.5, 14), tankMat);
+    tank.position.set((k - 0.5) * w * 0.4, h + 1.6, -d * 0.12);
+    tank.castShadow = true;
+    g.add(tank);
+  }
+  for (let k = 0; k < 3; k++) {
+    const ac = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.75, 0.65), acMat);
+    ac.position.set((k - 1) * 2.4, h + 1.2, d * 0.22);
+    ac.castShadow = true;
+    g.add(ac);
+  }
+  if (kind === 0) {
+    // هوائي
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 3.2, 5), ironMat);
+    pole.position.set(w * 0.3, h + 2.4, 0);
+    g.add(pole);
+    for (let k = 0; k < 3; k++) {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.9 - k * 0.2, 0.03, 0.03), ironMat);
+      bar.position.set(w * 0.3, h + 3.4 - k * 0.3, 0);
+      g.add(bar);
+    }
+  } else {
+    // سور terrace + زرع
+    for (let k = 0; k < 3; k++) {
+      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.24, 0.4, 10), mat({ color: 0xb06a4a, roughness: 0.9 }));
+      pot.position.set((k - 1) * 2.2, h + 1.1, d * 0.32);
+      pot.castShadow = true;
+      g.add(pot);
+      const bush = new THREE.Mesh(new THREE.SphereGeometry(0.34, 8, 6), mat({ color: 0x3f6b34, roughness: 0.9 }));
+      bush.position.set((k - 1) * 2.2, h + 1.5, d * 0.32);
+      bush.castShadow = true;
+      g.add(bush);
+    }
+  }
+}
+
+// style 0: عمارة قديمة إسكندرية / 1: عمارة حديثة / 2: مبنى تجاري بمحلات / 3: بيت ضيق ملوّن
+function building({ x, z, w, h, d, style, tint, shop }) {
+  shop = Number.isFinite(shop) ? shop : 41;
+  const g = new THREE.Group();
+  const bodyGeo = scaleBoxUVs(new THREE.BoxGeometry(w, h, d), w, h, d, style === 1 ? 13 : 9, style === 1 ? 12 : 9);
+  const body = new THREE.Mesh(bodyGeo, facadeMaterial(style === 1 ? 1 : 0, w, h, tint));
+  body.position.y = h / 2;
+  body.castShadow = true; body.receiveShadow = true;
+  g.add(body);
+
+  const floorH = style === 1 ? 3.1 : 3.3;
+  const floors = Math.max(2, Math.floor((h - 4) / floorH));
+  const cols = Math.max(2, Math.floor(w / 3.6));
+
+  for (let f = 0; f < floors; f++) {
+    const y = 4.2 + f * floorH;
+    if (y > h - 1.6) break;
+    for (let c = 0; c < cols; c++) {
+      const wx = -w / 2 + (c + 0.5) * (w / cols);
+      windowUnit(g, wx, y, -d / 2 - 0.02, 1.15, 1.6, style === 3 ? 0 : style === 0 ? (f + c) % 2 : -1, style === 1 && (c + f) % 3 === 0);
+      if (style !== 3 && c % 2 === 0) balcony(g, wx, y - 0.9, -d / 2, Math.min(3.0, w / cols - 0.6), style === 1 ? 1 : 0);
+    }
+    if (style === 1 && f === 0) laundry(g, -w / 2 + 1.2, w / 2 - 1.2, y - 0.55, -d / 2 - 1.6);
+  }
+
+  // المحلات + اللافتات
+  const baseH = 3.6;
+  const baseColor = style === 2 ? 0xb9a992 : 0xbdb2a1;
+  const baseGeo = scaleBoxUVs(new THREE.BoxGeometry(w + 0.5, baseH, d + 0.5), w + 0.5, baseH, d + 0.5, 9, 9);
+  const base = new THREE.Mesh(baseGeo, baseMaterial(baseColor));
+  base.position.y = baseH / 2;
+  base.castShadow = true; base.receiveShadow = true;
+  g.add(base);
+
+  const shops = style === 2 ? 3 : 2;
+  for (let s = 0; s < shops; s++) {
+    const sx = -w / 2 + (s + 0.5) * (w / shops);
+    const sw = w / shops - 0.9;
+    // واجهة محل
+    const front = new THREE.Mesh(new THREE.PlaneGeometry(sw, 2.2), glassMat);
+    front.position.set(sx, 1.5, -d / 2 - 0.26);
+    front.rotation.y = Math.PI;
+    g.add(front);
+    // لافتة
+    const info = SHOPS[(shop + s) % SHOPS.length];
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(sw, 0.85), signMaterial((shop + s) % SHOPS.length));
+    sign.position.set(sx, 3.05, -d / 2 - 0.28);
+    sign.rotation.y = Math.PI;
+    g.add(sign);
+    // مظلة
+    const awning = new THREE.Mesh(new THREE.BoxGeometry(sw + 0.3, 0.14, 1.6), mat({ color: [0xb5443a, 0x2f6f6a, 0x9c7b3a, 0x3a4a6b][(shop + s) % 4], roughness: 0.85 }));
+    awning.position.set(sx, 2.72, -d / 2 - 1.0);
+    awning.rotation.x = 0.16;
+    awning.castShadow = true;
+    g.add(awning);
+  }
+
+  roofProps(g, w, h, d, style === 1 ? 1 : 0);
+  g.position.set(x, 0, z);
+  scene.add(g);
+  return g;
+}
+
+const tints = [0xffe6c0, 0xf0d3a8, 0xfff0d6, 0xe9cfa4, 0xf7e0bd, 0xffd9a8, 0xe6d6c4, 0xffcf9e];
+let bx = -96, i = 0;
+const styles = [0, 2, 0, 3, 1, 0, 2, 3, 0, 1, 2, 0];
+while (bx < 120) {
+  const st = styles[i % styles.length];
+  const w = st === 3 ? 9 + (i % 3) * 1.5 : 14 + ((i * 7) % 9);
+  const h = st === 1 ? 22 + (i % 3) * 3 : st === 3 ? 10 + (i % 3) * 2 : 12 + ((i * 5) % 6);
+  building({ x: bx + w / 2, z: 26, w, h, d: 14, style: st, tint: tints[i % tints.length], shop: i * 2 });
+  bx += w + (st === 3 ? 1.5 : 3.5);
+  i++;
+}
+bx = -100;
+for (let k = 0; k < 7; k++) {
+  const w = 16 + ((k * 5) % 10);
+  building({ x: bx + w / 2, z: 56, w, h: 13 + ((k * 7) % 9), d: 16, style: k % 2 === 0 ? 1 : 0, tint: tints[(k + 3) % tints.length], shop: k + 5 });
+  bx += w + 6;
+}
+// صف تالت ورا الأول (عشان الفراغ اللي ورا المباني يتقفل)
+if (!IS_MOBILE) {
+bx = -112;
+for (let k = 0; k < 8; k++) {
+  const w = 18 + ((k * 6) % 12);
+  building({ x: bx + w / 2, z: 92, w, h: 18 + ((k * 9) % 16), d: 20, style: (k % 2 === 0 ? 1 : 2), tint: tints[(k + 1) % tints.length] });
+  bx += w + 7;
+}
+}
+// صف بعيد (سيلويت للمدينة)
+if (!IS_MOBILE) {
+bx = -150;
+for (let k = 0; k < 10; k++) {
+  const w = 24 + ((k * 11) % 18);
+  const h = 26 + ((k * 13) % 30);
+  building({ x: bx + w / 2, z: 150, w, h, d: 26, style: k % 2 === 0 ? 2 : 1, tint: tints[(k + 5) % tints.length] });
+  bx += w + 9;
+}
+}
+
+// ------------------------------------------------------------------ نخل (مجسمات جاهزة)
+const palmRecs = await Promise.all([
+  gltfLoader.loadAsync('assets/props-real/palm3.glb').catch(() => null),
+  gltfLoader.loadAsync('assets/props-real/palm4.glb').catch(() => null)
+]);
+for (const rec of palmRecs) {
+  if (!rec) continue;
+  rec.scene.traverse((o) => {
+    if (!o.isMesh || !o.material) return;
+    const m = o.material;
+    m.color = new THREE.Color(0x9fae86);
+    m.roughness = 0.92;
+    m.metalness = 0;
+    if (m.map) m.map.colorSpace = THREE.SRGBColorSpace;
+    m.needsUpdate = true;
+  });
+}
+
+function placePalm(x, z, s, variant) {
+  const rec = palmRecs[variant];
+  if (!rec) return;
+  const g = rec.scene.clone(true);
+  const bb = new THREE.Box3().setFromObject(g);
+  const sz = new THREE.Vector3(); bb.getSize(sz);
+  const k = (7.5 * s) / (sz.y || 1);
+  g.scale.setScalar(k);
+  g.position.set(x, 0.3, z);
+  g.rotation.y = Math.random() * Math.PI * 2;
+  g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  scene.add(g);
+}
+for (let x = -120; x <= 140; x += 12) placePalm(x, -16.2, 0.85 + ((Math.abs(x) % 5) / 18), (Math.abs(x) % 3 === 0) ? 1 : 0);
+
+// ------------------------------------------------------------------ أعمدة نور + مقاعد + مظلات
+function lamp(x, z, flip) {
+  const g = new THREE.Group();
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 7.2, 10), ironMat);
+  pole.position.y = 3.6; pole.castShadow = true; g.add(pole);
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 1.5), ironMat);
+  arm.position.set(0, 7.1, flip * 0.75); g.add(arm);
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.16, 0.8), mat({ color: 0x3a4147, roughness: 0.4, metalness: 0.6 }));
+  head.position.set(0, 7.0, flip * 1.5); g.add(head);
+  const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.05, 0.6), new THREE.MeshStandardMaterial({ color: 0xfff4d6, emissive: 0xffe6b0, emissiveIntensity: 0.45, roughness: 0.5 }));
+  bulb.position.set(0, 6.9, flip * 1.5); g.add(bulb);
+  g.position.set(x, 0.3, z);
+  scene.add(g);
+}
+for (let x = -118; x <= 140; x += 24) { lamp(x, -7.4, 1); lamp(x + 12, 12.5, -1); }
+
+function bench(x, z) {
+  const g = new THREE.Group();
+  const wood = mat({ color: 0x7a5a3a, roughness: 0.9 });
+  for (let k = 0; k < 3; k++) {
+    const s = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.08, 0.16), wood);
+    s.position.set(0, 0.46, -0.16 + k * 0.17); s.castShadow = true; g.add(s);
+  }
+  for (let k = 0; k < 2; k++) {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.14, 0.07), wood);
+    b.position.set(0, 0.72 + k * 0.2, -0.32); g.add(b);
+  }
+  for (const sx of [-0.8, 0.8]) {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.46, 0.5), ironMat);
+    leg.position.set(sx, 0.23, -0.05); g.add(leg);
+  }
+  g.position.set(x, 0.3, z); g.rotation.y = Math.PI;
+  scene.add(g);
+}
+for (let x = -110; x <= 130; x += 48) bench(x, -13.5);
+
+function umbrella(x, z, color) {
+  const g = new THREE.Group();
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.5, 8), mat({ color: 0x6d6a63, roughness: 0.6, metalness: 0.4 }));
+  pole.position.y = 1.25; g.add(pole);
+  const canopy = new THREE.Mesh(new THREE.ConeGeometry(1.75, 0.55, 8), mat({ color, roughness: 0.85, side: THREE.DoubleSide }));
+  canopy.position.y = 2.5; canopy.castShadow = true; g.add(canopy);
+  const table = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.06, 12), mat({ color: 0xd8d2c4, roughness: 0.7 }));
+  table.position.y = 0.75; table.castShadow = true; g.add(table);
+  const tleg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.75, 8), mat({ color: 0x5b5b57, roughness: 0.6 }));
+  tleg.position.y = 0.37; g.add(tleg);
+  for (const a of [0, Math.PI]) {
+    const chair = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.06, 0.45), mat({ color: 0x8a6a45, roughness: 0.85 }));
+    chair.position.set(Math.cos(a) * 0.75, 0.45, Math.sin(a) * 0.75); chair.castShadow = true; g.add(chair);
+  }
+  g.position.set(x, 0.3, z);
+  scene.add(g);
+}
+const umbColors = [0xd9d3c4, 0xc2543f, 0xd9d3c4, 0x3f6b6a];
+for (let k = 0; k < 3; k++) umbrella(-92 + k * 52, -9.6, umbColors[k % umbColors.length]);
+
+// ------------------------------------------------------------------ عربيات: موديلات واقعية بمواد حقيقية
+const CAR_MATS = {
+  glass: new THREE.MeshPhysicalMaterial({ color: 0x1c2226, metalness: 0.1, roughness: 0.06, transparent: true, opacity: 0.92, clearcoat: 1, envMapIntensity: 1.4 }),
+  tire: new THREE.MeshStandardMaterial({ color: 0x14161a, metalness: 0, roughness: 0.92 }),
+  chrome: new THREE.MeshStandardMaterial({ color: 0xc9ced6, metalness: 1, roughness: 0.22 }),
+  rim: new THREE.MeshStandardMaterial({ color: 0x8d949c, metalness: 0.95, roughness: 0.34 })
+};
+const CAR_SPEC = {
+  sedan:     { file: 'assets/car/car-sedan.glb',     paint: 0x151b24, len: 4.60 },
+  hatchback: { file: 'assets/car/car-hatchback.glb', paint: 0xb9bec4, len: 4.00 },
+  minibus:   { file: 'assets/car/car-minibus.glb',   paint: 0xe6e3dc, len: 6.00 },
+  taxi:      { file: 'assets/car/car-taxi.glb',      paint: 0x0b0d10, len: 4.70 }
+};
+function carPaint(hex, clear) {
+  return new THREE.MeshPhysicalMaterial({ color: hex, metalness: 0.75, roughness: 0.3, clearcoat: clear || 0.85, clearcoatRoughness: 0.18, envMapIntensity: 1.1 });
+}
+// تقطيع هيكل التاكسي: نص أسود وأجناب برتقالي زي تاكسي إسكندرية
+function splitByWing(geom, len, height) {
+  const g = geom.index ? geom.toNonIndexed() : geom;
+  const pos = g.attributes.position, nor = g.attributes.normal, uv = g.attributes.uv;
+  const mid = [], end = [];
+  const zLim = len * 0.26, yLim = height * 0.5;
+  for (let i = 0; i < pos.count; i += 3) {
+    const cz = (pos.getZ(i) + pos.getZ(i + 1) + pos.getZ(i + 2)) / 3;
+    const cy = (pos.getY(i) + pos.getY(i + 1) + pos.getY(i + 2)) / 3;
+    const target = (Math.abs(cz) > zLim && cy < yLim) ? end : mid;
+    for (let k = 0; k < 3; k++) target.push(i + k);
+  }
+  const build = (idx) => {
+    const out = new THREE.BufferGeometry();
+    const p2 = new Float32Array(idx.length * 3), n2 = new Float32Array(idx.length * 3);
+    const u2 = uv ? new Float32Array(idx.length * 2) : null;
+    idx.forEach((vi, j) => {
+      p2[j * 3] = pos.getX(vi); p2[j * 3 + 1] = pos.getY(vi); p2[j * 3 + 2] = pos.getZ(vi);
+      if (nor) { n2[j * 3] = nor.getX(vi); n2[j * 3 + 1] = nor.getY(vi); n2[j * 3 + 2] = nor.getZ(vi); }
+      if (u2) { u2[j * 2] = uv.getX(vi); u2[j * 2 + 1] = uv.getY(vi); }
+    });
+    out.setAttribute('position', new THREE.BufferAttribute(p2, 3));
+    if (nor) out.setAttribute('normal', new THREE.BufferAttribute(n2, 3));
+    if (u2) out.setAttribute('uv', new THREE.BufferAttribute(u2, 2));
+    return out;
+  };
+  return { mid: build(mid), end: end.length ? build(end) : null };
+}
+async function buildCarTemplate(name) {
+  const spec = CAR_SPEC[name];
+  let gltf = null;
+  try { gltf = await gltfLoader.loadAsync(spec.file); } catch (e) { console.warn('car failed: ' + name); return null; }
+  const root = gltf.scene;
+  const paint = carPaint(spec.paint);
+  root.traverse((n) => {
+    if (!n.isMesh) return;
+    const m0 = Array.isArray(n.material) ? n.material[0] : n.material;
+    const nm = (m0 && m0.name) || '';
+    let m = null;
+    if (/_body_pbr$/.test(nm) || /paint_/.test(nm)) m = paint;
+    else if (/window_glass/.test(nm)) m = CAR_MATS.glass;
+    else if (/tire/.test(nm)) m = CAR_MATS.tire;
+    else if (/trim_|bumper/.test(nm)) m = CAR_MATS.chrome;
+    else if (/hubcap|rim/.test(nm)) m = CAR_MATS.rim;
+    if (m) n.material = m;
+    n.castShadow = true; n.receiveShadow = true;
+  });
+  root.updateMatrixWorld(true);
+  const byMat = new Map();
+  root.traverse((n) => {
+    if (!n.isMesh || !n.geometry) return;
+    let g = n.geometry.clone();
+    if (g.index) g = g.toNonIndexed();
+    g.applyMatrix4(n.matrixWorld);
+    for (const a of Object.keys(g.attributes)) if (a !== 'position' && a !== 'normal' && a !== 'uv') g.deleteAttribute(a);
+    if (!g.attributes.normal) g.computeVertexNormals();
+    if (!g.attributes.uv) { const c = g.attributes.position.count; g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(c * 2), 2)); }
+    const key = n.material.uuid;
+    if (!byMat.has(key)) byMat.set(key, { mat: n.material, geoms: [] });
+    byMat.get(key).geoms.push(g);
+  });
+  let parts = [];
+  for (const [, v] of byMat) {
+    let mg = null;
+    try { mg = v.geoms.length > 1 ? mergeGeometries(v.geoms, false) : v.geoms[0]; } catch (e) { mg = v.geoms[0]; }
+    if (mg) parts.push({ geom: mg, mat: v.mat });
+  }
+  if (!parts.length) return null;
+  const box = new THREE.Box3();
+  parts.forEach((p) => { p.geom.computeBoundingBox(); box.union(p.geom.boundingBox); });
+  const size = box.getSize(new THREE.Vector3());
+  const ctr = box.getCenter(new THREE.Vector3());
+  const sc = spec.len / Math.max(size.x, size.z, 0.001);
+  const m4 = new THREE.Matrix4().makeScale(sc, sc, sc).multiply(new THREE.Matrix4().makeTranslation(-ctr.x, -box.min.y, -ctr.z));
+  parts.forEach((p) => { p.geom.applyMatrix4(m4); p.geom.computeBoundingBox(); });
+  const h = size.y * sc;
+  if (name === 'taxi') {
+    const out = [];
+    for (const p of parts) {
+      if (p.mat === paint) {
+        const sp = splitByWing(p.geom, spec.len, h);
+        out.push({ geom: sp.mid, mat: paint });
+        if (sp.end) out.push({ geom: sp.end, mat: carPaint(0xd2521a, 0.8) });
+      } else out.push(p);
+    }
+    parts = out;
+  }
+  return { parts };
+}
+window.__stage('بحمّل العربيات…');
+const carTemplates = {};
+for (const nm of Object.keys(CAR_SPEC)) carTemplates[nm] = await buildCarTemplate(nm);
+const carPlacements = {
+  sedan: [[-64, 0.8, Math.PI / 2], [48, 0.8, Math.PI / 2], [96, 0.8, Math.PI / 2]],
+  hatchback: [[-30, 0.8, Math.PI / 2]],
+  minibus: [[6, 0.8, Math.PI / 2]],
+  taxi: [[-14, 7.2, -Math.PI / 2]]
+};
+const carInstances = [];
+for (const nm of Object.keys(carPlacements)) {
+  const t = carTemplates[nm];
+  if (!t) continue;
+  const list = carPlacements[nm];
+  const q = new THREE.Quaternion(), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), m4 = new THREE.Matrix4();
+  for (const p of t.parts) {
+    const im = new THREE.InstancedMesh(p.geom, p.mat, list.length);
+    im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false;
+    list.forEach((pl, i) => {
+      q.setFromEuler(new THREE.Euler(0, pl[2], 0));
+      v.set(pl[0], 0.25, pl[1]);
+      m4.compose(v, q, one);
+      im.setMatrixAt(i, m4);
+    });
+    im.instanceMatrix.needsUpdate = true;
+    scene.add(im);
+    carInstances.push(im);
+  }
+}
+console.log('CARS templates ' + Object.keys(carTemplates).filter((k) => carTemplates[k]).join(',') + ' instanced meshes ' + carInstances.length);
+
+// ------------------------------------------------------------------ عربيات ماشية
+const TRAFFIC = [
+  { type: 'taxi',  z: 1.8, dir: 1,  speed: 9.5,  x: -140 },
+  { type: 'sedan', z: 1.8, dir: 1,  speed: 11.5, x: -40 },
+  { type: 'taxi',  z: 6.8, dir: -1, speed: 10.5, x: 90 },
+  { type: 'sedan', z: 6.8, dir: -1, speed: 8.5,  x: 190 }
+];
+const trafficGroups = [];
+{
+  const byType = new Map();
+  TRAFFIC.forEach((t, i) => { if (!byType.has(t.type)) byType.set(t.type, []); byType.get(t.type).push(i); });
+  for (const [type, idxs] of byType) {
+    const tpl = carTemplates[type];
+    if (!tpl) continue;
+    for (const p of tpl.parts) {
+      const im = new THREE.InstancedMesh(p.geom, p.mat, idxs.length);
+      im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false;
+      scene.add(im);
+      trafficGroups.push({ im, idxs });
+    }
+  }
+}
+const _tq = new THREE.Quaternion(), _tv = new THREE.Vector3(), _tone = new THREE.Vector3(1, 1, 1), _tm = new THREE.Matrix4(), _te = new THREE.Euler();
+function updateTraffic(dt) {
+  for (const t of TRAFFIC) {
+    t.x += t.dir * t.speed * dt;
+    if (t.x > 290) t.x = -290;
+    if (t.x < -290) t.x = 290;
+  }
+  for (const g of trafficGroups) {
+    g.idxs.forEach((ti, i) => {
+      const t = TRAFFIC[ti];
+      _te.set(0, t.dir > 0 ? Math.PI / 2 : -Math.PI / 2, 0);
+      _tq.setFromEuler(_te);
+      _tv.set(t.x, 0.2, t.z);
+      _tm.compose(_tv, _tq, _tone);
+      g.im.setMatrixAt(i, _tm);
+    });
+    g.im.instanceMatrix.needsUpdate = true;
+  }
+}
+updateTraffic(0);
+
+// ------------------------------------------------------------------ ماشيين
+const civRecs = await Promise.all([
+  gltfLoader.loadAsync('assets/civilians/rigged/modular_men_Casual.glb').catch(() => null),
+  gltfLoader.loadAsync('assets/civilians/rigged/modular_women_Casual.glb').catch(() => null),
+  gltfLoader.loadAsync('assets/civilians/rigged/modular_men_Worker.glb').catch(() => null),
+  gltfLoader.loadAsync('assets/civilians/rigged/modular_women_Formal.glb').catch(() => null)
+]);
+const AXIS_X = new THREE.Vector3(1, 0, 0);
+const q = new THREE.Quaternion();
+function walker(x, z, rotY, recIdx, phase, speedAmp) {
+  const rec = civRecs[recIdx % civRecs.length];
+  if (!rec) return;
+  const g = cloneSkinned(rec.scene);
+  const bones = {};
+  const rest = {};
+  const WANT = ['Hips', 'UpperLegL', 'UpperLegR', 'LowerLegL', 'LowerLegR', 'UpperArmL', 'UpperArmR', 'LowerArmL', 'LowerArmR', 'Abdomen'];
+  g.traverse((o) => {
+    if (o.isBone && WANT.includes(o.name)) { bones[o.name] = o; rest[o.name] = o.quaternion.clone(); }
+  });
+  const skBox = (obj) => {
+    const b = new THREE.Box3(); const t = new THREE.Box3();
+    obj.updateMatrixWorld(true);
+    obj.traverse((o) => {
+      if (!o.isMesh) return;
+      if (o.isSkinnedMesh && o.computeBoundingBox) {
+        o.computeBoundingBox();
+        if (o.boundingBox) { t.copy(o.boundingBox).applyMatrix4(o.matrixWorld); b.union(t); return; }
+      }
+      if (!o.geometry) return;
+      if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+      t.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); b.union(t);
+    });
+    return b;
+  };
+  let box = skBox(g);
+  const size = new THREE.Vector3(); box.getSize(size);
+  const k = 1.75 / (size.y || 1);
+  g.scale.multiplyScalar(k);
+  g.updateMatrixWorld(true);
+  box = skBox(g);
+  g.position.set(x, 0.32 - box.min.y, z);
+  g.rotation.y = rotY;
+  g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+
+  const s = Math.sin(phase), c = Math.sin(phase + Math.PI);
+  const amp = 0.55 * speedAmp;
+  const set = (name, ang) => {
+    if (!bones[name]) return;
+    q.setFromAxisAngle(AXIS_X, ang);
+    bones[name].quaternion.copy(rest[name]).multiply(q);
+  };
+  set('UpperLegL', s * amp);
+  set('UpperLegR', c * amp);
+  set('LowerLegL', Math.max(0, -s) * amp * 1.6);
+  set('LowerLegR', Math.max(0, -c) * amp * 1.6);
+  set('UpperArmL', c * amp * 0.8);
+  set('UpperArmR', s * amp * 0.8);
+  set('LowerArmL', -Math.max(0, c) * amp * 0.5);
+  set('LowerArmR', -Math.max(0, s) * amp * 0.5);
+  scene.add(g);
+}
+// walkers removed
+
+
+// ------------------------------------------------------------------ شخص حقيقي + حركات مسروقة من Xbot
+const HERO = new URLSearchParams(location.search).get('hero');
+window.__stage('بحمّل الشخصية…');
+const avatarRec = await gltfLoader.loadAsync(HERO === 'rpm' ? 'assets/human/human-avatar.glb' : 'assets/human/man-45k.glb');
+const player = avatarRec.scene;
+player.traverse((o) => {
+  if (!o.isMesh) return;
+  const m = o.material;
+  const mn = ((m && m.name) || o.name || '').toLowerCase();
+  // شيل الطاقية والدقن: شباب مصري بملابس عادية
+  if (/headwear|beard/.test(mn) || /^mesh$/.test((o.name || '').toLowerCase())) { o.visible = false; return; }
+  o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
+  if (!m || Array.isArray(m)) return;
+  if (m.map) m.map.colorSpace = THREE.SRGBColorSpace;
+  if (/outfit_top/.test(mn)) { m.color.setHex(0xd6d2c8); m.roughness = 0.93; }        // تيشيرت فاتح
+  else if (/outfit_bottom/.test(mn)) { m.color.setHex(0x35485e); m.roughness = 0.95; } // جينز
+  else if (/outfit_footwear/.test(mn)) { m.color.setHex(0xe8e5df); m.roughness = 0.8; } // سنيكرز
+  else if (/skin|body/.test(mn)) { m.color.setHex(0xd7a67c); m.roughness = 0.6; }      // بشرة
+  else if (/head/.test(mn)) { m.color.setHex(0xffffff); m.roughness = 0.55; }
+  else if (/eye|teeth/.test(mn)) { m.roughness = 0.35; }
+  m.metalness = 0.0;
+  m.needsUpdate = true;
+});
+player.updateMatrixWorld(true);
+const bbH = new THREE.Box3().setFromObject(player);
+const hh = bbH.max.y - bbH.min.y;
+console.log('MODEL height raw', hh.toFixed(3), 'scale', player.scale.x);
+if (hh > 0.0001) player.scale.multiplyScalar(1.78 / hh);
+player.updateMatrixWorld(true);
+const bb2 = new THREE.Box3().setFromObject(player);
+player.position.set(-71, 0.3 - bb2.min.y, -13.5);
+player.rotation.y = Math.PI / 2;
+scene.add(player);
+window.__player = player;
+window.THREE = THREE;
+window.__renderer = renderer;
+
+const needXbot = !avatarRec.animations.find((c) => c.name.toLowerCase() === 'walk') || !avatarRec.animations.find((c) => c.name.toLowerCase() === 'run');
+const xbotRec = needXbot ? await gltfLoader.loadAsync('assets/human/xbot.glb').catch((e) => { console.log('xbot load fail', e && e.message); return null; }) : null;
+const srcRoot = xbotRec ? xbotRec.scene : null;
+if (srcRoot) srcRoot.updateMatrixWorld(true);
+
+const mixer = new THREE.AnimationMixer(player);
+const actions = {};
+const BASE_SPEED = { idle: 0, walk: 1.42, run: 4.2 };
+
+// خريطة أسماء العظام: mixamorig:Hips → Hips
+const boneNames = {};
+if (srcRoot) srcRoot.traverse((o) => {
+  if (o.isBone) {
+    const clean = o.name.replace(/^mixamorig:?/i, '');
+    if (clean && clean !== o.name) boneNames[o.name] = clean;
+  }
+});
+const targetBones = {};
+player.traverse((o) => { if (o.isBone) targetBones[o.name] = o; });
+const usableNames = {};
+for (const [src, dst] of Object.entries(boneNames)) if (targetBones[dst]) usableNames[dst] = src;
+
+let targetSkin = null, sourceSkin = null;
+player.traverse((o) => { if (!targetSkin && o.isSkinnedMesh) targetSkin = o; });
+if (srcRoot) srcRoot.traverse((o) => { if (!sourceSkin && o.isSkinnedMesh) sourceSkin = o; });
+
+const ownWalk = avatarRec.animations.find((c) => c.name.toLowerCase() === 'walk');
+const ownRun = avatarRec.animations.find((c) => c.name.toLowerCase() === 'run');
+if (ownWalk && ownRun) {
+  for (const pair of [['walk', ownWalk], ['run', ownRun]]) {
+    const a = mixer.clipAction(pair[1]);
+    a.setLoop(THREE.LoopRepeat);
+    a.play();
+    a.setEffectiveWeight(0);
+    actions[pair[0]] = a;
+  }
+  const holdClip = ownWalk.clone();
+  holdClip.name = 'idle_hold';
+  const ia = mixer.clipAction(holdClip);
+  ia.setLoop(THREE.LoopRepeat);
+  ia.play();
+  ia.paused = true;
+  ia.time = 0.2;
+  ia.setEffectiveWeight(1);
+  actions.idle = ia;
+  console.log('locomotion: own clips + held idle');
+}
+for (const name of []) {
+  const src = xbotRec && xbotRec.animations.find((c) => c.name.toLowerCase() === name);
+  if (!src) continue;
+  let out = null;
+  try {
+    out = SkeletonUtils.retargetClip(targetSkin, sourceSkin, src, {
+      names: usableNames,
+      hip: 'Hips',
+      fps: 30,
+      useFirstFramePosition: false
+    });
+  } catch (e) { out = null; console.log('retarget fail', name, e && e.message); }
+  if (out && out.tracks.length) {
+    out.tracks = out.tracks.filter((t) => !t.name.endsWith('.position'));
+    const a = mixer.clipAction(out);
+    a.setLoop(THREE.LoopRepeat);
+    a.play();
+    a.weight = name === 'idle' ? 1 : 0;
+    actions[name] = a;
+  }
+}
+console.log('locomotion clips:', Object.keys(actions).join(','), 'mapped bones:', Object.keys(usableNames).length);
+
+
+const LW = { idle: 1, walk: 0, run: 0 };
+function setWeights(walkW, runW) {
+  LW.walk = walkW; LW.run = runW; LW.idle = Math.max(0, 1 - walkW - runW);
+}
+
+// ------------------------------------------------------------------ نط / ضرب / دخول وخروج عربية
+const B = targetBones;
+const restQ = {};
+for (const k in B) restQ[k] = B[k].quaternion.clone();
+
+// يوجّه عظمة في اتجاه عالمي معروف (الشخص واقف على المحور +Z) ويرجّع الوضع كـ quaternion محلي
+function poseAim(aims) {
+  const pose = {};
+  for (const k in restQ) pose[k] = restQ[k].clone();
+  const savedRot = player.rotation.y;
+  player.rotation.y = 0;
+  for (const s of aims) {
+    const bone = B[s.b], child = B[s.c];
+    if (!bone || !child) continue;
+    player.updateMatrixWorld(true);
+    const bp = new THREE.Vector3().setFromMatrixPosition(bone.matrixWorld);
+    const cp = new THREE.Vector3().setFromMatrixPosition(child.matrixWorld);
+    const cur = cp.sub(bp).normalize();
+    const want = new THREE.Vector3(s.d[0], s.d[1], s.d[2]).normalize();
+    const R = new THREE.Quaternion().setFromUnitVectors(cur, want);
+    const wq = new THREE.Quaternion(); bone.getWorldQuaternion(wq);
+    const pq = new THREE.Quaternion(); bone.parent.getWorldQuaternion(pq);
+    const nl = pq.invert().multiply(R.multiply(wq));
+    bone.quaternion.copy(nl);
+    pose[s.b] = nl.clone();
+  }
+  player.rotation.y = savedRot;
+  for (const k in restQ) B[k].quaternion.copy(restQ[k]);
+  player.updateMatrixWorld(true);
+  return pose;
+}
+
+const P = {};
+P.rest = poseAim([]);
+P.wind = poseAim([
+  { b: 'RightArm', c: 'RightForeArm', d: [0.55, -0.35, -0.72] },
+  { b: 'RightForeArm', c: 'RightHand', d: [0.15, 0.55, -0.55] },
+  { b: 'LeftArm', c: 'LeftForeArm', d: [-0.4, -0.55, 0.35] },
+  { b: 'LeftForeArm', c: 'LeftHand', d: [-0.25, 0.5, 0.55] }
+]);
+P.hit = poseAim([
+  { b: 'RightArm', c: 'RightForeArm', d: [0.14, -0.05, 0.99] },
+  { b: 'RightForeArm', c: 'RightHand', d: [0.1, -0.02, 1] },
+  { b: 'LeftArm', c: 'LeftForeArm', d: [-0.45, -0.6, -0.3] },
+  { b: 'LeftForeArm', c: 'LeftHand', d: [-0.3, 0.35, -0.5] }
+]);
+P.crouch = poseAim([
+  { b: 'LeftUpLeg', c: 'LeftLeg', d: [0.1, -0.78, 0.6] },
+  { b: 'RightUpLeg', c: 'RightLeg', d: [-0.1, -0.78, 0.6] },
+  { b: 'LeftLeg', c: 'LeftFoot', d: [0.05, -0.75, -0.65] },
+  { b: 'RightLeg', c: 'RightFoot', d: [-0.05, -0.75, -0.65] },
+  { b: 'LeftArm', c: 'LeftForeArm', d: [-0.35, -0.85, -0.35] },
+  { b: 'RightArm', c: 'RightForeArm', d: [0.35, -0.85, -0.35] }
+]);
+P.air = poseAim([
+  { b: 'LeftUpLeg', c: 'LeftLeg', d: [0.12, -0.35, 0.9] },
+  { b: 'RightUpLeg', c: 'RightLeg', d: [-0.12, -0.5, 0.8] },
+  { b: 'LeftLeg', c: 'LeftFoot', d: [0.05, -0.65, -0.75] },
+  { b: 'RightLeg', c: 'RightFoot', d: [-0.05, -0.8, -0.5] },
+  { b: 'LeftArm', c: 'LeftForeArm', d: [-0.55, 0.65, 0.5] },
+  { b: 'RightArm', c: 'RightForeArm', d: [0.55, 0.65, 0.5] },
+  { b: 'LeftForeArm', c: 'LeftHand', d: [-0.5, 0.6, 0.4] },
+  { b: 'RightForeArm', c: 'RightHand', d: [0.5, 0.6, 0.4] }
+]);
+P.land = poseAim([
+  { b: 'LeftUpLeg', c: 'LeftLeg', d: [0.1, -0.7, 0.7] },
+  { b: 'RightUpLeg', c: 'RightLeg', d: [-0.1, -0.7, 0.7] },
+  { b: 'LeftLeg', c: 'LeftFoot', d: [0.05, -0.7, -0.7] },
+  { b: 'RightLeg', c: 'RightFoot', d: [-0.05, -0.7, -0.7] },
+  { b: 'LeftArm', c: 'LeftForeArm', d: [-0.6, -0.5, 0.5] },
+  { b: 'RightArm', c: 'RightForeArm', d: [0.6, -0.5, 0.5] }
+]);
+P.reach = poseAim([
+  { b: 'Spine1', c: 'Neck', d: [0, 0.78, 0.62] },
+  { b: 'RightArm', c: 'RightForeArm', d: [0.2, -0.25, 0.95] },
+  { b: 'RightForeArm', c: 'RightHand', d: [0.15, -0.2, 0.97] },
+  { b: 'LeftArm', c: 'LeftForeArm', d: [-0.35, -0.6, 0.7] },
+  { b: 'LeftUpLeg', c: 'LeftLeg', d: [0.15, -0.4, 0.9] },
+  { b: 'LeftLeg', c: 'LeftFoot', d: [0.1, -0.85, -0.5] }
+]);
+P.stepout = poseAim([
+  { b: 'Spine1', c: 'Neck', d: [0, 0.9, 0.42] },
+  { b: 'RightArm', c: 'RightForeArm', d: [0.5, -0.6, 0.6] },
+  { b: 'LeftArm', c: 'LeftForeArm', d: [-0.5, -0.6, 0.55] },
+  { b: 'RightUpLeg', c: 'RightLeg', d: [-0.2, -0.85, 0.5] }
+]);
+
+const restHipPos = B.Hips ? B.Hips.position.clone() : null;
+function buildClip(name, dur, frames) {
+  const bonesIn = new Set();
+  frames.forEach((f) => Object.keys(f.pose).forEach((b) => bonesIn.add(b)));
+  const tracks = [];
+  for (const b of bonesIn) {
+    const times = [], vals = [];
+    for (const f of frames) {
+      const q = f.pose[b] || restQ[b];
+      times.push(f.t); vals.push(q.x, q.y, q.z, q.w);
+    }
+    tracks.push(new THREE.QuaternionKeyframeTrack(b + '.quaternion', times, vals));
+  }
+  if (B.Hips && restHipPos && frames.some((f) => f.hipY !== undefined)) {
+    const times = [], vals = [];
+    for (const f of frames) {
+      times.push(f.t); vals.push(restHipPos.x, restHipPos.y + (f.hipY || 0), restHipPos.z);
+    }
+    tracks.push(new THREE.KeyframeTrack('Hips.position', times, vals));
+  }
+  return new THREE.AnimationClip(name, dur, tracks);
+}
+
+const oneShots = {};
+function regOneShot(name, dur, frames) {
+  const a = mixer.clipAction(buildClip(name, dur, frames));
+  a.setLoop(THREE.LoopOnce, 1);
+  a.clampWhenFinished = true;
+  a.enabled = false;
+  a.setEffectiveWeight(0);
+  oneShots[name] = a;
+}
+regOneShot('punch', 0.62, [
+  { t: 0, pose: P.rest },
+  { t: 0.11, pose: P.wind },
+  { t: 0.23, pose: P.hit },
+  { t: 0.34, pose: P.hit },
+  { t: 0.62, pose: P.rest }
+]);
+regOneShot('jump', 0.95, [
+  { t: 0, pose: P.rest, hipY: 0 },
+  { t: 0.14, pose: P.crouch, hipY: -0.2 },
+  { t: 0.24, pose: P.air, hipY: 0.04 },
+  { t: 0.45, pose: P.air, hipY: 0.06 },
+  { t: 0.62, pose: P.land, hipY: -0.22 },
+  { t: 0.78, pose: P.crouch, hipY: -0.12 },
+  { t: 0.95, pose: P.rest, hipY: 0 }
+]);
+regOneShot('enter', 0.8, [
+  { t: 0, pose: P.rest },
+  { t: 0.28, pose: P.reach },
+  { t: 0.55, pose: P.reach },
+  { t: 0.8, pose: P.rest }
+]);
+regOneShot('exit', 0.8, [
+  { t: 0, pose: P.reach },
+  { t: 0.4, pose: P.stepout },
+  { t: 0.8, pose: P.rest }
+]);
+
+let osAction = null, osName = '', osMix = 0, jumpT = -1, carState = 'out';
+let focusObj = player;
+function playOnce(name) {
+  const a = oneShots[name];
+  if (!a) return;
+  if (osAction && osAction !== a) osAction.stop();
+  a.reset(); a.enabled = true; a.setEffectiveWeight(1); a.play();
+  osAction = a; osName = name; osMix = 1;
+  if (name === 'jump') jumpT = 0;
+  if (name === 'enter') carState = 'entering';
+}
+function applyWeights() {
+  const m = 1 - osMix;
+  if (actions.idle) actions.idle.setEffectiveWeight(LW.idle * m);
+  if (actions.walk) actions.walk.setEffectiveWeight(LW.walk * m);
+  if (actions.run) actions.run.setEffectiveWeight(LW.run * m);
+}
+function applyOneShot(dt) {
+  if (osAction) {
+    const rem = osAction.getClip().duration - osAction.time;
+    osMix = Math.max(0, Math.min(1, rem / 0.16));
+    if (rem <= 0.001) { osAction.stop(); osAction = null; osName = ''; osMix = 0; }
+  } else { osMix = 0; }
+  if (jumpT >= 0) {
+    jumpT += dt;
+    const t0 = 0.16, t1 = 0.66;
+    let h = 0;
+    if (jumpT > t0 && jumpT < t1) h = 0.95 * Math.sin(Math.PI * (jumpT - t0) / (t1 - t0));
+    player.position.y = 0.3 + h;
+    if (jumpT > 0.9) { jumpT = -1; player.position.y = 0.3; }
+  }
+  if (carState === 'entering' && !osAction) { carState = 'in'; player.visible = false; focusObj = myCar; }
+  if (carState === 'exiting' && !osAction) { carState = 'out'; player.visible = true; focusObj = player; }
+}
+
+// عربية نقدر نركبها
+const myCar = new THREE.Group();
+if (carTemplates.sedan) for (const p of carTemplates.sedan.parts) { const mm = new THREE.Mesh(p.geom, p.mat); mm.castShadow = true; mm.receiveShadow = true; myCar.add(mm); }
+myCar.position.set(-62, 0.25, -12.5);
+myCar.rotation.y = Math.PI / 2;
+myCar.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+scene.add(myCar);
+window.__car = myCar;
+
+function driveCar(dt, mag, ix, iz) {
+  const fwd = mag > 0.08 ? -iz : 0;
+  const sp = fwd * 8 * dt;
+  myCar.position.x += Math.sin(myCar.rotation.y) * sp;
+  myCar.position.z += Math.cos(myCar.rotation.y) * sp;
+  if (Math.abs(fwd) > 0.1) myCar.rotation.y -= ix * dt * 1.5;
+  player.position.copy(myCar.position);
+  player.rotation.y = myCar.rotation.y;
+}
+function toggleCar() {
+  if (carState === 'out') {
+    if (player.position.distanceTo(myCar.position) > 6) return;
+    playOnce('enter');
+  } else if (carState === 'in') {
+    carState = 'exiting';
+    const side = new THREE.Vector3(Math.cos(myCar.rotation.y), 0, -Math.sin(myCar.rotation.y)).multiplyScalar(1.35);
+    player.position.copy(myCar.position).add(side);
+    player.position.y = 0.3;
+    player.visible = true;
+    focusObj = player;
+    playOnce('exit');
+  }
+}
+window.__toggleCar = toggleCar;
+
+window.__forceMove = (x, y, r) => { moveX = x; moveY = y; runHeld = !!r; };
+window.__carState = () => carState;
+window.__playOnce = playOnce;
+window.__dbgClips = () => Object.fromEntries(Object.entries(oneShots).map(([k, v]) => [k, { n: v.getClip().tracks.length, first: v.getClip().tracks.slice(0, 3).map((t) => t.name), dur: v.getClip().duration }]));
+window.__dbgPlay = (name, n) => {
+  const T = window.THREE;
+  const hp = () => { let v=null; window.__player.traverse(o=>{ if(o.isBone && o.name==='RightHand'){ const m=new T.Vector3().setFromMatrixPosition(o.matrixWorld); v=[+m.x.toFixed(2),+m.y.toFixed(2),+m.z.toFixed(2)]; } }); return v; };
+  const before = hp();
+  window.__playOnce(name);
+  const a = oneShots[name];
+  for (let i=0;i<n;i++) window.__update(1/60);
+  return { before, after: hp(), time: +a.time.toFixed(3), w: +a.getEffectiveWeight().toFixed(2), running: a.isRunning(), osMix: +osMix.toFixed(2), idleW: actions.idle ? +actions.idle.getEffectiveWeight().toFixed(2) : null };
+};
+window.__dbgP = () => ({ restR: P.rest.RightArm.toArray().map(n=>+n.toFixed(3)), hitR: P.hit.RightArm.toArray().map(n=>+n.toFixed(3)), windR: P.wind.RightArm.toArray().map(n=>+n.toFixed(3)) });
+window.__ownTracks = () => (actions.walk ? actions.walk.getClip().tracks.slice(0,4).map((t) => t.name) : 'none');
+window.__dbgBones = () => Object.keys(targetBones).filter((n) => /Arm|Hand|Spine|Hips/.test(n));
+if (actions.idle) { actions.idle.enabled = true; actions.idle.setEffectiveWeight(1); }
+setWeights(0, 0);
+if (actions.idle) actions.idle.setEffectiveWeight(1);
+
+// idle حقيقي: تنفس وميل بسيط على نفس الهيكل
+(function buildIdle() {
+  const bones = ['Hips','Spine','Spine1','Spine2','Neck','LeftArm','RightArm','LeftForeArm','RightForeArm','LeftShoulder','RightShoulder','LeftUpLeg','RightUpLeg','LeftLeg','RightLeg','LeftFoot','RightFoot','LeftToeBase','RightToeBase'];
+  const names = {};
+  for (const b of bones) { const t = targetBones[b] || targetBones[b === 'Spine1' ? 'Spine01' : b]; if (t) names[b] = t; }
+  // قاعدة الوقوف: الذراعين مسدلة جنب الجسم مش مفرودة
+  const stance = poseAim([
+    { b: 'LeftArm', c: 'LeftForeArm', d: [0.22, -1, 0.06] },
+    { b: 'RightArm', c: 'RightForeArm', d: [-0.22, -1, 0.06] },
+    { b: 'LeftForeArm', c: 'LeftHand', d: [0.14, -1, 0.12] },
+    { b: 'RightForeArm', c: 'RightHand', d: [-0.14, -1, 0.12] }
+  ]);
+  const keys = [ { t: 0.0, a: 0 }, { t: 1.2, a: 1 }, { t: 2.4, a: 0 }, { t: 3.6, a: -1 }, { t: 4.8, a: 0 } ];
+  const tracks = [];
+  const q = new THREE.Quaternion();
+  const e = new THREE.Euler();
+  for (const [b, bone] of Object.entries(names)) {
+    const rest = (stance[b] ? stance[b].clone() : bone.quaternion.clone());
+    const times = [], vals = [];
+    const legBone = /UpLeg|Leg|Foot|Toe|Hips|Shoulder/.test(b);
+    const amp = legBone ? 0 : ((b === 'Spine1' || b === 'Spine') ? 0.022 : (b === 'Neck' ? 0.018 : 0.014));
+    for (const k of keys) {
+      e.set(amp * k.a * 0.5, amp * k.a, 0, 'XYZ');
+      q.copy(rest).multiply(new THREE.Quaternion().setFromEuler(e));
+      times.push(k.t); vals.push(q.x, q.y, q.z, q.w);
+    }
+    tracks.push(new THREE.QuaternionKeyframeTrack(bone.name + '.quaternion', times, vals));
+  }
+  const hipsBone = targetBones.Hips || targetBones.hips;
+  if (hipsBone) {
+    const hp = hipsBone.position.clone();
+    const times = keys.map((k) => k.t);
+    const vals = [];
+    for (const k of keys) vals.push(hp.x, hp.y, hp.z);
+    tracks.push(new THREE.KeyframeTrack(hipsBone.name + '.position', times, vals));
+  }
+  if (tracks.length) {
+    const clip = new THREE.AnimationClip('idle_breath', 4.8, tracks);
+    const a = mixer.clipAction(clip);
+    a.setLoop(THREE.LoopRepeat); a.play(); a.setEffectiveWeight(1);
+    if (actions.idle && actions.idle !== a) { actions.idle.stop(); actions.idle.setEffectiveWeight(0); }
+    actions.idle = a;
+    console.log('idle_breath built', tracks.length);
+  }
+})();
+
+mixer.update(0.033);
+player.updateMatrixWorld(true);
+const hipsBone = targetBones.Hips || targetBones.hips;
+if (hipsBone) {
+  const hp = new THREE.Vector3().setFromMatrixPosition(hipsBone.matrixWorld);
+  player.position.y += (0.95 - hp.y);
+  console.log('GROUND hipsY', hp.y.toFixed(3), '-> playerY', player.position.y.toFixed(3));
+}
+
+// ------------------------------------------------------------------ كاميرا شخص ثالث
+const cam = new THREE.PerspectiveCamera(55, W / H, 0.1, 2000);
+let yaw = Math.PI;           // كاميرا خلف اللاعب، البحر على الشمال
+let pitch = 0.10;
+const dist = 3.6;
+const camPos = new THREE.Vector3();
+const camLook = new THREE.Vector3();
+let camInit = false;
+// عوائق الكاميرا: نسحب الكاميرا لأقرب لو في حاجة بينها وبين اللاعب
+const camBlockers = [];
+const camRay = new THREE.Raycaster();
+let camRayTick = 0, camPull = 1;
+function updateCamera(dt = 0.016) {
+  const px = focusObj.position.x, py = focusObj.position.y + 1.45, pz = focusObj.position.z;
+  const cx = px + Math.cos(yaw) * dist * Math.cos(pitch);
+  const cz = pz + Math.sin(yaw) * dist * Math.cos(pitch);
+  const cy = py + Math.sin(pitch) * dist + 0.25;
+  if (!camInit) { camPos.set(cx, cy, cz); camLook.set(px, py, pz); camInit = true; }
+  const k = 1 - Math.pow(0.0016, dt);
+  const head = new THREE.Vector3(px, py - 0.1, pz);
+  let want = new THREE.Vector3(cx, cy, cz);
+  camRayTick++;
+  if (camBlockers.length && (camRayTick % 5 === 0 || camRayTick < 3)) {
+    const dv = new THREE.Vector3().subVectors(want, head);
+    const len = dv.length();
+    if (len > 0.01) {
+      dv.normalize();
+      camRay.set(head, dv);
+      camRay.far = len;
+      const hits = camRay.intersectObjects(camBlockers, false);
+      camPull = hits.length ? Math.max(0.25, (hits[0].distance - 0.4) / len) : 1;
+    }
+  }
+  if (camPull < 0.999) {
+    const dv2 = new THREE.Vector3().subVectors(want, head);
+    want = head.clone().addScaledVector(dv2, Math.max(0.25, camPull));
+  }
+  camPos.lerp(want, k);
+  camLook.lerp(new THREE.Vector3(px, py, pz), Math.min(1, k * 1.6));
+  cam.position.copy(camPos);
+  cam.lookAt(camLook);
+}
+updateCamera();
+window.__camPull = () => +camPull.toFixed(2);
+window.__blk = () => camBlockers.length;
+window.__near = () => { const out = []; scene.traverse((o) => { if (o.isMesh) { const q = new THREE.Vector3().setFromMatrixPosition(o.matrixWorld); const d = q.distanceTo(player.position); if (d < 15) out.push([o.name || o.type, +d.toFixed(1), [+q.x.toFixed(1), +q.y.toFixed(1), +q.z.toFixed(1)]]); } }); return out.sort((a, b) => a[1] - b[1]).slice(0, 8); };
+window.__rayTest = (dx, dy, dz) => {
+  const head = new THREE.Vector3(focusObj.position.x, focusObj.position.y + 1.35, focusObj.position.z);
+  const d = new THREE.Vector3(dx, dy, dz).normalize();
+  camRay.set(head, d); camRay.far = 60;
+  return camRay.intersectObjects(camBlockers, false).slice(0, 3).map((h) => +h.distance.toFixed(2));
+};
+
+// ------------------------------------------------------------------ تحكم
+const keys = {};
+addEventListener('keydown', (e) => { keys[e.key.toLowerCase()] = true; });
+addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
+
+let dragging = false, lastX = 0, lastY = 0;
+canvas.addEventListener('pointerdown', (e) => { dragging = true; lastX = e.clientX; lastY = e.clientY; });
+addEventListener('pointerup', () => { dragging = false; });
+addEventListener('pointermove', (e) => {
+  if (!dragging) return;
+  yaw -= (e.clientX - lastX) * 0.005;
+  pitch = Math.max(-0.15, Math.min(0.75, pitch + (e.clientY - lastY) * 0.003));
+  lastX = e.clientX; lastY = e.clientY;
+});
+
+// جويستيك للموبايل
+const joy = document.getElementById('joy');
+const knob = document.getElementById('knob');
+let moveX = 0, moveY = 0, joyId = null;
+const JOY_DEAD = 0.14; // منطقة ميتة: الإبهام اللي يلمس بعيد عن المركز ما يحركش اللاعب
+function joyMove(t) {
+  const r = joy.getBoundingClientRect();
+  const dx = (t.clientX - (r.left + r.width / 2)) / (r.width / 2);
+  const dy = (t.clientY - (r.top + r.height / 2)) / (r.height / 2);
+  const l = Math.hypot(dx, dy);
+  if (l < JOY_DEAD) { moveX = 0; moveY = 0; }
+  else {
+    const k = Math.min(1, (l - JOY_DEAD) / (1 - JOY_DEAD));
+    moveX = (dx / l) * k; moveY = (dy / l) * k;
+  }
+  const shown = Math.min(1, l), ux = l ? dx / l : 0, uy = l ? dy / l : 0;
+  knob.style.transform = `translate(${ux * shown * r.width * 0.32}px, ${uy * shown * r.height * 0.32}px)`;
+}
+window.__joyState = () => [moveX, moveY];
+joy.addEventListener('touchstart', (e) => { joyId = e.changedTouches[0].identifier; joyMove(e.changedTouches[0]); e.preventDefault(); }, { passive: false });
+joy.addEventListener('touchmove', (e) => {
+  for (const t of e.changedTouches) if (t.identifier === joyId) joyMove(t);
+  e.preventDefault();
+}, { passive: false });
+joy.addEventListener('touchend', (e) => {
+  for (const t of e.changedTouches) if (t.identifier === joyId) { joyId = null; moveX = 0; moveY = 0; knob.style.transform = 'translate(0,0)'; }
+}, { passive: false });
+
+let runHeld = false;
+const runBtn = document.getElementById('run');
+runBtn.addEventListener('touchstart', (e) => { runHeld = true; e.preventDefault(); }, { passive: false });
+runBtn.addEventListener('touchend', () => { runHeld = false; });
+
+// أزرار الحركات
+function bindBtn(id, fn) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.addEventListener('pointerdown', (e) => { e.preventDefault(); fn(); }, { passive: false });
+}
+bindBtn('jump', () => { if (carState === 'out' && jumpT < 0) playOnce('jump'); });
+bindBtn('punch', () => { if (carState === 'out') playOnce('punch'); });
+bindBtn('car', () => toggleCar());
+addEventListener('keydown', (e) => {
+  const k = e.key.toLowerCase();
+  if (k === ' ') { if (carState === 'out' && jumpT < 0) playOnce('jump'); }
+  if (k === 'f') { if (carState === 'out') playOnce('punch'); }
+  if (k === 'e') toggleCar();
+});
+
+// ------------------------------------------------------------------ حركة
+const clock = new THREE.Clock();
+let speed = 0;
+window.__spd = () => speed;
+function update(dt) {
+  let ix = moveX, iz = moveY;
+  if (keys['w'] || keys['arrowup']) iz -= 1;
+  if (keys['s'] || keys['arrowdown']) iz += 1;
+  if (keys['a'] || keys['arrowleft']) ix -= 1;
+  if (keys['d'] || keys['arrowright']) ix += 1;
+  const mag = Math.hypot(ix, iz);
+  if (carState === 'in') {
+    driveCar(dt, mag, ix, iz);
+    applyOneShot(dt); applyWeights(); mixer.update(dt);
+    seaMat.uniforms.uTime.value += dt; updateCamera(dt);
+    return;
+  }
+  const running = keys['shift'] || runHeld;
+  const target = mag > 0.05 ? (running ? 5.6 : 2.0) : 0;
+  const rate = target > speed ? 16 : 22; // تسريع ووقوف أسرع
+  speed += (target - speed) * Math.min(1, dt * rate);
+  if (speed < 0.05 && target === 0) speed = 0;
+
+  if (mag > 0.05) {
+    const nx = ix / mag, nz = iz / mag;
+    // اتجاه الحركة بالنسبة للكاميرا
+    const fx = Math.cos(yaw + Math.PI), fz = Math.sin(yaw + Math.PI);
+    const rx = Math.cos(yaw + Math.PI / 2), rz = Math.sin(yaw + Math.PI / 2);
+    const dx = fx * -nz + rx * nx;
+    const dz = fz * -nz + rz * nx;
+    const len = Math.hypot(dx, dz) || 1;
+    player.position.x += (dx / len) * speed * dt;
+    player.position.z += (dz / len) * speed * dt;
+    const want = Math.atan2(dx, dz);
+    let diff = want - player.rotation.y;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    player.rotation.y += diff * Math.min(1, dt * 13);
+  }
+  player.position.x = Math.max(-290, Math.min(290, player.position.x));
+  player.position.z = Math.max(-18.5, Math.min(18, player.position.z));
+
+  // بلند بين وقوف/مشي/جري حسب السرعة، ومزامنة زمن الحركة مع السرعة الفعلية
+  const walkW = Math.max(0, Math.min(1, (speed - 0.2) / 1.6));
+  const runW = Math.max(0, Math.min(1, (speed - 2.6) / 2.4));
+  setWeights(walkW * (1 - runW), runW);
+  applyOneShot(dt);
+  applyWeights();
+  if (actions.walk) actions.walk.timeScale = Math.max(0.55, Math.min(2.6, speed / BASE_SPEED.walk));
+  if (actions.run) actions.run.timeScale = Math.max(0.6, Math.min(1.6, speed / BASE_SPEED.run));
+  mixer.update(dt);
+  seaMat.uniforms.uTime.value += dt;
+  updateCamera(dt);
+}
+let fpsFrames = 0, fpsT = performance.now(), fpsAvg = 0, prT = 0;
+const fpsEl = document.getElementById('fps');
+function tick() {
+  const _dt = Math.min(clock.getDelta(), 0.05);
+  update(_dt);
+  updateTraffic(_dt);
+  fpsFrames++;
+  const now = performance.now();
+  if (now - fpsT > 600 && fpsEl) {
+    const fps = fpsFrames / ((now - fpsT) / 1000);
+    fpsEl.textContent = 'FPS ' + Math.round(fps);
+    fpsFrames = 0; fpsT = now;
+    if (IS_MOBILE) {
+      fpsAvg = fpsAvg ? fpsAvg * 0.75 + fps * 0.25 : fps;
+      if (now - prT > 1500) {
+        const hiCap = Math.min(window.devicePixelRatio || 1, PR_CAP);
+        let next = prNow;
+        if (fpsAvg < 27 && prNow > PR_MIN + 0.01) next = Math.max(PR_MIN, prNow - 0.1);
+        else if (fpsAvg > 54 && prNow < hiCap - 0.01) next = Math.min(hiCap, prNow + 0.05);
+        if (next !== prNow) { prNow = next; renderer.setPixelRatio(prNow); renderer.setSize(window.innerWidth, window.innerHeight); }
+        prT = now;
+      }
+    }
+  }
+  try {
+    renderer.render(scene, cam);
+    if (!window.__firstFrameOk) {
+      window.__firstFrameOk = true;
+      try {
+        const gl = renderer.getContext();
+        const px = new Uint8Array(4);
+        gl.readPixels(Math.floor(gl.drawingBufferWidth / 2), Math.floor(gl.drawingBufferHeight / 2), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        if (px[0] + px[1] + px[2] === 0 && safeModeStep('first frame rendered black')) { window.__firstFrameOk = false; }
+      } catch (e) {}
+    }
+  } catch (e) {
+    window.__renderError = (e && (e.stack || e.message)) || String(e);
+    if (!safeModeStep(window.__renderError)) window.__fail('الرسم فشل: ' + window.__renderError);
+  }
+  requestAnimationFrame(tick);
+}
+
+
+
+// دمج العناصر المتطابقة جوه كل Group (نفس المادة) قبل الـmerge الكبير
+function collapseIdenticalChildren() {
+  const groups = [];
+  scene.traverse((o) => { if (o.isGroup) groups.push(o); });
+  let made = 0, eaten = 0;
+  for (const g of groups) {
+    const buckets = new Map();
+    for (const c of g.children.slice()) {
+      if (!c.isMesh || c.isInstancedMesh || c.isSkinnedMesh) continue;
+      const m = c.material;
+      if (!m || Array.isArray(m) || m.isShaderMaterial) continue;
+      if (!c.geometry || !c.geometry.attributes || !c.geometry.attributes.position) continue;
+      const key = [m.type, m.color ? m.color.getHexString() : '', m.map ? m.map.uuid : '', m.roughness, m.metalness, m.transparent, m.opacity, m.side].join('|');
+      if (!buckets.has(key)) buckets.set(key, { mat: m, list: [] });
+      buckets.get(key).list.push(c);
+    }
+    for (const [, b] of buckets) {
+      if (b.list.length < 6) continue;
+      const geos = [];
+      for (const c of b.list) {
+        c.updateWorldMatrix(true, false);
+        let gg = c.geometry.index ? c.geometry.toNonIndexed() : c.geometry.clone();
+        gg.applyMatrix4(c.matrixWorld);
+        for (const a of Object.keys(gg.attributes)) if (a !== 'position' && a !== 'normal' && a !== 'uv' && a !== 'color') gg.deleteAttribute(a);
+        if (!gg.attributes.normal) gg.computeVertexNormals();
+        if (!gg.attributes.uv) { const n = gg.attributes.position.count; gg.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2)); }
+        geos.push(gg);
+      }
+      let merged = null;
+      try { merged = mergeGeometries(geos, false); } catch (e) { merged = null; }
+      if (!merged) continue;
+      const mesh = new THREE.Mesh(merged, b.mat);
+      mesh.castShadow = true; mesh.receiveShadow = true;
+      scene.add(mesh);
+      for (const c of b.list) if (c.parent) c.parent.remove(c);
+      made++; eaten += b.list.length;
+    }
+  }
+  console.log('COLLAPSE ' + eaten + ' -> ' + made);
+}
+
+// توحيد المواد المسطحة (بدون خرائط) في مادة واحدة بالـvertex colors عشان تتجمع في درو كول واحد
+function unifyFlatMaterials() {
+  const buckets = new Map();
+  let n = 0;
+  scene.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh) return;
+    const m = o.material;
+    if (!m || Array.isArray(m) || m.isShaderMaterial) return;
+    if (m.map || m.normalMap || m.roughnessMap || m.metalnessMap || m.alphaMap || m.emissiveMap || m.aoMap) return;
+    if (m.transparent && m.opacity < 0.98) return;
+    if (!(m.isMeshStandardMaterial || m.isMeshBasicMaterial || m.isMeshLambertMaterial)) return;
+    if (!m.color) return;
+    const key = [m.isMeshBasicMaterial ? 'b' : m.isMeshStandardMaterial ? 's' : 'l', m.roughness, m.metalness, m.side, !!m.flatShading, m.emissive ? m.emissive.getHexString() : ''].join('|');
+    let bucket = buckets.get(key);
+    if (!bucket) {
+      const nm = m.clone();
+      nm.vertexColors = true;
+      nm.color = new THREE.Color(0xffffff);
+      nm.needsUpdate = true;
+      bucket = { mat: nm };
+      buckets.set(key, bucket);
+    }
+    let g = o.geometry;
+    if (!g || !g.attributes || !g.attributes.position) return;
+    if (!g.attributes.color) {
+      const cnt = g.attributes.position.count;
+      const arr = new Float32Array(cnt * 3);
+      const c = m.color;
+      for (let i = 0; i < cnt; i++) { arr[i * 3] = c.r; arr[i * 3 + 1] = c.g; arr[i * 3 + 2] = c.b; }
+      g = g.clone();
+      g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+      o.geometry = g;
+    }
+    o.material = bucket.mat;
+    n++;
+  });
+  console.log('UNIFY flat ' + n + ' meshes into ' + buckets.size + ' materials');
+}
+unifyFlatMaterials();
+collapseIdenticalChildren();
+(function optimizeScene() {
+  if (new URLSearchParams(location.search).get('opt') === '0') { console.log('OPTIMIZE skipped'); return; }
+  const exclude = [player, myCar];
+  const groups = new Map();
+  const dead = [];
+  const inExcluded = (o) => { let q = o; while (q) { if (exclude.indexOf(q) !== -1) return true; q = q.parent; } return false; };
+  const c = new THREE.Vector3();
+  scene.traverse((o) => {
+    if (!o.isMesh || o.isSkinnedMesh || o.isInstancedMesh) return;
+    if (inExcluded(o)) return;
+    const m = o.material;
+    if (!m || Array.isArray(m) || m.isShaderMaterial) return;
+    const g = o.geometry;
+    if (!g || !g.attributes || !g.attributes.position || g.attributes.skinIndex) return;
+    if (!g.boundingBox) g.computeBoundingBox();
+    o.updateWorldMatrix(true, false);
+    c.copy(g.boundingBox.getCenter(new THREE.Vector3())).applyMatrix4(o.matrixWorld);
+    if (c.y < 0.6) return;
+    const key = m.uuid + '|' + (g.index ? 'i' : 'n');
+    if (!groups.has(key)) groups.set(key, { mat: m, geoms: [], cast: o.castShadow, objs: [] });
+    const gc = g.clone();
+    gc.applyMatrix4(o.matrixWorld);
+    groups.get(key).geoms.push(gc);
+    groups.get(key).objs.push(o);
+  });
+  let merged = 0, made = 0, kept = 0;
+  for (const [, grp] of groups) {
+    if (grp.geoms.length < 2) continue;
+    let mg = null;
+    try { mg = mergeGeometries(grp.geoms, false); } catch (e) { mg = null; }
+    if (!mg) { kept += grp.geoms.length; continue; }
+    const mesh = new THREE.Mesh(mg, grp.mat);
+    mesh.castShadow = grp.cast; mesh.receiveShadow = true;
+    scene.add(mesh);
+    if (typeof camBlockers !== "undefined") camBlockers.push(mesh);
+    for (const o of grp.objs) if (o.parent) o.parent.remove(o);
+    merged += grp.geoms.length; made++;
+  }
+  scene.traverse((o) => { if (o.isInstancedMesh && o !== myCar) camBlockers.push(o); });
+  console.log('OPTIMIZE merged ' + merged + ' into ' + made + ' left alone ' + kept);
+})();
+window.__diagCars = () => { const out = []; carInstances.slice(0,6).forEach((im) => { const m = new THREE.Matrix4(); im.getMatrixAt(0, m); const v = new THREE.Vector3().setFromMatrixPosition(m); im.geometry.computeBoundingBox(); const bb = im.geometry.boundingBox; out.push({ at: [+v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2)], minY: +bb.min.y.toFixed(2), maxY: +bb.max.y.toFixed(2), size: [+(bb.max.x-bb.min.x).toFixed(2), +(bb.max.y-bb.min.y).toFixed(2), +(bb.max.z-bb.min.z).toFixed(2)], vis: im.visible, count: im.count }); }); return { cars: out, player: [+player.position.x.toFixed(2), +player.position.y.toFixed(2), +player.position.z.toFixed(2)], myCar: [+myCar.position.x.toFixed(2), +myCar.position.y.toFixed(2), +myCar.position.z.toFixed(2)] }; };
+window.__setBase = (v) => { BASE_SPEED.walk = v; };
+window.__tp = (x, z) => { player.position.set(x, 0.3, z); };
+window.__yaw = (v) => { yaw = v; };
+window.__pPos = () => [+player.position.x.toFixed(3), +player.position.y.toFixed(3), +player.position.z.toFixed(3)];
+window.__feet = () => ['LeftFoot', 'RightFoot', 'LeftToeBase', 'RightToeBase'].map((n) => { const b = targetBones[n]; if (!b) return null; const v = new THREE.Vector3(); b.getWorldPosition(v); return [+v.x.toFixed(4), +v.y.toFixed(4), +v.z.toFixed(4)]; });
+window.__traffic = () => TRAFFIC.map((t) => [+t.x.toFixed(1), t.z, t.type]);
+window.__whiteParent = () => {
+  let hit = null;
+  scene.traverse((o) => {
+    if (hit || !o.isMesh) return;
+    const m = Array.isArray(o.material) ? o.material[0] : o.material;
+    if (m && m.color && m.color.getHexString() === 'ffffff' && !m.map && m.type === 'MeshBasicMaterial') hit = o;
+  });
+  if (!hit) return 'none';
+  const g = hit.parent;
+  const kids = g.children.slice(0, 6).map((c) => ({ t: c.type, n: c.name || '', mat: c.material ? (c.material.type + '#' + (c.material.color ? c.material.color.getHexString() : '')) : '', geo: c.geometry ? c.geometry.type + ':' + (c.geometry.attributes.position ? c.geometry.attributes.position.count : 0) : '' }));
+  return { groupName: g.name, groupChildren: g.children.length, groupPos: [g.position.x, g.position.y, g.position.z], sample: kids, hitName: hit.name, hitUserData: JSON.stringify(hit.userData).slice(0, 120) };
+};
+window.__whiteSample = () => {
+  const out = []; const uuids = new Set();
+  scene.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh) return;
+    const m = Array.isArray(o.material) ? o.material[0] : o.material;
+    if (!m || !m.color || m.color.getHexString() !== 'ffffff' || m.map) return;
+    uuids.add(m.uuid);
+    if (out.length < 8) {
+      const v = new THREE.Vector3(); o.getWorldPosition(v);
+      out.push({ geo: o.geometry.type, pos: [+v.x.toFixed(1), +v.y.toFixed(1), +v.z.toFixed(1)], matType: m.type, parent: o.parent ? (o.parent.name || o.parent.type) : '?', gp: o.parent && o.parent.parent ? (o.parent.parent.name || o.parent.parent.type) : '?' });
+    }
+  });
+  return { distinctWhiteMaterials: uuids.size, sample: out };
+};
+window.__meshGroups = () => {
+  const g = new Map();
+  scene.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh) return;
+    const m = Array.isArray(o.material) ? o.material[0] : o.material;
+    const bb = new THREE.Box3().setFromObject(o);
+    if (bb.max.y < 0.6) return;
+    const k = (m ? (m.color ? '#' + m.color.getHexString() : m.type) : 'none') + '|' + (m && m.map ? 'map' : 'nomap') + '|' + (o.parent ? (o.parent.name || o.parent.type) : '?');
+    if (!g.has(k)) g.set(k, { k, n: 0, verts: 0, sampleY: [+bb.min.y.toFixed(1), +bb.max.y.toFixed(1)] });
+    const v = g.get(k); v.n++; v.verts += o.geometry && o.geometry.attributes.position ? o.geometry.attributes.position.count : 0;
+  });
+  return [...g.values()].sort((a, b) => b.n - a.n).slice(0, 12);
+};
+window.__meshes = () => {
+  const out = [];
+  scene.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh) return;
+    const m = Array.isArray(o.material) ? o.material[0] : o.material;
+    const bb = new THREE.Box3().setFromObject(o);
+    out.push({
+      p: o.parent ? (o.parent.name || o.parent.type) : '?',
+      y: [+bb.min.y.toFixed(2), +bb.max.y.toFixed(2)],
+      x: [+bb.min.x.toFixed(0), +bb.max.x.toFixed(0)],
+      verts: o.geometry && o.geometry.attributes.position ? o.geometry.attributes.position.count : 0,
+      mat: m ? (m.type + (m.color ? '#' + m.color.getHexString() : '')) : 'none',
+      arr: Array.isArray(o.material), shader: !!(m && m.isShaderMaterial)
+    });
+  });
+  const buckets = {};
+  for (const o of out) {
+    const k = o.shader ? 'shader' : o.arr ? 'arrayMat' : (o.y[1] < 0.6 ? 'ground' : 'above');
+    buckets[k] = (buckets[k] || 0) + 1;
+  }
+  const groundVerts = out.filter((o) => o.y[1] < 0.6).reduce((a, o) => a + o.verts, 0);
+  const big = out.sort((a, b) => b.verts - a.verts).slice(0, 8);
+  return { count: out.length, buckets, groundVerts, big };
+};
+window.__dupes = () => {
+  const g = new Map();
+  scene.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh) return;
+    if (Array.isArray(o.material)) return;
+    const key = (o.geometry ? o.geometry.uuid : 'x') + '|' + (o.material ? o.material.uuid : 'x');
+    if (!g.has(key)) {
+      const bb = new THREE.Box3().setFromObject(o);
+      g.set(key, { n: 0, color: o.material && o.material.color ? '#' + o.material.color.getHexString() : null, y: [+bb.min.y.toFixed(2), +bb.max.y.toFixed(2)], size: [+(bb.max.x - bb.min.x).toFixed(1), +(bb.max.y - bb.min.y).toFixed(1), +(bb.max.z - bb.min.z).toFixed(1)], verts: o.geometry && o.geometry.attributes.position ? o.geometry.attributes.position.count : 0, map: !!(o.material && o.material.map) });
+    }
+    g.get(key).n++;
+  });
+  const top = [...g.values()].filter((v) => v.n > 1).sort((a, b) => b.n - a.n).slice(0, 14);
+  const singles = [...g.values()].filter((v) => v.n === 1).length;
+  return { uniqueGroups: g.size, repeatedGroups: [...g.values()].filter((v) => v.n > 1).length, singles, top };
+};
+window.__breakdown = () => {
+  const cat = {};
+  const add = (k) => { cat[k] = (cat[k] || 0) + 1; };
+  scene.traverse((o) => {
+    if (!o.isMesh && !o.isSkinnedMesh && !o.isInstancedMesh && !o.isLine && !o.isPoints) return;
+    let vis = o.visible; let q = o.parent; while (q) { if (!q.visible) vis = false; q = q.parent; }
+    if (!vis) return;
+    if (o.isInstancedMesh) add('instanced:' + (o.material && o.material.name ? o.material.name : 'x'));
+    else if (o.isSkinnedMesh) add('skinned');
+    else if (Array.isArray(o.material)) add('multi');
+    else if (o.geometry && o.geometry.attributes && o.geometry.attributes.position && o.geometry.attributes.position.count > 3000) add('big:' + (o.material && o.material.name || 'x'));
+    else add('plain:' + (o.material && o.material.name || 'x'));
+  });
+  const top = Object.entries(cat).sort((a, b) => b[1] - a[1]).slice(0, 18);
+  return { total: Object.values(cat).reduce((a, b) => a + b, 0), info: window.__info(), top };
+};
+window.__perfToggle = (what, on) => {
+  if (what === 'env') {
+    scene.environment = on ? scene.environment || window.__envSaved : null;
+    if (!on && scene.environment) { window.__envSaved = scene.environment; scene.environment = null; }
+    scene.traverse((o) => { if (o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach((m) => { m.needsUpdate = true; }); } });
+  }
+  if (what === 'sea') { if (typeof sea !== 'undefined') sea.visible = on; }
+  if (what === 'fog') { scene.fog = on ? window.__fogSaved : null; if (!on && scene.fog) window.__fogSaved = scene.fog; }
+  return { env: !!scene.environment, fog: !!scene.fog };
+};
+window.__prNow = () => prNow;
+window.__bench = (n) => {
+  n = n || 30;
+  const t0 = performance.now();
+  for (let i = 0; i < n; i++) { update(1 / 60); renderer.render(scene, cam); }
+  const ms = (performance.now() - t0) / n;
+  return { frameMs: +ms.toFixed(2), calls: renderer.info.render.calls, tris: renderer.info.render.triangles, pr: renderer.getPixelRatio() };
+};
+window.__setPR = (v) => { renderer.setPixelRatio(v); renderer.setSize(window.innerWidth, window.innerHeight); };
+window.__info = () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles });
+tick();
+window.__stage('جاهزة');
+setTimeout(() => window.__ovDone(), 400);
+window.__update = update;
+function onResize() {
+  W = window.innerWidth; H = window.innerHeight;
+  renderer.setSize(W, H, false);
+  cam.aspect = W / H;
+  cam.updateProjectionMatrix();
+}
+window.addEventListener('resize', onResize);
+window.addEventListener('orientationchange', () => setTimeout(onResize, 250));
+onResize();
+window.__ready = true;
+
+</script>
+
+<div id="joy"><div id="knob"></div></div>
+<div id="run">جري</div>
+<div id="act"><div class="ab" id="jump">نط</div><div class="ab" id="punch">ضرب</div><div class="ab" id="car">عربية</div></div>
+<div id="hint">اسحب بالماوس للف</div>
+<div id="fps">FPS --</div>
+<style>#fps{position:fixed;top:10px;left:12px;color:#d8ecff;font:700 15px ui-monospace,monospace;background:rgba(0,0,0,.45);padding:4px 10px;border-radius:8px;z-index:30;letter-spacing:.5px}</style>
+<style>
+#joy{position:fixed;left:26px;bottom:26px;width:150px;height:150px;border-radius:50%;background:rgba(12,18,24,.32);border:1px solid rgba(255,255,255,.28);z-index:20;touch-action:none}
+#knob{position:absolute;left:50%;top:50%;width:62px;height:62px;margin:-31px 0 0 -31px;border-radius:50%;background:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.8);transition:transform .06s linear}
+#run{position:fixed;right:20px;bottom:20px;width:100px;height:100px;border-radius:50%;background:rgba(12,18,24,.42);border:1px solid rgba(255,255,255,.35);color:#fff;font:600 21px "Cairo",system-ui,sans-serif;display:flex;align-items:center;justify-content:center;z-index:22;touch-action:none;user-select:none}
+#hint{position:fixed;left:0;right:0;bottom:6px;text-align:center;color:rgba(255,255,255,.55);font:13px "Cairo",system-ui,sans-serif;z-index:15}
+@media (hover:none){#hint{display:none}}
+#act{position:fixed;right:0;bottom:0;width:0;height:0;z-index:21}
+.ab{position:fixed;width:80px;height:80px;border-radius:50%;background:rgba(12,18,24,.42);border:1px solid rgba(255,255,255,.35);color:#fff;font:600 18px "Cairo",system-ui,sans-serif;display:flex;align-items:center;justify-content:center;touch-action:none;user-select:none}
+#jump{right:112px;bottom:128px}
+#punch{right:126px;bottom:22px}
+#car{right:20px;bottom:132px}
+</style>
+</body>
+</html>
