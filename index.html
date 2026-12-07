@@ -1889,8 +1889,19 @@ function update(dt) {
 }
 // ---------------------------------------------------------------- جودة على قد الجهاز
 const NIGHTLIGHTS = [];
-scene.traverse((o) => { if (o.isPointLight) NIGHTLIGHTS.push({ l: o, i: o.intensity }); });
-const POOLS = (() => {
+const LAMPS = [];
+let POOLS = null;
+function collectNight() {
+  if (!NIGHTLIGHTS.length) {
+    scene.traverse((o) => { if (o.isPointLight) NIGHTLIGHTS.push({ l: o, i: o.intensity }); });
+  }
+  if (!NIGHTLIGHTS.length) return;
+  if (!LAMPS.length) {
+    LAMPS.push(...NIGHTLIGHTS.slice().sort((a, b) => a.l.position.y - b.l.position.y));
+  }
+  if (!POOLS) buildPools();
+}
+function buildPools() {
   const c = document.createElement('canvas'); c.width = 128; c.height = 128;
   const g2 = c.getContext('2d');
   const grd = g2.createRadialGradient(64, 64, 2, 64, 64, 64);
@@ -1902,7 +1913,7 @@ const POOLS = (() => {
   const geos = [];
   for (const nl of NIGHTLIGHTS) {
     if (nl.l.position.y > 9) continue;
-    const gg = new THREE.PlaneGeometry(11, 11);
+    const gg = new THREE.PlaneGeometry(13, 13);
     gg.rotateX(-Math.PI / 2);
     gg.translate(nl.l.position.x, 0.035, nl.l.position.z);
     geos.push(gg);
@@ -1911,44 +1922,95 @@ const POOLS = (() => {
   let merged = null;
   try { merged = mergeGeometries(geos, false); } catch (e) { merged = null; }
   if (!merged) return null;
-  const m = new THREE.Mesh(merged, new THREE.MeshBasicMaterial({ map: tex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.85 }));
+  const m = new THREE.Mesh(merged, new THREE.MeshBasicMaterial({ map: tex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 1.0 }));
   m.frustumCulled = false; m.renderOrder = 2; m.name = 'lamp_pools';
   scene.add(m);
+  POOLS = m;
   return m;
-})();
+}
 
-const QUALITY = { level: 'low', pr: 1, lights: false, shadows: false, fogFar: 620 };
-function applyQuality(level) {
+const PRESETS = {
+  low:  { pr: 0.62, fogNear: 55,  fogFar: 420,  lights: 0,  shadows: false, env: false, bake: 0x1d1309, exposure: 0.74 },
+  mid:  { pr: 1.0,  fogNear: 160, fogFar: 900,  lights: 3,  shadows: false, env: true,  bake: 0x000000, exposure: 0.52 },
+  high: { pr: 1.4,  fogNear: 240, fogFar: 1100, lights: 99, shadows: true,  env: true,  bake: 0x000000, exposure: 0.52 },
+};
+const QUALITY = { level: 'low', pr: 1, lights: 0, shadows: false, fogFar: 420 };
+const _MATS = [];
+{
+  const seen = new Set();
+  scene.traverse((o) => {
+    if (!o.isMesh && !o.isPoints && !o.isLine) return;
+    const l = Array.isArray(o.material) ? o.material : [o.material];
+    for (const m of l) {
+      if (!m || !m.isMeshStandardMaterial || seen.has(m.uuid)) continue;
+      seen.add(m.uuid);
+      _MATS.push({ m, emissive: m.emissive ? m.emissive.getHex() : 0, hasEmissiveMap: !!m.emissiveMap });
+    }
+  });
+}
+const HDR_ENV = scene.environment;
+function applyPreset(name) {
+  collectNight();
+  const p = PRESETS[name] ? name : 'low';
+  const P = PRESETS[p];
   const dpr = window.devicePixelRatio || 1;
-  let pr = level === 'low' ? 0.7 : level === 'mid' ? Math.min(dpr, 1) : Math.min(dpr, IS_MOBILE ? 1.25 : 2);
-  if (IS_SOFTWARE_GL) pr = Math.min(pr, 0.6);
-  QUALITY.level = level; QUALITY.pr = pr;
+  let pr = p === 'high' ? Math.min(dpr, IS_MOBILE ? 1.5 : 2) : P.pr;
+  if (IS_SOFTWARE_GL) pr = Math.min(pr, p === 'low' ? 0.55 : 0.75);
+  QUALITY.level = p; QUALITY.pr = pr;
   prNow = pr;
   renderer.setPixelRatio(pr);
   renderer.setSize(window.innerWidth, window.innerHeight);
-  const wantShadows = level === 'high' && !IS_MOBILE && !IS_SOFTWARE_GL;
+  renderer.toneMappingExposure = P.exposure;
+  scene.fog.near = P.fogNear; scene.fog.far = P.fogFar;
+  QUALITY.fogFar = P.fogFar;
+  const wantShadows = P.shadows && !IS_MOBILE && !IS_SOFTWARE_GL;
   if (renderer.shadowMap.enabled !== wantShadows) {
     renderer.shadowMap.enabled = wantShadows;
     sun.castShadow = wantShadows;
-    scene.traverse((o) => { if (o.isMesh && o.material) { const l = Array.isArray(o.material) ? o.material : [o.material]; l.forEach((m) => { if (m) m.needsUpdate = true; }); } });
+    for (const r of _MATS) r.m.needsUpdate = true;
   }
   QUALITY.shadows = wantShadows;
-  const lightsOn = level !== 'low';
-  for (const nl of NIGHTLIGHTS) nl.l.intensity = lightsOn ? nl.i : 0;
-  QUALITY.lights = lightsOn;
-  hemi.intensity = lightsOn ? 0.38 : 0.5;
-  sun.intensity = lightsOn ? 0.42 : 0.48;
-  scene.fog.near = level === 'low' ? 90 : 240;
-  scene.fog.far = level === 'low' ? 620 : level === 'mid' ? 1000 : 1100;
-  QUALITY.fogFar = scene.fog.far;
-  const b = document.getElementById('qbtn');
-  if (b) b.textContent = 'جودة: ' + ({ low: 'منخفضة', mid: 'متوسطة', high: 'عالية' })[level];
-  window.__qlevel = level;
+  LAMPS.forEach((nl, i) => { nl.l.intensity = i < P.lights ? nl.i : 0; });
+  QUALITY.lights = Math.min(P.lights, LAMPS.length);
+  scene.environment = P.env ? HDR_ENV : null;
+  QUALITY.env = P.env;
+  for (const r of _MATS) {
+    if (r.hasEmissiveMap || r.emissive !== 0) continue;
+    if (r.m.emissive.getHex() !== P.bake) { r.m.emissive.setHex(P.bake); r.m.needsUpdate = true; }
+  }
+  QUALITY.bake = P.bake;
+  try { localStorage.setItem('korniche.quality', p); } catch (e) {}
+  window.__qlevel = p;
+  syncSettingsUI();
   return QUALITY;
 }
-window.__setQuality = applyQuality;
+window.__setQuality = applyPreset;
 window.__quality = () => Object.assign({}, QUALITY, { ms: window.__frameMs || null, fps: window.__frameMs ? Math.round(1000 / window.__frameMs) : null, gl: GL_NAME, calls: renderer.info.render.calls, tris: renderer.info.render.triangles });
 
+function syncSettingsUI() {
+  document.querySelectorAll('#setbtns button').forEach((b) => {
+    const on = b.getAttribute('data-q') === QUALITY.level;
+    b.style.background = on ? '#ffd97a' : 'rgba(255,255,255,.10)';
+    b.style.color = on ? '#0b1218' : '#eaf6ff';
+    b.style.borderColor = on ? '#ffd97a' : 'rgba(255,255,255,.25)';
+  });
+  const ql = document.getElementById('setqline');
+  if (ql) ql.textContent = ({ low: 'منخفضة', mid: 'متوسطة', high: 'عالية' })[QUALITY.level];
+}
+function updateSettingsInfo() {
+  const el = document.getElementById('setinfo');
+  if (!el) return;
+  const ms = window.__frameMs;
+  el.textContent = (ms ? ms.toFixed(1) + ' ms · ' + Math.round(1000 / ms) + ' fps' : '-- ms') + '\nGPU: ' + (GL_NAME || 'unknown');
+}
+function openSettings(open) {
+  const ov = document.getElementById('setov');
+  if (!ov) return;
+  ov.style.display = open ? 'flex' : 'none';
+  window.__setOpen = !!open;
+  if (open) { syncSettingsUI(); updateSettingsInfo(); }
+}
+window.__openSettings = openSettings;
 {
   const gpuEl = document.getElementById('gpu');
   if (gpuEl) gpuEl.textContent = 'GPU: ' + (GL_NAME || 'unknown');
@@ -1961,13 +2023,26 @@ window.__quality = () => Object.assign({}, QUALITY, { ms: window.__frameMs || nu
       ? 'المتصفح ده شغّال من غير كارت رسومات. افتح اللينك في كروم وهتلاقي اللعبة أسرع بكتير.'
       : 'المتصفح ده مش بيدعم WebGL2. افتح اللينك في كروم وهتلاقي اللعبة أسرع بكتير.';
   }
-  const qb = document.getElementById('qbtn');
-  if (qb) qb.addEventListener('click', () => {
-    const order = ['low', 'mid', 'high'];
-    applyQuality(order[(order.indexOf(QUALITY.level) + 1) % 3]);
+  const sb = document.getElementById('setbtn');
+  if (sb) sb.addEventListener('click', () => openSettings(true));
+  const sc = document.getElementById('setclose');
+  if (sc) sc.addEventListener('click', () => openSettings(false));
+  document.querySelectorAll('#setbtns button').forEach((b) => {
+    b.addEventListener('click', () => applyPreset(b.getAttribute('data-q')));
   });
 }
-applyQuality(IS_MOBILE ? 'mid' : 'high');
+let _savedQ = 'low';
+try { const s = localStorage.getItem('korniche.quality'); if (s && PRESETS[s]) _savedQ = s; } catch (e) {}
+applyPreset(_savedQ);
+// الشارع بيبني أنواره بعد تحميل الموديلات، فبنعيد التجميع كام مرة في أول ثواني
+let _nightTries = 0;
+const _nightTimer = setInterval(() => {
+  _nightTries++;
+  const before = NIGHTLIGHTS.length;
+  collectNight();
+  if (NIGHTLIGHTS.length !== before) applyPreset(QUALITY.level);
+  if (_nightTries > 6 || (NIGHTLIGHTS.length && POOLS)) clearInterval(_nightTimer);
+}, 1500);
 
 let fpsAvg = 0, prT = 0;
 const fpsEl = document.getElementById('fps');
@@ -1990,6 +2065,7 @@ function frameMeter(now) {
     window.__frameMs = Math.round(avg * 10) / 10;
     window.__frameSamples = FR.length;
     if (msEl) msEl.textContent = avg.toFixed(1) + ' ms  ·  ' + Math.round(1000 / avg) + ' fps  ·  ' + FR.length + 'f';
+    if (window.__setOpen) updateSettingsInfo();
   }
 }
 function tick() {
@@ -2503,7 +2579,23 @@ window.__ready = true;
 <div id="fps">FPS --</div>
 <div id="msread" dir="ltr" style="direction:ltr;position:fixed;left:8px;top:44px;z-index:60;font:600 12px/1.2 system-ui,sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:3px 7px;border-radius:6px;pointer-events:none">-- ms</div>
 <div id="gpu" dir="ltr" style="direction:ltr;position:fixed;left:8px;top:70px;z-index:60;font:500 9px/1.2 ui-monospace,monospace;color:#cfe0ea;background:rgba(0,0,0,.35);padding:2px 6px;border-radius:5px;pointer-events:none;max-width:74vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">GPU: --</div>
-<button id="qbtn" style="position:fixed;left:8px;top:90px;z-index:60;font:700 11px/1 system-ui,sans-serif;color:#0b1218;background:#ffd97a;border:0;padding:7px 9px;border-radius:8px">جودة: منخفضة</button>
+<button id="setbtn" style="position:fixed;right:8px;top:44px;z-index:60;font:700 12px/1 system-ui,sans-serif;color:#0b1218;background:#ffd97a;border:0;padding:9px 11px;border-radius:9px">⚙ الإعدادات</button>
+<div id="setov" style="display:none;position:fixed;inset:0;z-index:80;background:rgba(4,7,10,.72);align-items:center;justify-content:center;padding:18px">
+  <div style="width:100%;max-width:340px;background:#0d1620;color:#eaf6ff;border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:16px;direction:rtl;font-family:system-ui,sans-serif;box-shadow:0 18px 50px rgba(0,0,0,.5)">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+      <div style="font:800 16px system-ui,sans-serif">الإعدادات</div>
+      <button id="setclose" style="background:rgba(255,255,255,.10);color:#eaf6ff;border:0;border-radius:9px;padding:6px 10px;font:700 13px system-ui,sans-serif">✕</button>
+    </div>
+    <div style="font:600 12px system-ui,sans-serif;color:#9fb3c2;margin-bottom:7px">جودة الرسم — الحالية: <span id="setqline">منخفضة</span></div>
+    <div id="setbtns" style="display:flex;gap:8px;margin-bottom:14px">
+      <button data-q="low" style="flex:1;padding:11px 0;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.10);color:#eaf6ff;font:700 13px system-ui,sans-serif">منخفضة</button>
+      <button data-q="mid" style="flex:1;padding:11px 0;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.10);color:#eaf6ff;font:700 13px system-ui,sans-serif">متوسطة</button>
+      <button data-q="high" style="flex:1;padding:11px 0;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.10);color:#eaf6ff;font:700 13px system-ui,sans-serif">عالية</button>
+    </div>
+    <div id="setinfo" style="white-space:pre-line;font:600 12px/1.6 ui-monospace,monospace;direction:ltr;text-align:left;color:#cfe0ea;background:rgba(0,0,0,.4);padding:8px 10px;border-radius:10px;margin-bottom:10px">-- ms</div>
+    <div style="font:500 11px/1.6 system-ui,sans-serif;color:#8fa2b0">المنخفضة هي الافتراضية، واختيارك محفوظ لما ترجع تاني. التغيير بيحصل فورًا من غير إعادة تحميل.</div>
+  </div>
+</div>
 <div id="glbanner" style="display:none;position:fixed;left:0;right:0;top:0;z-index:70;background:#7a2b2b;color:#fff;font:600 12px/1.35 system-ui,sans-serif;padding:7px 10px;text-align:center">--</div>
 <style>#fps{position:fixed;top:10px;left:12px;color:#eaf6ff;font:700 19px ui-monospace,monospace;background:rgba(0,0,0,.55);padding:6px 12px;border-radius:9px;z-index:30;letter-spacing:.5px}</style>
 <style>
