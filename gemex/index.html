@@ -231,7 +231,6 @@ window.__caps = (() => {
     dpr: window.devicePixelRatio || 1
   };
 })();
-window.__capsText = () => JSON.stringify(window.__caps);
 
 let SAFE_LEVEL = 0;
 window.__safeLevel = () => SAFE_LEVEL;
@@ -3773,21 +3772,26 @@ window.__gmAdvance = gmAdvance;
 const wp = { group: new THREE.Group(), gem: null, arrowEl: null, arEl: null, distEl: null };
 try {
   const beam = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.55, 1.15, 18, 14, 1, true),
-    new THREE.MeshBasicMaterial({ color: 0xffc63d, transparent: true, opacity: 0.44, depthWrite: false, side: THREE.DoubleSide })
+    new THREE.CylinderGeometry(0.95, 1.75, 18, 16, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0xffd24a, transparent: true, opacity: 0.58, depthWrite: false, side: THREE.DoubleSide })
   );
   beam.position.y = 9;
+  const core = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.3, 0.3, 18, 12, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0xfff2b8, transparent: true, opacity: 0.88, depthWrite: false, side: THREE.DoubleSide })
+  );
+  core.position.y = 9;
   const gem = new THREE.Mesh(
-    new THREE.OctahedronGeometry(0.72, 0),
+    new THREE.OctahedronGeometry(1.05, 0),
     new THREE.MeshStandardMaterial({ color: 0xffd166, emissive: 0xffab1f, emissiveIntensity: 2.0, roughness: 0.25, metalness: 0.15 })
   );
-  gem.position.y = 3.9;
+  gem.position.y = 16.6;
   const ring = new THREE.Mesh(
     new THREE.RingGeometry(1.6, 2.05, 30),
     new THREE.MeshBasicMaterial({ color: 0xffcf5a, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false })
   );
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.38;
-  wp.group.add(beam, gem, ring);
+  wp.group.add(beam, core, gem, ring);
   wp.gem = gem; wp.group.visible = false;
   scene.add(wp.group);
 } catch (e) { console.warn('wp', e); }
@@ -3816,7 +3820,7 @@ function wpTick() {
   wp.group.visible = !inside;
   if (inside) { wp.arrowEl.style.display = 'none'; return; }
   const t = performance.now() / 1000;
-  if (wp.gem) { wp.gem.rotation.y = t * 1.7; wp.gem.position.y = 3.9 + Math.sin(t * 1.9) * 0.22; }
+  if (wp.gem) { wp.gem.rotation.y = t * 1.7; wp.gem.position.y = 16.6 + Math.sin(t * 1.9) * 0.35; }
   const f = new THREE.Vector3(); cam.getWorldDirection(f);
   const rel = Math.atan2(f.x * dz - f.z * dx, f.x * dx + f.z * dz);
   const w = window.innerWidth, h = window.innerHeight;
