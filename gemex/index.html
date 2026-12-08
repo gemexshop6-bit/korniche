@@ -7,6 +7,9 @@
 <title>Gemex Game — جيمكس جيم</title>
 <meta name="theme-color" content="#0a0f14" />
 <link rel="stylesheet" href="assets/fonts/fonts.css" />
+<link rel="icon" href="assets/ui/gemex-icon.png" sizes="1024x1024" />
+<link rel="apple-touch-icon" href="assets/ui/gemex-icon.png" />
+<meta name="application-name" content="Gemex Game" />
 <style>
   html, body { margin: 0; background: #0a0f14; font-family: "Cairo", system-ui, sans-serif; overflow: hidden; }
   #wrap { position: relative; }
@@ -22,13 +25,14 @@
   <img id="ovbg" src="assets/ui/hero-gemex.jpg" alt="">
   <div id="ovshade"></div>
   <div id="ovbrand">
+    <img class="ovgem" src="assets/ui/gemex-mark.png" alt="Gemex">
     <div id="ovlogo">GEMEX<span>GAME</span></div>
     <div id="ovtag">عالم مفتوح — الإسكندرية</div>
   </div>
   <div id="ovmenu">
     <button class="mbtn primary" id="mPlay">▶ العب</button>
-    <button class="mbtn" id="mStory">🎬 القصة</button>
-    <button class="mbtn" id="mChars">👥 الشخصيات</button>
+    <button class="mbtn" id="mStory">القصة</button>
+    <button class="mbtn" id="mChars">الشخصيات</button>
   </div>
   <div id="chars">
     <div id="charshead"><span>شخصيات جيمكس</span><button id="charsClose">إغلاق</button></div>
@@ -65,19 +69,20 @@
     <div id="ovstage">بحمّل…</div>
     <pre id="overr"></pre>
   </div>
-  <div id="ovbar"><div id="ovtrack"><div id="ovfill"></div></div><div id="ovlbl">بحمّل المدينة…</div></div>
+  <div id="ovbar"><div id="ovtrack"><div id="ovfill"></div></div><div id="ovlbl">بحمّل المدينة…</div><div id="ovtip">نصيحة: اسحب بإصبعك للف الكاميرا</div></div>
   <div style="display:none">
     <a id="ovchrome" href="#" style="display:none;margin-top:14px;padding:12px 18px;background:#2f6f8f;color:#fff;border-radius:10px;text-decoration:none;font-weight:700">افتح اللينك في كروم</a>
   </div>
 </div>
 <style>
 #ov{position:fixed;inset:0;background:#05080c;color:#eef4f8;z-index:9999;font-family:"Cairo",system-ui,sans-serif;direction:rtl}
-#ovbg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.98}
-#ovshade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(4,7,10,.55) 0%,rgba(4,7,10,0) 30%,rgba(4,7,10,.15) 55%,rgba(4,7,10,.92) 88%,#04070a 100%)}
-#ovbar{position:absolute;left:24px;right:24px;bottom:74px}
+#ovbg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:saturate(1.06) contrast(1.08) brightness(.94);transform:scale(1.04)}
+#ovshade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(4,7,10,.72) 0%,rgba(4,7,10,.18) 22%,rgba(4,7,10,.10) 46%,rgba(4,7,10,.72) 74%,rgba(4,7,10,.97) 92%,#04070a 100%),radial-gradient(120% 90% at 50% 45%,rgba(0,0,0,0) 42%,rgba(0,0,0,.55) 100%)}
+#ovbar{position:absolute;left:24px;right:24px;bottom:58px}
 #ovtrack{height:8px;border-radius:5px;background:rgba(255,255,255,.16);overflow:hidden}
-#ovfill{height:100%;width:2%;border-radius:5px;background:linear-gradient(90deg,#f0b429,#ffd97a);transition:width .35s ease}
+#ovfill{height:100%;width:2%;border-radius:5px;background:linear-gradient(90deg,#f0b429,#ffd97a);box-shadow:0 0 18px rgba(240,180,41,.55);transition:width .35s ease}
 #ovlbl{margin-top:12px;font-size:15px;color:#cfe0ea;text-align:right;font-weight:600}
+#ovtip{margin-top:6px;font-size:12px;color:#a9bccb;text-align:right;opacity:.9}
 #ov.done{opacity:0;pointer-events:none;transition:opacity .5s}
 #ovbox{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;pointer-events:none;z-index:2}
 #ovtitle{display:none}
@@ -95,13 +100,14 @@
 .chn{font:700 16px Cairo,system-ui;color:#fff}
 .chr{font:600 12px Cairo,system-ui;color:#f0b429;margin-top:2px}
 .chb{font:400 13px/1.6 Cairo,system-ui;color:#c9d6de;margin-top:5px}
-#ovbrand{position:absolute;top:13%;left:0;right:0;text-align:center;padding:0 18px}
-#ovlogo{font-family:Tajawal,Cairo,system-ui;font-weight:800;font-size:58px;letter-spacing:5px;line-height:.95;
+#ovbrand{position:absolute;top:11%;left:0;right:0;text-align:center;padding:0 18px}
+#ovbrand .ovgem{width:96px;height:96px;display:block;margin:0 auto 10px;filter:drop-shadow(0 10px 30px rgba(240,180,41,.45))}
+#ovlogo{font-family:Tajawal,Cairo,system-ui;font-weight:800;font-size:46px;letter-spacing:.06em;line-height:.95;
   background:linear-gradient(180deg,#fff3cf,#f0b429 52%,#a8641f);-webkit-background-clip:text;background-clip:text;color:transparent;
   filter:drop-shadow(0 8px 26px rgba(240,180,41,.35))}
-#ovlogo span{display:block;font-size:20px;letter-spacing:13px;margin-top:14px;
+#ovlogo span{display:block;font-size:15px;letter-spacing:.42em;margin-top:12px;
   background:linear-gradient(180deg,#ffffff,#a9bccb);-webkit-background-clip:text;background-clip:text;color:transparent}
-#ovtag{margin-top:30px;font:600 14px Cairo,system-ui;color:#d5e3ec;opacity:.85;letter-spacing:.6px}
+#ovtag{margin-top:22px;font:600 13px Cairo,system-ui;color:#d5e3ec;opacity:.92;letter-spacing:.02em;text-shadow:0 2px 10px rgba(0,0,0,.85),0 0 22px rgba(0,0,0,.7)}
 #ovmenu{position:absolute;left:0;right:0;bottom:15%;z-index:6;display:flex;flex-direction:column;gap:13px;align-items:center;
   opacity:0;pointer-events:none;transition:opacity .55s ease;padding:0 22px}
 #ov.menu #ovmenu{opacity:1;pointer-events:auto}
