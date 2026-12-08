@@ -2986,6 +2986,7 @@ function tick() {
   updateTraffic(_dt);
   try { gmTick(_dt); } catch (e) {}
   try { wpTick(); } catch (e) { if (!window.__wpErr) { window.__wpErr = String(e && (e.message || e)); console.warn('wp', window.__wpErr); } }
+  try { lazyTick(); } catch (e) {}
   try { clubTick(_dt); } catch (e) { if (!window.__clubErr) { window.__clubErr = String(e && (e.stack || e.message) || e); console.warn('club', window.__clubErr); } }
   const _tjs1 = performance.now();
   const now = _tjs1;
@@ -3834,6 +3835,165 @@ function wpTick() {
 }
 window.__wpTick = wpTick;
 window.__wp = () => ({ marker: wp.group ? wp.group.visible : false, arrow: wp.arrowEl ? wp.arrowEl.style.display : 'none', dist: wp.distEl ? wp.distEl.textContent : '' });
+// ================= تحميل الأماكن على مراحل (مش في التحميل الأول) =================
+const LAZY = [];
+function lazyPlace(cx, cz, radius, fn) { LAZY.push({ cx, cz, r: radius, fn, done: false }); }
+function lazyTick() {
+  const p = window.__player;
+  if (!p || !LAZY.length) return;
+  for (let i = 0; i < LAZY.length; i++) {
+    const it = LAZY[i];
+    if (it.done) continue;
+    if (Math.hypot(p.position.x - it.cx, p.position.z - it.cz) < it.r) {
+      it.done = true;
+      try { const r = it.fn(); if (r && r.catch) r.catch((e) => console.warn('lazy', e)); } catch (e) { console.warn('lazy', e); }
+    }
+  }
+}
+window.__lazyTick = lazyTick;
+window.__tp = (x, z) => { if (window.__player) { window.__player.position.x = x; window.__player.position.z = z; } };
+window.__lazyForce = () => { LAZY.forEach((it) => { if (!it.done) { it.done = true; try { const r = it.fn(); if (r && r.catch) r.catch((e) => console.warn('lazy', e)); } catch (e) { console.warn('lazy', e); } } }); };
+window.__lazy = LAZY;
+// بيركب موديل حقيقي: بيقيسه ويحطه على الأرض ويظبط مقاسه
+function placeReal(rec, parent, x, z, len, rotY, opts) {
+  const o = rec.scene.clone(true);
+  o.updateMatrixWorld(true);
+  const bb = new THREE.Box3().setFromObject(o), sz = new THREE.Vector3(); bb.getSize(sz);
+  const k = len / Math.max(sz.x, sz.y, sz.z);
+  o.scale.setScalar(k);
+  o.updateMatrixWorld(true);
+  const bb2 = new THREE.Box3().setFromObject(o);
+  const o2 = opts || {};
+  if (o2.ceilingY !== undefined) {
+    o.position.set(x, o2.ceilingY - bb2.max.y, z);
+  } else {
+    o.position.set(x, -bb2.min.y + (o2.y || 0), z);
+  }
+  o.rotation.y = rotY || 0;
+  o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+  parent.add(o);
+  return o;
+}
+window.__placeReal = placeReal;
+
+// ================= الورشة (٦٠، -٨) =================
+const WSHOP = { group: new THREE.Group(), done: false };
+try {
+  const GX = 60, GZ = 17, GW = 20, GH = 7.5, GD = 12;
+  const front = GZ - GD / 2;                       // وش الورشة اللي على الشارع
+  const conc = (c, r) => new THREE.MeshStandardMaterial({ color: c, roughness: r === undefined ? 0.92 : r, metalness: 0.04 });
+  const box = (w, h, d, mat, x, y, z) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true;
+    WSHOP.group.add(m); return m;
+  };
+  const wallMat = conc(0xd7cfbe), darkMat = conc(0x2b3239, 1.0), steel = conc(0x8d949c, 0.55);
+  // الصالة: حيطة ورا وحيطين على الجناب وسقف، والوش مفتوح على الشارع
+  box(GW, GH, 0.5, wallMat, GX, GH / 2, GZ + GD / 2 - 0.25);           // حيطة ورا
+  box(0.5, GH, GD, wallMat, GX - GW / 2 + 0.25, GH / 2, GZ);           // شمال
+  box(0.5, GH, GD, wallMat, GX + GW / 2 - 0.25, GH / 2, GZ);           // يمين
+  box(GW, 0.4, GD, wallMat, GX, GH, GZ);                               // سقف
+  // دعامتين في الوش + كمرة فوق، فالبيفين بيبقوا مفتوحين على بعض
+  box(1.1, GH - 1.2, 0.7, wallMat, GX - 5.6, (GH - 1.2) / 2, front + 0.35);
+  box(1.1, GH - 1.2, 0.7, wallMat, GX + 5.6, (GH - 1.2) / 2, front + 0.35);
+  box(GW, 1.2, 0.7, conc(0x1d2730, 0.8), GX, GH - 0.6, front + 0.35);
+  // ضلمة جوه البيفات، وفيها لمبة نيون، فمش بتبان فتحة سودة
+  // أرضية الورشة جوه
+  const flr = new THREE.Mesh(new THREE.BoxGeometry(GW - 1.2, 0.12, GD - 1.2), conc(0x6e6a62, 0.95));
+  flr.position.set(GX, 0.06, GZ); flr.receiveShadow = true; WSHOP.group.add(flr);
+  const tube = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 0.22), new THREE.MeshBasicMaterial({ color: 0xfff6d8 }));
+  tube.rotation.x = Math.PI / 2; tube.position.set(GX - 5.6, GH - 0.55, GZ + 1.2); WSHOP.group.add(tube);
+  const tube2 = tube.clone(); tube2.position.x = GX + 5.6; WSHOP.group.add(tube2);
+  [[-5.6], [5.6]].forEach((o) => {
+    const lp = new THREE.PointLight(0xffe6bd, 2.2, 15, 2);
+    lp.position.set(GX + o[0], 3.6, GZ + 1.6); WSHOP.group.add(lp);
+  });
+  // ترابيزة شغل ورفوف جوه، عشان الفتحة متبقاش جورة سودة
+  box(7.5, 0.95, 0.8, conc(0x5b6068, 0.7), GX - 2.4, 0.48, GZ + GD / 2 - 1.3);
+  box(2.4, 2.0, 0.55, conc(0x3f4750, 0.8), GX + 7.2, 1.6, GZ + GD / 2 - 1.1);
+  box(2.4, 0.12, 0.55, conc(0x2f363d, 0.8), GX + 7.2, 2.65, GZ + GD / 2 - 1.1);
+  // شباك الصاج النص مفتوح فوق كل بيف
+  const shutter = (cx) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(5.4, 0.85, 0.16), steel);
+    m.position.set(cx, 4.95, front + 0.12); m.castShadow = true; WSHOP.group.add(m);
+    for (let i = 0; i < 5; i++) {
+      const r2 = new THREE.Mesh(new THREE.BoxGeometry(5.4, 0.05, 0.2), conc(0x6f767d, 0.6));
+      r2.position.set(cx, 4.66 + i * 0.14, front + 0.12); WSHOP.group.add(r2);
+    }
+  };
+  shutter(GX - 5.6); shutter(GX + 5.6);
+  // لافتة الورشة على الكمرة
+  const sMat = new THREE.MeshBasicMaterial({ map: signTexture('ورشة حمادة — ميكانيكا', '#16232c', '#ffd166') });
+  const sgn = new THREE.Mesh(new THREE.PlaneGeometry(12.4, 1.15), sMat);
+  sgn.rotation.y = Math.PI; sgn.position.set(GX, GH - 0.6, front - 0.02); WSHOP.group.add(sgn);
+  // بلاط الورشة قدام الباب
+  const apron = new THREE.Mesh(new THREE.BoxGeometry(GW + 2, 0.14, 9), conc(0x7f7a70, 0.98));
+  apron.position.set(GX, 0.07, front - 4.5); apron.receiveShadow = true; WSHOP.group.add(apron);
+  const kerb = new THREE.Mesh(new THREE.BoxGeometry(GW + 2, 0.22, 0.35), conc(0xcfc9bd, 0.9));
+  kerb.position.set(GX, 0.11, front - 9 + 0.18); kerb.receiveShadow = true; WSHOP.group.add(kerb);
+  const stainMat = new THREE.MeshStandardMaterial({ color: 0x4a453f, roughness: 0.7, metalness: 0.05, transparent: true, opacity: 0.55 });
+  [[-3.2, -2.4, 0.7], [1.8, -3.6, 0.5], [4.2, -1.2, 0.42], [-1.4, -5.2, 0.6]].forEach((s) => {
+    const st = new THREE.Mesh(new THREE.CircleGeometry(s[2], 18), stainMat);
+    st.rotation.x = -Math.PI / 2; st.position.set(GX + s[0], 0.15, front + s[1]); WSHOP.group.add(st);
+  });
+  // كفرات وعُلب زيت وترابيزة العدة
+  const tyreMat = conc(0x1a1a1c, 0.95);
+  [[GX - 7.7, front - 1.5], [GX - 7.7, front - 3.1]].forEach((p) => {
+    for (let i = 0; i < 3; i++) {
+      const t = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.3, 16), tyreMat);
+      t.position.set(p[0], 0.3 + i * 0.31, p[1]); t.castShadow = true; WSHOP.group.add(t);
+    }
+  });
+  // العدة كلها موديلات حقيقية CC0 من Poly Haven، وبتتحمّل لما تقرب من الورشة بس
+  lazyPlace(GX, -8, 75, async () => {
+    const P = (nm) => gltfLoader.loadAsync('assets/ws/' + nm + '.glb');
+    const [chest, tbox, drum, crate, cart, lamp] = await Promise.all([
+      P('metal_tool_chest'), P('metal_toolbox'), P('Barrel_01'),
+      P('plastic_crate_01'), P('industrial_storage_cart'), P('hanging_industrial_lamp')
+    ]);
+    placeReal(chest, WSHOP.group, GX + 6.4, front + 2.4, 1.7, -0.5);
+    placeReal(cart, WSHOP.group, GX + 3.9, front + 1.3, 1.5, 0.3);
+    placeReal(tbox, WSHOP.group, GX - 3.2, front + 2.2, 0.85, 0.6, { y: 0.14 });
+    placeReal(drum, WSHOP.group, GX + 8.6, front - 1.6, 0.95, 0);
+    placeReal(drum, WSHOP.group, GX + 8.6, front - 2.7, 0.95, 1.1);
+    placeReal(drum, WSHOP.group, GX - 7.9, front - 0.9, 0.95, 0.6);
+    placeReal(drum, WSHOP.group, GX - 7.1, front - 0.5, 0.95, 2.1);
+    placeReal(drum, WSHOP.group, GX + 7.6, front - 0.7, 0.95, 0.3);
+    placeReal(crate, WSHOP.group, GX + 4.6, front - 0.8, 0.95, 0.2);
+    placeReal(crate, WSHOP.group, GX + 4.6, front - 0.8, 0.95, 1.4, { y: 0.97 });
+    placeReal(crate, WSHOP.group, GX - 5.2, front - 0.6, 0.85, 0.9);
+    placeReal(lamp, WSHOP.group, GX - 5.6, GZ + 1.4, 1.4, 0, { ceilingY: GH - 0.35 });
+    placeReal(lamp, WSHOP.group, GX + 5.6, GZ + 1.4, 1.4, 0, { ceilingY: GH - 0.35 });
+    window.__wsReal = true;
+  });
+  // عربية واقفة على البلاط
+  try {
+    const rec = await gltfLoader.loadAsync('assets/car/car-sedan.glb');
+    const car = rec.scene.clone(true);
+    car.updateMatrixWorld(true);
+    const bb = new THREE.Box3().setFromObject(car), sz = new THREE.Vector3(); bb.getSize(sz);
+    car.scale.setScalar(4.4 / Math.max(sz.x, sz.z));
+    car.updateMatrixWorld(true);
+    const bb2 = new THREE.Box3().setFromObject(car);
+    car.position.set(GX - 4.6, -bb2.min.y + 0.16, front - 2.4);
+    car.rotation.y = 0.55;
+    car.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+    WSHOP.group.add(car);
+    COLLIDERS.push({ x: GX - 4.6, z: front - 2.4, hw: 2.3, hd: 1.05 });
+  } catch (e) { console.warn('wsCar', e); }
+  // حواجز: الحيطة اللي ورا والجناب بس، والوش مفتوح فتقدر تدخل
+  COLLIDERS.push({ x: GX, z: GZ + GD / 2 - 0.25, hw: GW / 2, hd: 0.4 });
+  COLLIDERS.push({ x: GX - GW / 2 + 0.25, z: GZ, hw: 0.4, hd: GD / 2 });
+  COLLIDERS.push({ x: GX + GW / 2 - 0.25, z: GZ, hw: 0.4, hd: GD / 2 });
+  COLLIDERS.push({ x: GX - 5.6, z: front + 0.35, hw: 0.55, hd: 0.4 });
+  COLLIDERS.push({ x: GX + 5.6, z: front + 0.35, hw: 0.55, hd: 0.4 });
+  COLLIDERS.push({ x: GX - 8.2, z: front - 2.5, r: 1.0 });
+  COLLIDERS.push({ x: GX + 8.4, z: front - 1.8, r: 0.9 });
+  scene.add(WSHOP.group);
+  WSHOP.done = true;
+} catch (e) { console.warn('workshop', e); }
+window.__WSHOP = WSHOP;
+
 
 let gmTickT = 0;
 function gmTick(dt) {
