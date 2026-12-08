@@ -1407,6 +1407,8 @@ const carPlacements = {
   minibus: [[6, 0.8, Math.PI / 2], [262, 0.8, Math.PI / 2]],
   taxi: [[-14, 7.2, -Math.PI / 2], [70, 7.2, -Math.PI / 2], [-186, 7.2, -Math.PI / 2]]
 };
+// كل عربية واقفة تبقى جسم صلب، مفيش مرور من جواها
+for (const nm of Object.keys(carPlacements)) for (const pl of carPlacements[nm]) COLLIDERS.push({ x: pl[0], z: pl[1], hw: 2.35, hd: 0.98 });
 const carInstances = [];
 for (const nm of Object.keys(carPlacements)) {
   const t = carTemplates[nm];
@@ -3586,6 +3588,8 @@ function buildClubFront() {
   add(new THREE.BoxGeometry(4.5, 6.0, 0.4), wallM2, 3.75, 3.0, -1.45);
   add(new THREE.BoxGeometry(3.0, 2.6, 0.4), wallM2, 0, 4.7, -1.45);
   add(new THREE.BoxGeometry(12.4, 0.3, 0.7), frameM, 0, 6.0, -1.45);
+  COLLIDERS.push({ x: CLUB.doorX - 3.75, z: CLUB.doorZ + 1.2 - 1.45, hw: 2.25, hd: 0.30 });
+  COLLIDERS.push({ x: CLUB.doorX + 3.75, z: CLUB.doorZ + 1.2 - 1.45, hw: 2.25, hd: 0.30 });
   // لوبي جوّه الباب: أرضية، سقف، حيطة ورا، نيون — عشان الباب مايبقاش خرم أسود
   const lobFloor = new THREE.MeshBasicMaterial({ color: 0x2a2036 });
   const lobWall = new THREE.MeshBasicMaterial({ color: 0x35264a });
@@ -3616,7 +3620,7 @@ function buildClubFront() {
   }
   add(new THREE.BoxGeometry(12, 0.5, 0.12), new THREE.MeshBasicMaterial({ color: 0x241a33 }), 0, 0.25, -1.22);
   add(new THREE.BoxGeometry(12, 0.16, 0.12), new THREE.MeshBasicMaterial({ color: 0x35264a }), 0, 3.02, -1.22);
-  const neonPink2 = new THREE.MeshBasicMaterial({ color: 0xff3ea5 });
+  const neonPink2 = new THREE.MeshBasicMaterial({ color: 0xc9568a });
   const neonCyan2 = new THREE.MeshBasicMaterial({ color: 0x35e0ff });
   const neonBox = (w, h, mat, x, y, z) => add(new THREE.BoxGeometry(w, h, 0.09), mat, x, y, z);
   neonBox(2.0, 0.08, neonPink2, 0, 2.72, -1.02);
