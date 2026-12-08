@@ -525,10 +525,10 @@ const seaMat = new THREE.ShaderMaterial({
     uFoam: { value: foamTex },
     uSun: { value: new THREE.Vector3(-60, 48, -95).normalize() },
     uSunColor: { value: new THREE.Color(0xfff0d2) },
-    uDeep: { value: new THREE.Color(0x0d3446) },
-    uMid: { value: new THREE.Color(0x166b7e) },
-    uShallow: { value: new THREE.Color(0x63b8b4) },
-    uSky: { value: new THREE.Color(0x9dc3dd) },
+    uDeep: { value: new THREE.Color(0x14536b) },
+    uMid: { value: new THREE.Color(0x1f83a8) },
+    uShallow: { value: new THREE.Color(0x74cbdc) },
+    uSky: { value: new THREE.Color(0xa8cfe8) },
     uFogColor: { value: new THREE.Color(0xd3dbe0) },
     uFogNear: { value: 420.0 },
     uFogFar: { value: 1400.0 },
@@ -557,7 +557,7 @@ const seaMat = new THREE.ShaderMaterial({
     }
     void main() {
       // عمق: قريب من السور = فاتح، بعيد = غامق
-      float depthT = clamp((uShore - vWorld.z) / 260.0, 0.0, 1.0);
+      float depthT = clamp((uShore - vWorld.z) / 420.0, 0.0, 1.0);
       vec3 base = mix(uShallow, uMid, smoothstep(0.0, 0.35, depthT));
       base = mix(base, uDeep, smoothstep(0.3, 1.0, depthT));
 
@@ -1639,20 +1639,22 @@ function buildMarina() {
     return g2;
   };
   const boats = [
-    mkBoat(MX - 6.4, EZ - 10.2, 0.10, 9.0, 3.0, 0x1e2a33, true),
-    mkBoat(MX + 1.4, EZ - 11.0, -0.06, 10.2, 3.3, 0x53271f, true),
-    mkBoat(MX + 9.0, EZ - 9.8, 0.16, 7.4, 2.6, 0x24333c, false),
+    mkBoat(MX - 6.6, EZ - 12.6, Math.PI / 2 - 0.05, 9.0, 3.0, 0x1e2a33, true),
+    mkBoat(MX + 0.6, EZ - 13.6, Math.PI / 2 + 0.04, 10.2, 3.3, 0x53271f, true),
+    mkBoat(MX + 7.8, EZ - 12.2, Math.PI / 2 - 0.03, 7.4, 2.6, 0x24333c, false),
   ];
-  // حبال من الكراسي للمراكب
+  // حبال من الكراسي لمؤخرة كل مركب (المراكب واقفة بوزها على البحر)
   for (const bt of boats) {
-    const bow = new THREE.Vector3(bt.position.x + Math.cos(bt.rotation.y) * 3.2, 0.85, bt.position.z - 1.2);
+    const hl = 3.2;
+    const bow = new THREE.Vector3(bt.position.x + Math.cos(bt.rotation.y) * hl, 0.85, bt.position.z - Math.sin(bt.rotation.y) * hl);
+    const stern = new THREE.Vector3(bt.position.x - Math.cos(bt.rotation.y) * hl * 0.92, 0.85, bt.position.z + Math.sin(bt.rotation.y) * hl * 0.92);
     let best = null, bd = 1e9;
-    for (const b of bollards) { const d2 = b.distanceTo(bow); if (d2 < bd) { bd = d2; best = b; } }
+    for (const b of bollards) { const d2 = b.distanceTo(stern); if (d2 < bd) { bd = d2; best = b; } }
     if (!best) continue;
-    const len = best.distanceTo(bow);
+    const len = best.distanceTo(stern);
     const r2 = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, len, 6), ropeMat);
-    r2.position.copy(best).add(bow).multiplyScalar(0.5);
-    r2.lookAt(bow); r2.rotateX(Math.PI / 2);
+    r2.position.copy(best).add(stern).multiplyScalar(0.5);
+    r2.lookAt(stern); r2.rotateX(Math.PI / 2);
     grp.add(r2);
   }
 
