@@ -1,26 +1,154 @@
 {
   "version": 1,
-  "duration": 45,
+  "duration": 52,
   "note": "Cue list for the opening cinematic. Audio files land in world/cinematic/voices/. Nothing here is played until the cinematic exists; the scene only needs the ids to stay stable.",
   "shots": [
-    { "id": "past", "t": 0.0, "dressing": "past", "camera": "walk-east" },
-    { "id": "cut", "t": 18.0, "dressing": "now", "camera": "street-static" },
-    { "id": "arrive", "t": 22.0, "dressing": "now", "camera": "follow-player" },
-    { "id": "inside", "t": 38.0, "dressing": "now", "camera": "handover" }
+    {
+      "id": "past",
+      "t": 0.0,
+      "dressing": "past",
+      "camera": "walk-east"
+    },
+    {
+      "id": "cut",
+      "t": 18.0,
+      "dressing": "now",
+      "camera": "street-static"
+    },
+    {
+      "id": "arrive",
+      "t": 22.0,
+      "dressing": "now",
+      "camera": "follow-player"
+    },
+    {
+      "id": "look_up",
+      "t": 34.0,
+      "dressing": "now",
+      "camera": "over-shoulder-low"
+    },
+    {
+      "id": "hero",
+      "t": 37.0,
+      "dressing": "now",
+      "camera": "close-face-hold"
+    },
+    {
+      "id": "handover",
+      "t": 48.0,
+      "dressing": "now",
+      "camera": "behind-player-no-cut"
+    }
   ],
   "speakers": [
-    { "id": "om_sayed", "name": "عم سيد", "role": "قهوجي", "x": -74, "z": 19 },
-    { "id": "bawab", "name": "البواب", "role": "بواب", "x": -71.3, "z": 17 },
-    { "id": "neighbor", "name": "الست أمينة", "role": "من البلكونة", "x": -66, "z": 18, "y": 7.5 },
-    { "id": "grocer", "name": "الخضري", "role": "بيبيع", "x": -63, "z": 18.5 },
-    { "id": "taxi", "name": "السواق", "role": "تاكسي", "x": -69, "z": 8 }
+    {
+      "id": "om_sayed",
+      "name": "عم سيد",
+      "role": "قهوجي",
+      "x": -74,
+      "z": 19
+    },
+    {
+      "id": "bawab",
+      "name": "البواب",
+      "role": "بواب",
+      "x": -71.3,
+      "z": 17
+    },
+    {
+      "id": "neighbor",
+      "name": "الست أمينة",
+      "role": "من البلكونة",
+      "x": -66,
+      "z": 18,
+      "y": 7.5
+    },
+    {
+      "id": "grocer",
+      "name": "الخضري",
+      "role": "بيبيع",
+      "x": -63,
+      "z": 18.5
+    },
+    {
+      "id": "taxi",
+      "name": "السواق",
+      "role": "تاكسي",
+      "x": -69,
+      "z": 8
+    },
+    {
+      "id": "player",
+      "name": "البطل",
+      "role": "اللاعب",
+      "x": -71.3,
+      "z": 17.5
+    }
   ],
   "lines": [
-    { "t": 2.5, "speaker": "om_sayed", "file": "", "ar": "", "dur": 0 },
-    { "t": 6.0, "speaker": "grocer", "file": "", "ar": "", "dur": 0 },
-    { "t": 9.5, "speaker": "neighbor", "file": "", "ar": "", "dur": 0 },
-    { "t": 13.0, "speaker": "om_sayed", "file": "", "ar": "", "dur": 0 },
-    { "t": 22.5, "speaker": "taxi", "file": "", "ar": "", "dur": 0 },
-    { "t": 30.0, "speaker": "bawab", "file": "", "ar": "", "dur": 0 }
-  ]
+    {
+      "t": 2.5,
+      "speaker": "om_sayed",
+      "file": "",
+      "ar": "",
+      "dur": 0
+    },
+    {
+      "t": 6.0,
+      "speaker": "grocer",
+      "file": "",
+      "ar": "",
+      "dur": 0
+    },
+    {
+      "t": 9.5,
+      "speaker": "neighbor",
+      "file": "",
+      "ar": "",
+      "dur": 0
+    },
+    {
+      "t": 13.0,
+      "speaker": "om_sayed",
+      "file": "",
+      "ar": "",
+      "dur": 0
+    },
+    {
+      "t": 22.5,
+      "speaker": "taxi",
+      "file": "",
+      "ar": "",
+      "dur": 0
+    },
+    {
+      "t": 30.0,
+      "speaker": "bawab",
+      "file": "",
+      "ar": "",
+      "dur": 0
+    },
+    {
+      "t": 38.0,
+      "speaker": "player",
+      "file": "",
+      "ar": "",
+      "dur": 0,
+      "note": "ياااه - hero line, camera close on his face"
+    },
+    {
+      "t": 41.5,
+      "speaker": "player",
+      "file": "",
+      "ar": "",
+      "dur": 0,
+      "note": "short line to himself, looking up at the building"
+    }
+  ],
+  "ending": {
+    "handover_at": 48.0,
+    "no_fade_to_black": true,
+    "camera_path": "close on face at t 37, pull back behind his shoulder 45-48, then the player camera takes over from the same position",
+    "control_from": "the exact camera transform the last cinematic frame used"
+  }
 }
