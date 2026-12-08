@@ -1530,6 +1530,7 @@ if (srcRoot) srcRoot.traverse((o) => {
 });
 const targetBones = {};
 player.traverse((o) => { if (o.isBone) targetBones[o.name] = o; });
+window.__bones = targetBones; window.__mixer = mixer; window.__playerRig = player;
 const usableNames = {};
 for (const [src, dst] of Object.entries(boneNames)) if (targetBones[dst]) usableNames[dst] = src;
 
@@ -1733,6 +1734,29 @@ regOneShot('exit', 0.8, [
   { t: 0.4, pose: P.stepout },
   { t: 0.8, pose: P.rest }
 ]);
+
+// قعدة على سلم العمارة: فخد أفقي، سمانة نازلة، راسه لفوق ناحية العمارة
+P.sit = poseAim([
+  { b: 'LeftUpLeg', c: 'LeftLeg', d: [0.10, -0.04, 1] },
+  { b: 'RightUpLeg', c: 'RightLeg', d: [-0.10, -0.04, 1] },
+  { b: 'LeftLeg', c: 'LeftFoot', d: [0.05, -1, 0.10] },
+  { b: 'RightLeg', c: 'RightFoot', d: [-0.05, -1, 0.10] },
+  { b: 'LeftArm', c: 'LeftForeArm', d: [-0.16, -0.97, 0.16] },
+  { b: 'RightArm', c: 'RightForeArm', d: [0.16, -0.97, 0.16] },
+  { b: 'LeftForeArm', c: 'LeftHand', d: [-0.1, -1, 0.2] },
+  { b: 'RightForeArm', c: 'RightHand', d: [0.1, -1, 0.2] },
+  { b: 'neck', c: 'Head', d: [0, 0.72, -0.7] }
+]);
+regOneShot('sit', 60, [
+  { t: 0, pose: P.rest, hipY: 0 },
+  { t: 1.1, pose: P.sit, hipY: -0.42 },
+  { t: 60, pose: P.sit, hipY: -0.42 }
+]);
+window.__sit = (on) => {
+  if (on) { playOnce('sit'); return true; }
+  if (osAction && osName === 'sit') { osAction.stop(); osAction = null; osName = ''; osMix = 0; }
+  return false;
+};
 
 let osAction = null, osName = '', osMix = 0, jumpT = -1, carState = 'out';
 let focusObj = player;

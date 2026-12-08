@@ -68,6 +68,7 @@ function arm(cues) {
     window.__cineStart = false;
     grade(false);
     if (window.__dressPast) window.__dressPast.visible = true;
+    if (window.__sit) window.__sit(false);
     if (window.__player) window.__player.position.set(-71.3, 0.32, 17.4);
   }
 
@@ -135,6 +136,7 @@ function arm(cues) {
     }
   }
 
+  let sitting = false;
   const HO = cues.ending && cues.ending.handover_at ? cues.ending.handover_at : 49.5;
   const cam3 = window.__cam;
 
@@ -150,6 +152,11 @@ function arm(cues) {
     });
     try {
       grade(t < 18);
+      // القعدة: الجاهز لسه مش مضبوط (الوزن بيوصل ١٨٪ فالرجلين بتفضل واقفة) — مقفولة لحد ما تتظبط
+      if (window.__sit && window.__sitReady) {
+        if (t >= 41 && !sitting) { sitting = true; window.__sit(true); }
+        else if (t < 41 && sitting) { sitting = false; window.__sit(false); }
+      }
       if (window.__dressPast) window.__dressPast.visible = (t < 18);
       const s = cam(t);
       cam3.position.set(s.p.x, s.p.y, s.p.z);
