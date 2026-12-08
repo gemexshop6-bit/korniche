@@ -3863,7 +3863,7 @@ function clubTick(dt) {
     if (performance.now() < (CLUB.doorCool || 0)) { /* لسه خارج من الباب */ }
     else {
       const ddx = player.position.x - CLUB.doorX, ddz = player.position.z - CLUB.doorZ;
-      if (ddx * ddx + ddz * ddz < 3.2) { clubEnter(); return; }
+      if (typeof carState === 'undefined' || carState === 'out') { if (ddx * ddx + ddz * ddz < 3.2) { clubEnter(); return; } } // الدخول على رجليك، مش وانت سايق
     }
   }
   if (!CLUB.built) return;
