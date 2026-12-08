@@ -3146,6 +3146,70 @@ const MISSION_1 = {
   target: { x: -96, z: -18, r: 16 },
   reward: 250
 };
+// باقي المهام: السوق، الورشة، الكمين والقسم، الإسعاف، وأول مشهد فلسطين
+const MISSION_2 = {
+  id: 'market-trouble',
+  title: 'مشكلة السوق',
+  lines: [
+    { who: 'حورية', text: 'يا ابني، في واحد بيقعد على ناصية السوق كل يوم يزنق البنات وهما بيشتروا. محدش عارف يعمل حاجة.' },
+    { who: 'أنت', text: 'ما تقلقيش، أنا رايح هناك دلوقتي.' },
+    { who: 'حورية', text: 'خد بالك منه، هو مش لوحده. ولو الدنيا اتقلبت، ارجع لي وأنا هقف معاك.' }
+  ],
+  objective: 'روح لناصية السوق',
+  target: { x: -170, z: 6, r: 15 },
+  reward: 300
+};
+const MISSION_3 = {
+  id: 'workshop-chase',
+  title: 'الورشة والمطاردة',
+  lines: [
+    { who: 'حمادة الميكانيكي', text: 'العربية اللي في الورشة دي مسروقة، وأنا مش بشتغل في الحرام. صاحبها جاي ياخدها بالعافية.' },
+    { who: 'أنت', text: 'سيبها عليّا، أنا هقف في وشه.' },
+    { who: 'حمادة', text: 'لو جري، ما تسيبهوش يوصل للطريق السريع. امشي وراه لحد ما يتعب.' }
+  ],
+  objective: 'الحق الورشة قبل ما يهرب',
+  target: { x: 60, z: -8, r: 15 },
+  reward: 350
+};
+const MISSION_4 = {
+  id: 'police-chase',
+  title: 'الكمين والقسم',
+  lines: [
+    { who: 'عبده الأسمر', text: 'في كمين على الكورنيش وشايلين ناس غلط. أنا شفت بعيني مين اللي بدأ الخناقة.' },
+    { who: 'أنت', text: 'أنا هروح القسم وأقول اللي شفته.' },
+    { who: 'عبده', text: 'خد بالك، لو الكمين شافك قبل ما توصل، اجري ومتقفش.' }
+  ],
+  objective: 'اهرب من الكمين ووصل القسم',
+  target: { x: 150, z: 4, r: 15 },
+  reward: 500
+};
+const MISSION_5 = {
+  id: 'ambulance-run',
+  title: 'مشوار الإسعاف',
+  lines: [
+    { who: 'أمينة', text: 'في حالة في آخر الشارع ومفيش عربية إسعاف فاضية. محتاجة حد يوصّلنا بسرعة.' },
+    { who: 'أنت', text: 'اركبي، أنا هعرف أوصّلك.' },
+    { who: 'أمينة', text: 'بسرعة بس من غير ما تخبط حد. المستشفى على آخر الكورنيش.' }
+  ],
+  objective: 'وصّل الحالة للمستشفى',
+  target: { x: -240, z: -6, r: 16 },
+  reward: 450
+};
+const MISSION_6 = {
+  id: 'palestine-night',
+  title: 'ليلة في البلد',
+  lines: [
+    { who: 'سيد الغندور', text: 'شفت الأخبار النهاردة؟ أهلي هناك في غزة، البيت اللي كبرت فيه مش موجود.' },
+    { who: 'أنت', text: 'أنا معاك. اللي أقدر أعمله هعمله، مش كلام.' },
+    { who: 'سيد', text: 'تعالى معايا الميدان، الناس هناك بتحضّر حاجة بسيطة. وجودك لوحده بيفرق.' }
+  ],
+  objective: 'روح الميدان مع سيد',
+  target: { x: 250, z: 10, r: 16 },
+  reward: 200
+};
+const MISSION_CHAIN = [MISSION_1, MISSION_2, MISSION_3, MISSION_4, MISSION_5, MISSION_6];
+window.__MISSIONS = MISSION_CHAIN;
+window.__GM = GM;
 function gmBox() {
   let el = document.getElementById('gm');
   if (el) return el;
@@ -3193,6 +3257,7 @@ function gmAdvance() {
 window.__gmAdvance = gmAdvance;
 let gmTickT = 0;
 function gmTick(dt) {
+  if (GM.pending && performance.now() >= GM.pendingAt) { const nx = GM.pending; GM.pending = null; gmStart(nx); }
   const m = GM.active;
   if (!m || !m.target) return;
   gmTickT += dt;
@@ -3204,7 +3269,9 @@ function gmTick(dt) {
   if (Math.hypot(dx, dz) <= m.target.r) {
     GM.money += m.reward;
     GM.active = null;
-    gmObjective('✅ خلصت «' + m.title + '» — خدت ' + m.reward + ' جنيه. (فلوسك: ' + GM.money + ')');
+    const nx = MISSION_CHAIN[MISSION_CHAIN.indexOf(m) + 1];
+    gmObjective('✅ خلصت «' + m.title + '» — خدت ' + m.reward + ' جنيه. (فلوسك: ' + GM.money + ')' + (nx ? ' — مهمة جديدة بعد شوية.' : ''));
+    if (nx) { GM.pending = nx; GM.pendingAt = performance.now() + 2600; }
   }
 }
 
