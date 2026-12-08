@@ -137,6 +137,20 @@ function arm(cues) {
   }
 
   let sitting = false;
+  // درجة السلم اللي بيقعد عليها قدام باب العمارة
+  let stepMesh = null;
+  function stepOn(on) {
+    if (!stepMesh) {
+      const sc = window.__scene; if (!sc) return;
+      const g = new THREE.BoxGeometry(1.7, 0.45, 0.85);
+      const m = new THREE.MeshStandardMaterial({ color: 0xb9ab96, roughness: 0.95 });
+      stepMesh = new THREE.Mesh(g, m);
+      stepMesh.position.set(-71.3, 0.32 + 0.225, 17.85);
+      stepMesh.castShadow = true; stepMesh.receiveShadow = true;
+      sc.add(stepMesh);
+    }
+    stepMesh.visible = on;
+  }
   const HO = cues.ending && cues.ending.handover_at ? cues.ending.handover_at : 49.5;
   const cam3 = window.__cam;
 
@@ -152,7 +166,8 @@ function arm(cues) {
     });
     try {
       grade(t < 18);
-      // القعدة: الجاهز لسه مش مضبوط (الوزن بيوصل ١٨٪ فالرجلين بتفضل واقفة) — مقفولة لحد ما تتظبط
+      // القعدة على السلم: بنقطع على الوضع النهائي مباشرة
+      if (t >= 41) stepOn(true); else stepOn(false);
       if (window.__sit && window.__sitReady) {
         if (t >= 41 && !sitting) { sitting = true; window.__sit(true); }
         else if (t < 41 && sitting) { sitting = false; window.__sit(false); }

@@ -1468,7 +1468,9 @@ const PEDS = [
   [-79.5, 15.6, 2.1, 3, 1.4, 0.14], [-77.0, 16.8, -1.6, 0, 3.1, 0.12], [-83, 15.2, 0.8, 1, 5.4, 0.9],
   [-86, 16.2, 2.6, 2, 2.2, 0.14], [-70, 8.4, -2.9, 3, 4.8, 1.0]
 ];
-for (const [px, pz, ry, rec, ph, amp] of PEDS) {
+// الناس القديمة (low-poly) متشالة من الكادر: مش واقعية. بترجع لما يبقى عندنا مجسمات حقيقية.
+const SHOW_LOWPOLY_PEDS = false;
+if (SHOW_LOWPOLY_PEDS) for (const [px, pz, ry, rec, ph, amp] of PEDS) {
   walker(px, pz, ry, rec, ph, amp);
   COLLIDERS.push({ x: px, z: pz, r: 0.34 });
 }
@@ -1749,11 +1751,12 @@ P.sit = poseAim([
 ]);
 regOneShot('sit', 60, [
   { t: 0, pose: P.rest, hipY: 0 },
-  { t: 1.1, pose: P.sit, hipY: -0.42 },
-  { t: 60, pose: P.sit, hipY: -0.42 }
+  { t: 1.1, pose: P.sit, hipY: -0.55 },
+  { t: 60, pose: P.sit, hipY: -0.55 }
 ]);
+window.__sitReady = true;
 window.__sit = (on) => {
-  if (on) { playOnce('sit'); return true; }
+  if (on) { playOnce('sit'); if (osAction) osAction.time = 1.2; return true; }
   if (osAction && osName === 'sit') { osAction.stop(); osAction = null; osName = ''; osMix = 0; }
   return false;
 };
