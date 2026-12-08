@@ -62,7 +62,6 @@
   sbox(0.34, 3.0, 0.5, wallMatS, ecx - ENTRY_W / 2 + 0.17, GROUND + 1.5, FRONT - 0.5);
   sbox(0.34, 3.0, 0.5, wallMatS, ecx + ENTRY_W / 2 - 0.17, GROUND + 1.5, FRONT - 0.5);
   sbox(ENTRY_W, 0.5, 0.5, wallMatS, ecx, GROUND + 2.85, FRONT - 0.5);
-  sbox(ENTRY_W - 0.6, 2.5, 0.06, darkM, ecx, GROUND + 1.3, FRONT + 0.1);
   sbox(ENTRY_W - 0.5, 0.12, 0.7, stoneM, ecx, GROUND + 0.06, FRONT - 0.3);
   const doorM = M({ color: 0x5a3a22, roughness: 0.6, metalness: 0.15 });
   const streetDoor = new T.Group(); streetDoor.position.set(ecx - 0.58, GROUND, FRONT - 0.34); street.add(streetDoor);
@@ -127,45 +126,14 @@
   const alum = M({ color: 0xf2f2ee, roughness: 0.4, metalness: 0.25 });
   const winGlass = M({ color: 0xcfe4ee, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.18 });
 
-  // ---- الردهة والسلّم ----
-  const LX1 = ecx - 1.1, LX2 = ecx + 1.1;
-  bx(LX2 - LX1, 0.06, 1.9, ceramic, ecx, 0.33, 21.1);
-  bx(0.12, 2.7, 1.9, wallC, LX1, 1.67, 21.1);
-  bx(0.12, 2.7, 1.9, wallC, LX2, 1.67, 21.1);
-  bx(LX2 - LX1, 0.12, 1.9, ceilM, ecx, 3.0, 21.1);
-  // صناديق بريد
-  bx(0.1, 0.6, 0.5, M({ color: 0x7d8288, metalness: 0.4, roughness: 0.5 }), LX1 + 0.1, 1.55, 21.2);
-  const RISE = 0.177, RUN = 0.267, SX1 = ecx - 0.6, SX2 = ecx + 0.6, SZ0 = 22.0, STEPS = 24;
-  for (let i = 0; i < STEPS; i++) {
-    const hh = RISE * (i + 1);
-    bx(SX2 - SX1, hh, RUN, ceramic, ecx, 0.32 + hh / 2, SZ0 + RUN * (i + 0.5));
-  }
-  const SZEND = SZ0 + RUN * STEPS;
-  bx(0.12, 7.1, SZEND + 2.0 - 21.9, wallC, SX1 - 0.12, 0.32 + 3.55, (21.9 + SZEND + 2.0) / 2);
-  bx(0.12, 7.1, 27.1 - 21.9, wallC, SX2 + 0.12, 0.32 + 3.55, (21.9 + 27.1) / 2);
-  bx(0.12, 7.1, SZEND + 2.0 - 28.5, wallC, SX2 + 0.12, 0.32 + 3.55, (28.5 + SZEND + 2.0) / 2);
-  bx(0.12, 0.72, 1.4, wallC, SX2 + 0.12, 7.06, 27.8);
-  bx(SX2 - SX1 + 0.4, 0.12, SZEND + 2.0 - 21.9, ceilM, ecx, 7.46, (21.9 + SZEND + 2.0) / 2);
-  // قفل بيت السلّم من قدام (فوق سقف الردهة) ومن ورا (ورا البسطة)
-  bx(SX2 - SX1 + 0.4, 4.5, 0.12, wallC, ecx, 5.25, 21.96);
-  bx(SX2 - SX1 + 0.4, 7.2, 0.12, wallC, ecx, 3.92, 30.34);
-  // سد الفراغ بين سقف الردهة وأول درجة
-  bx(SX2 - SX1 + 0.4, 0.12, 0.9, ceilM, ecx, 3.0, 21.5);
-  // درابزين
-  const RAILZ0 = 22.3, RAILZ1 = 27.4, RAILRUN = RAILZ1 - RAILZ0, RAILRISE = RAILRUN / RUN * RISE;
-  const rail = new T.Mesh(new T.BoxGeometry(0.05, 0.05, Math.hypot(RAILRUN, RAILRISE)), M({ color: 0x4a4a4a, metalness: 0.6, roughness: 0.4 }));
-  rail.position.set(SX2 - 0.06, 0.32 + RAILRISE / 2 + 0.95, (RAILZ0 + RAILZ1) / 2);
-  rail.rotation.x = -Math.atan2(RISE, RUN); fx.add(rail);
-  // بسطة
-  bx(SX2 - SX1 + 0.4, 0.12, 1.7, ceramic, ecx, 4.50, SZEND + 0.85);
-
   // ---- الشقة: أرضية على 4.56 (شرق السلّم) ----
-  const FY = 4.56, WT = 7.14, FX1 = -70.3, FX2 = -61.0, FZ1 = 20.6, FZ2 = 28.4;
+  const FY = 0.32, WT = 2.92, FX1 = -72.7, FX2 = -61.0, FZ1 = 20.6, FZ2 = 28.4;
   const fbox = (x1, x2, z1, z2, mat) => bx(x2 - x1, 0.06, z2 - z1, mat, (x1 + x2) / 2, FY - 0.03, (z1 + z2) / 2);
   fbox(FX1, FX2, FZ1, 25.2, parquet);
   fbox(FX1, -68.6, 25.2, FZ2, parquet);
   fbox(-68.6, FX2, 25.2, FZ2, ceramic);
   bx(FX2 - FX1, 0.12, FZ2 - FZ1, ceilM, (FX1 + FX2) / 2, WT + 0.06, (FZ1 + FZ2) / 2);
+  bx(1.6, 0.06, 1.5, ceramic, ecx, FY - 0.03, FZ1 - 0.72);
   const wallZ = (x1, x2, z, ops) => {
     let cur = x1;
     (ops || []).slice().sort((p, q) => p[0] - q[0]).forEach(([o1, o2, yb, yt]) => {
@@ -186,14 +154,14 @@
     });
     if (cur < z2) bx(0.14, WT - FY, z2 - cur, wallC, x, (FY + WT) / 2, (cur + z2) / 2);
   };
-  const WINF = [[-68.4, -66.9, 5.50, 6.90], [-65.4, -63.9, 5.50, 6.90]];
-  const WINB = [[-67.4, -66.2, 5.60, 6.60], [-64.6, -63.4, 5.70, 6.50]];
-  wallZ(FX1, FX2, FZ1, WINF);
+  const WINF = [[-68.4, -66.9, FY + 0.94, FY + 2.34], [-65.4, -63.9, FY + 0.94, FY + 2.34]];
+  const WINB = [[-67.4, -66.2, FY + 1.04, FY + 2.04], [-64.6, -63.4, FY + 1.14, FY + 1.94]];
+  wallZ(FX1, FX2, FZ1, WINF.concat([[ecx - 0.62, ecx + 0.62, FY, FY + 2.20]]));
   wallZ(FX1, FX2, FZ2, WINB);
-  wallX(FZ1, FZ2, FX1, [[27.15, 28.4, FY, 6.7]]);
+  wallX(FZ1, FZ2, FX1, []);
   wallX(FZ1, FZ2, FX2, []);
-  wallZ(FX1, FX2, 24.2, [[-67.6, -66.4, FY, 6.7]]);
-  wallZ(-68.6, FX2, 25.2, [[-68.05, -67.2, FY, 6.7], [-65.0, -64.2, FY, 6.7], [-62.2, -61.6, FY, 6.7]]);
+  wallZ(FX1, FX2, 24.2, [[-67.6, -66.4, FY, FY + 2.2]]);
+  wallZ(-68.6, FX2, 25.2, [[-68.05, -67.2, FY, FY + 2.2], [-65.0, -64.2, FY, FY + 2.2], [-62.2, -61.6, FY, FY + 2.2]]);
   wallX(25.2, FZ2, -68.6, []);
   wallX(25.2, FZ2, -65.2, []);
   wallX(25.2, FZ2, -62.6, []);
@@ -211,13 +179,8 @@
   winSet(WINB, FZ2, -1);
   const sk = (x1, x2, z) => bx(x2 - x1, 0.1, 0.03, skirtM, (x1 + x2) / 2, FY + 0.05, z);
   sk(FX1 + 0.05, FX2 - 0.05, FZ1 + 0.09); sk(FX1 + 0.05, FX2 - 0.05, FZ2 - 0.09);
-  // باب الشقة على البسطة
-  const dFrame = M({ color: 0xe8e4da, roughness: 0.7 });
-  bx(0.2, 2.2, 0.1, dFrame, FX1 + 0.05, FY + 1.1, 27.1);
-  bx(0.2, 2.2, 0.1, dFrame, FX1 + 0.05, FY + 1.1, 28.45);
-  bx(0.2, 0.1, 1.4, dFrame, FX1 + 0.05, FY + 2.18, 27.8);
-  const flatDoor = new T.Group(); flatDoor.position.set(FX1 - 0.02, FY, 27.15); fx.add(flatDoor);
-  const fdl = new T.Mesh(new T.BoxGeometry(0.06, 2.12, 1.24), doorM); fdl.position.set(0, 1.06, 0.62); flatDoor.add(fdl);
+  // مفيش باب داخلي على البسطة: الدور أرضي والباب على الشارع
+  const flatDoor = new T.Group(); flatDoor.position.set(FX1, FY, 27.15); fx.add(flatDoor);
   // ---- إضاءة ----
   const amb = new T.AmbientLight(0xffe3c0, 0.95); fx.add(amb);
   const amb2 = new T.AmbientLight(0xfff6e8, 0.35); fx.add(amb2);
@@ -325,8 +288,8 @@
   }
   // ===== المنطقة والأبواب =====
   window.__street = street; window.__int = intGrp; window.__fx = fx; window.__merged = merged;
-  const inStair = (p) => p.x > -72.4 && p.x < -70.35 && p.z > 20.0 && p.z < 30.2;
-  const inFlat = (p) => p.x > -72.7 && p.x < -60.8 && p.z > 20.4 && p.z < 33.8 && p.y > 4.2;
+  const inStair = () => false;   // مفيش سلم ولا ردهة: الدور أرضي
+  const inFlat = (p) => p.x > -72.7 && p.x < -60.8 && p.z > 20.3 && p.z < 33.8 && p.y > 0.05 && p.y < 3.4;
   let zoneState = null;
   window.__flatTick = (dt, p) => {
     const inside = inStair(p) || inFlat(p);
@@ -347,7 +310,7 @@
     flatDoor.rotation.y += (want2 - flatDoor.rotation.y) * Math.min(1, dt * 5);
   };
   window.__noCollide = (p) => inStair(p) || inFlat(p);
-  window.__zCap = (p) => ((p.x > -72.6 && p.x < -70.2) || (p.x > -70.5 && p.x < -60.4 && p.y > 4.2)) ? 34 : 18;
+  window.__zCap = (p) => (p.x > -72.7 && p.x < -60.4) ? 34 : 18;
   window.__flatZone = (v) => { zoneState = v; window.__camMin = v ? 0.78 : 0.25; street.visible = !v; merged.visible = v; gameObjs.forEach(o => { o.visible = !v; }); };
 
   // ===== الشقة الحقيقية: flat-two-room.glb =====

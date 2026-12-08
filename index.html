@@ -884,7 +884,17 @@ function building({ x, z, w, h, d, style, tint, shop, hi }) {
   }
 
   roofProps(g, w, h, d, style === 1 ? 1 : 0);
-  COLLIDERS.push({ x, z, hw: (w + 0.5) / 2, hd: (d + 0.5) / 2 });
+  {
+    // صندوق العمارة كله، بس بيتقسم حوالين باب البيت عشان الدخول يبقى مفتوح
+    const HW = (w + 0.5) / 2, HD = (d + 0.5) / 2;
+    const DOORX = -71.29, GAP = 1.0;
+    if (x - HW <= DOORX && DOORX <= x + HW) {
+      COLLIDERS.push({ x: (x - HW + DOORX - GAP) / 2, z, hw: (DOORX - GAP - (x - HW)) / 2, hd: HD, outer: true });
+      COLLIDERS.push({ x: (DOORX + GAP + x + HW) / 2, z, hw: ((x + HW) - (DOORX + GAP)) / 2, hd: HD, outer: true });
+    } else {
+      COLLIDERS.push({ x, z, hw: HW, hd: HD, outer: true });
+    }
+  }
   g.position.set(x, 0, z);
   g.userData.style = style;
   g.userData.tint = tint;
@@ -1865,7 +1875,7 @@ function update(dt) {
   const PR = 0.38;
   for (let ci = 0; ci < COLLIDERS.length; ci++) {
     const c = COLLIDERS[ci];
-    if (window.__noCollide && window.__noCollide(player.position)) break;
+    if (c.outer && window.__noCollide && window.__noCollide(player.position)) continue;
     const dx = player.position.x - c.x, dz = player.position.z - c.z;
     if (c.r) {
       const rr = c.r + PR, d2 = dx * dx + dz * dz;
@@ -2030,11 +2040,10 @@ function openSettings(open) {
 }
 // ---------------------------------------------------------------- الأماكن: جدول واحد
 const PLACES = [
-  { name: 'الشقة',          x: -67.4, y: 4.56, z: 22.0, yaw: Math.PI,      indoor: true  },
+  { name: 'الشقة',          x: -67.4, y: 0.32, z: 22.0, yaw: Math.PI,      indoor: true  },
   { name: 'الشارع',         x: -68,   y: 0.32, z: -9,   yaw: -2.2,          indoor: false },
   { name: 'الدكانة (عصير)', x: -64,   y: 0.32, z: 15.2, yaw: -Math.PI / 2,  indoor: false },
-  { name: 'باب العمارة',    x: -71.29, y: 0.32, z: 17.4, yaw: -Math.PI / 2, indoor: false },
-  { name: 'السلم',          x: -71.29, y: 0.36, z: 21.6, yaw: -Math.PI / 2, indoor: true  },
+  { name: 'باب العمارة',    x: -71.29, y: 0.32, z: 18.2, yaw: 0,             indoor: false },
   { name: 'الجامع',         x: -74,   y: 0.32, z: 44,   yaw: -Math.PI / 2,  indoor: false },
   { name: 'الكورنيش',       x: -68,   y: 0.32, z: -15,  yaw: Math.PI / 2,   indoor: false },
 ];
@@ -2081,6 +2090,8 @@ window.__openPlaces = openPlaces;
       list.appendChild(b);
     });
   }
+  const hb = document.getElementById('sethome');
+  if (hb) hb.addEventListener('click', () => goToPlace(0));
   const pb = document.getElementById('setplaces');
   if (pb) pb.addEventListener('click', () => { openSettings(false); openPlaces(true); });
   const pc = document.getElementById('plcclose');
@@ -2672,6 +2683,7 @@ window.__ready = true;
       <button data-q="high" style="flex:1;padding:11px 0;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.10);color:#eaf6ff;font:700 13px system-ui,sans-serif">عالية</button>
     </div>
     <div id="setinfo" style="white-space:pre-line;font:600 12px/1.6 ui-monospace,monospace;direction:ltr;text-align:left;color:#cfe0ea;background:rgba(0,0,0,.4);padding:8px 10px;border-radius:10px;margin-bottom:10px">-- ms</div>
+    <button id="sethome" style="width:100%;padding:13px 0;margin-bottom:8px;border-radius:11px;border:1px solid rgba(140,235,255,.6);background:rgba(140,235,255,.16);color:#d8f6ff;font:700 15px system-ui,sans-serif">البيت</button>
     <button id="setplaces" style="width:100%;padding:13px 0;margin-bottom:10px;border-radius:11px;border:1px solid rgba(255,217,122,.55);background:rgba(255,217,122,.14);color:#ffe9b0;font:700 14px system-ui,sans-serif">الأماكن</button>
     <div style="font:500 11px/1.6 system-ui,sans-serif;color:#8fa2b0">المنخفضة هي الافتراضية، واختيارك محفوظ لما ترجع تاني. التغيير بيحصل فورًا من غير إعادة تحميل.</div>
   </div>
