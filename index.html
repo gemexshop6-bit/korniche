@@ -479,10 +479,7 @@ sea.rotation.x = -Math.PI / 2;
 sea.position.set(0, -0.5, -460);
 scene.add(sea);
 
-const promenade = new THREE.Mesh(new THREE.BoxGeometry(600, 0.3, 16), mat({ map: pavc, normalMap: pavn, roughnessMap: pavr, color: 0x9b968c, roughness: 1.0, metalness: 0.0, envMapIntensity: 0.25 }));
-promenade.position.set(0, 0.15, -12);
-promenade.receiveShadow = true;
-scene.add(promenade);
+// الرصيف البحري والطريق والرصيف الأرضي اتبنوا من جديد في قسم طبقة الطرق تحت
 
 const wall = new THREE.Mesh(new THREE.BoxGeometry(600, 1.15, 0.9), mat({ map: conc, normalMap: conn, color: 0xd6ccba, roughness: 0.95 }));
 wall.position.set(0, 0.57, -20.2);
@@ -499,21 +496,86 @@ const rail = new THREE.Mesh(new THREE.BoxGeometry(600, 0.12, 0.14), railMat);
 rail.position.set(0, 2.15, -20.2);
 scene.add(rail);
 
-const road = new THREE.Mesh(new THREE.BoxGeometry(600, 0.2, 16), mat({ map: aspc, normalMap: aspn, roughnessMap: aspr, roughness: 1, envMapIntensity: 0.3 }));
-road.position.set(0, 0.1, 4);
-road.receiveShadow = true;
-scene.add(road);
+// ===================================================================
+// طبقة 2: طرق حقيقية — أسفلت + بروز (كرنيه) + أرصفة + تخطيط شوارع
+// كل الخامات من Poly Haven (CC0)
+// ===================================================================
+const TL2 = new THREE.TextureLoader();
+async function pbrSet(base) {
+  const [c, n, r] = await Promise.all([
+    TL2.loadAsync(base + '_diff_1k.jpg'),
+    TL2.loadAsync(base + '_nor_1k.jpg'),
+    TL2.loadAsync(base + '_rough_1k.jpg'),
+  ]);
+  c.colorSpace = THREE.SRGBColorSpace;
+  return { c, n, r };
+}
+const SET_ASPH = await pbrSet('world/tex/road');
+const SET_WALK = await pbrSet('world/tex/walk');
 
-const walk2 = new THREE.Mesh(new THREE.BoxGeometry(600, 0.32, 10), mat({ map: pavc2, normalMap: pavn2, roughnessMap: pavr2, color: 0x9b968c, roughness: 1.0, metalness: 0.0, envMapIntensity: 0.25 }));
-walk2.position.set(0, 0.16, 17);
-walk2.receiveShadow = true;
-scene.add(walk2);
+function surfMat(S, w, d, tile, colorHex) {
+  const rx = Math.max(1, Math.round(w / tile)), rz = Math.max(1, Math.round(d / tile));
+  const c = S.c.clone(), n = S.n.clone(), r = S.r.clone();
+  for (const t of [c, n, r]) { t.needsUpdate = true; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, rz); t.anisotropy = 8; }
+  return mat({ map: c, normalMap: n, roughnessMap: r, color: colorHex || 0xffffff, roughness: 1, metalness: 0, envMapIntensity: 0.45 });
+}
+function slab2(w, h, d, x, topY, z, m, cast) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+  mesh.position.set(x, topY - h / 2, z);
+  mesh.receiveShadow = true; mesh.castShadow = !!cast;
+  scene.add(mesh); return mesh;
+}
 
-const lineMat = mat({ color: 0xe6e0cf, roughness: 0.75 });
-for (let x = -300; x < 300; x += 8) {
-  const dash = new THREE.Mesh(new THREE.BoxGeometry(4, 0.02, 0.22), lineMat);
-  dash.position.set(x, 0.22, 4);
-  scene.add(dash);
+const ROAD_TOP = 0.06, WALK_TOP = 0.32, CURB_W = 0.36;
+const SIDE_X = [-260, -190, 160, 230];     // محاور الشوارع الجانبية
+const SIDE_W = 12;
+const SIDE_Z0 = 11.8, SIDE_Z1 = 322, SIDE_D = SIDE_Z1 - SIDE_Z0, SIDE_CZ = (SIDE_Z0 + SIDE_Z1) / 2;
+
+// الرصيف البحري (كورنيش) — بلاط حجري حقيقي
+const promenade = slab2(600, WALK_TOP, 16, 0, WALK_TOP, -12, surfMat(SET_WALK, 600, 16, 1.6, 0xf2ece0));
+// الأسفلت
+const road = slab2(600, 0.12, 16, 0, ROAD_TOP, 4, surfMat(SET_ASPH, 600, 16, 4.5, 0xd8d8d8));
+const curbMat = surfMat(SET_WALK, 600, CURB_W, 1.2, 0xdcd6ca);
+// بروز بحري (الحافة بين الطريق والرصيف)
+slab2(600, WALK_TOP, CURB_W, 0, WALK_TOP, -4.18, curbMat);
+
+// الرصيف الأرضي مقطّع عند فتحات الشوارع الجانبية
+const cuts = SIDE_X.map((x) => [x - SIDE_W / 2 - 1.8, x + SIDE_W / 2 + 1.8]).sort((a, b) => a[0] - b[0]);
+const segs = [];
+{
+  let cur = -300;
+  for (const [a, b] of cuts) { if (a > cur) segs.push([cur, a]); cur = Math.max(cur, b); }
+  if (cur < 300) segs.push([cur, 300]);
+}
+const walkSegs = segs.map(([a, b]) => slab2(b - a, WALK_TOP, 10, (a + b) / 2, WALK_TOP, 17, surfMat(SET_WALK, b - a, 10, 1.6, 0xf2ece0)));
+segs.forEach(([a, b]) => slab2(b - a, WALK_TOP, CURB_W, (a + b) / 2, WALK_TOP, 12.18, curbMat));
+const walk2 = walkSegs[0];
+
+// الشوارع الجانبية: أسفلت + بروز + رصيف على الجانبين
+for (const x0 of SIDE_X) {
+  slab2(SIDE_W, 0.12, SIDE_D, x0, ROAD_TOP, SIDE_CZ, surfMat(SET_ASPH, SIDE_W, SIDE_D, 4.5, 0xd8d8d8));
+  slab2(CURB_W, WALK_TOP, SIDE_D, x0 - SIDE_W / 2 - CURB_W / 2, WALK_TOP, SIDE_CZ, curbMat);
+  slab2(CURB_W, WALK_TOP, SIDE_D, x0 + SIDE_W / 2 + CURB_W / 2, WALK_TOP, SIDE_CZ, curbMat);
+  slab2(3.0, WALK_TOP, SIDE_D, x0 - SIDE_W / 2 - CURB_W - 1.5, WALK_TOP, SIDE_CZ, surfMat(SET_WALK, 3, SIDE_D, 1.6, 0xf2ece0));
+  slab2(3.0, WALK_TOP, SIDE_D, x0 + SIDE_W / 2 + CURB_W + 1.5, WALK_TOP, SIDE_CZ, surfMat(SET_WALK, 3, SIDE_D, 1.6, 0xf2ece0));
+}
+
+// الدهانات: خط منتصف متقطع + خطوط حد + ممرات مشاة (شبكة واحدة)
+{
+  const geos = [];
+  const push = (w, d, x, z, y) => { const g = new THREE.BoxGeometry(w, 0.02, d); g.translate(x, y, z); geos.push(g); };
+  const Y = ROAD_TOP + 0.012;
+  for (let x = -298; x < 298; x += 9) {
+    if (SIDE_X.some((sx) => Math.abs(x - sx) < SIDE_W / 2 + 4)) continue;
+    push(3.4, 0.14, x + 1.7, 4, Y);
+  }
+  push(600, 0.12, 0, -3.5, Y);
+  push(600, 0.12, 0, 11.5, Y);
+  const zebras = [-68, ...SIDE_X.map((x) => x + SIDE_W / 2 + 3.2)];
+  for (const cx of zebras) for (let z = -3.2; z <= 11.3; z += 1.15) push(3.4, 0.55, cx, z, Y + 0.001);
+  const paintMat = mat({ color: 0xefeade, roughness: 0.92, metalness: 0 });
+  const marks = new THREE.Mesh(mergeGeometries(geos, false), paintMat);
+  marks.receiveShadow = true; scene.add(marks);
 }
 
 // ------------------------------------------------------------------ لافتات عربية
@@ -2567,7 +2629,7 @@ const groundRay = new THREE.Raycaster();
 groundRay.far = 130;
 let groundY = 0.02, groundTick = 0;
 // الأسطح اللي بيتحرك عليها: الرصيف، الطريق، الرصيف التاني، والأرض
-const walkables = [ground, promenade, road, walk2];
+const walkables = [ground, promenade, road, ...walkSegs];
 window.__walkables = walkables;
 function sampleGround(x, z) {
   groundRay.set(new THREE.Vector3(x, 60, z), new THREE.Vector3(0, -1, 0));
