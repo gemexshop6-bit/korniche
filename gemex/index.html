@@ -3630,7 +3630,7 @@ function buildClub() {
       if (!rec) return;
       const h = cloneSkinned(rec.scene);
       const bones = {}, rest = {};
-      const WANT = ['Hips', 'UpperLegL', 'UpperLegR', 'LowerLegL', 'LowerLegR', 'UpperArmL', 'UpperArmR', 'LowerArmL', 'LowerArmR', 'Abdomen'];
+      const WANT = ['Hips', 'Abdomen', 'Head', 'UpperLegL', 'UpperLegR', 'LowerLegL', 'LowerLegR', 'UpperArmL', 'UpperArmR', 'LowerArmL', 'LowerArmR'];
       h.traverse((o) => { if (o.isBone && WANT.includes(o.name)) { bones[o.name] = o; rest[o.name] = o.quaternion.clone(); } });
       let bx = fit(h);
       const sz = new THREE.Vector3(); bx.getSize(sz);
@@ -3639,6 +3639,7 @@ function buildClub() {
       h.updateMatrixWorld(true);
       bx = fit(h);
       h.position.set(px, (py || 0) - bx.min.y, pz);
+      const baseY = h.position.y;
       h.rotation.y = ry;
       h.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
       g.add(h);
@@ -3675,18 +3676,35 @@ function buildClub() {
       const AX = new THREE.Vector3(1, 0, 0), AY = new THREE.Vector3(0, 1, 0);
       npcs.push({ tick: (dt) => {
         const ph = (phase += dt);
-        // إيدين نازلة على الجنب بتتحرك شوية مع الموسيقى (دوران محلي، مفيش وضع T)
-        const sw = Math.sin(ph * 1.5) * amp;
-        const swR = Math.sin(ph * 1.5 + 1.7) * amp;
-        if (bones.UpperArmL) { qq.setFromAxisAngle(AX, -1.30 + 0.20 * sw); bones.UpperArmL.quaternion.copy(rest.UpperArmL).multiply(qq); }
-        if (bones.UpperArmR) { qq.setFromAxisAngle(AX, -1.30 + 0.20 * swR); bones.UpperArmR.quaternion.copy(rest.UpperArmR).multiply(qq); }
-        if (bones.LowerArmL) { qq.setFromAxisAngle(AX, -0.34 - 0.18 * Math.abs(sw)); bones.LowerArmL.quaternion.copy(rest.LowerArmL).multiply(qq); }
-        if (bones.LowerArmR) { qq.setFromAxisAngle(AX, -0.34 - 0.18 * Math.abs(swR)); bones.LowerArmR.quaternion.copy(rest.LowerArmR).multiply(qq); }
-        const s2 = Math.sin(ph * 3.0) * amp;
-        if (bones.Hips) { qq.setFromAxisAngle(AY, Math.sin(ph * 1.1) * 0.13); bones.Hips.quaternion.copy(rest.Hips).multiply(qq); }
-        // الرجل بترجع لوضعها الأصلي كل فريم قبل الدوران، وإلا الدوران بيتراكم والفردة بتطلع أفقي
-        if (bones.UpperLegL) { qq.setFromAxisAngle(AX, Math.max(0, s2) * 0.12); bones.UpperLegL.quaternion.copy(rest.UpperLegL).multiply(qq); }
-        if (bones.UpperLegR) { qq.setFromAxisAngle(AX, Math.max(0, -s2) * 0.12); bones.UpperLegR.quaternion.copy(rest.UpperLegR).multiply(qq); }
+        // رقصة حقيقية: رجل تتحرك، دراعات تتمايل، وسط يتلوى، راس تنطط - كل واحد على طوره
+        const beat = ph * 2.1;
+        const sw = Math.sin(beat) * amp;
+        const swR = Math.sin(beat + Math.PI * 0.85) * amp;
+        const hipSway = Math.sin(beat * 0.5) * amp;
+        const bounce = Math.abs(Math.sin(beat * 0.5));
+        if (bones.UpperArmL) { qq.setFromAxisAngle(AX, -1.18 + 0.58 * sw); bones.UpperArmL.quaternion.copy(rest.UpperArmL).multiply(qq); }
+        if (bones.UpperArmR) { qq.setFromAxisAngle(AX, -1.18 + 0.58 * swR); bones.UpperArmR.quaternion.copy(rest.UpperArmR).multiply(qq); }
+        if (bones.LowerArmL) { qq.setFromAxisAngle(AX, -0.40 - 0.45 * Math.max(0, sw)); bones.LowerArmL.quaternion.copy(rest.LowerArmL).multiply(qq); }
+        if (bones.LowerArmR) { qq.setFromAxisAngle(AX, -0.40 - 0.45 * Math.max(0, swR)); bones.LowerArmR.quaternion.copy(rest.LowerArmR).multiply(qq); }
+        if (bones.Hips) {
+          qq.setFromAxisAngle(AY, hipSway * 0.32); bones.Hips.quaternion.copy(rest.Hips).multiply(qq);
+          const q2 = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), hipSway * 0.10);
+          bones.Hips.quaternion.multiply(q2);
+        }
+        if (bones.Abdomen) {
+          qq.setFromAxisAngle(new THREE.Vector3(0, 0, 1), -hipSway * 0.08); bones.Abdomen.quaternion.copy(rest.Abdomen).multiply(qq);
+        }
+        if (bones.Head) {
+          qq.setFromAxisAngle(AX, Math.sin(beat) * 0.14 * amp); bones.Head.quaternion.copy(rest.Head).multiply(qq);
+          const q3 = new THREE.Quaternion().setFromAxisAngle(AY, Math.sin(beat * 0.5 + 0.7) * 0.16 * amp);
+          bones.Head.quaternion.multiply(q3);
+        }
+        const step = Math.sin(beat * 0.5);
+        if (bones.UpperLegL) { qq.setFromAxisAngle(AX, Math.max(0, step) * 0.26 * amp); bones.UpperLegL.quaternion.copy(rest.UpperLegL).multiply(qq); }
+        if (bones.UpperLegR) { qq.setFromAxisAngle(AX, Math.max(0, -step) * 0.26 * amp); bones.UpperLegR.quaternion.copy(rest.UpperLegR).multiply(qq); }
+        if (bones.LowerLegL) { qq.setFromAxisAngle(AX, -Math.max(0, -step) * 0.26 * amp); bones.LowerLegL.quaternion.copy(rest.LowerLegL).multiply(qq); }
+        if (bones.LowerLegR) { qq.setFromAxisAngle(AX, -Math.max(0, step) * 0.26 * amp); bones.LowerLegR.quaternion.copy(rest.LowerLegR).multiply(qq); }
+        h.position.y = baseY + bounce * 0.035 * amp;
       } });
       poseGuard(h, { down: 1.30, elbow: 0.25 }); // شبكة أمان: أي نسخة مدنية لازم تخرج من وضع T
     };
