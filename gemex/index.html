@@ -3334,7 +3334,8 @@ function buildClub() {
       hb.traverse((o) => { if (o.isMesh && o.geometry) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); tb2.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); bb2.union(tb2); } });
       hb.position.set(W / 2 - 1.0, -bb2.min.y, 1.5);
       styleCiv(hb, { skin: 0xd9b48f, hair: 0x1c1210, eye: 0x2a2018, shirt: 0x14141c, trousers: 0x101018, shoes: 0x0c0c10 });
-      hb.rotation.y = Math.PI / 2;
+      poseGuard(hb, { down: 1.32, elbow: 0.30 });
+      hb.rotation.y = -Math.PI / 2; // تقابل الزباين مش الحيطة
       hb.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
       g.add(hb);
       CLUB.bartender = hb;
@@ -3708,6 +3709,7 @@ function buildClubFront() {
       h.position.set(CLUB.doorX + 3.2, -b4.min.y, CLUB.doorZ - 0.2);
       h.scale.x *= 1.07; h.scale.z *= 1.07;
       styleCiv(h, { skin: 0x9c7550, hair: 0x120e0b, eye: 0x201a14, shirt: 0x14181f, trousers: 0x0f1218, shoes: 0x0a0a0c });
+      poseGuard(h, { down: 1.35, elbow: 0.18 });
       h.rotation.y = Math.PI * 0.85;
       h.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
       scene.add(h);
@@ -3732,7 +3734,8 @@ function buildClubFront() {
         hv.position.set(CLUB.x - 8.4, -bv2.min.y, 1.45);
         hv.scale.x *= 0.96; hv.scale.z *= 0.96;
         styleCiv(hv, { skin: 0xc79b73, hair: 0x2b1a0e, eye: 0x2b2118, shirt: 0x4a2a24, trousers: 0x1a1a20, shoes: 0x101014 });
-        hv.rotation.y = 0;
+        poseGuard(hv, { down: 1.35, elbow: 0.18 });
+        hv.rotation.y = Math.PI; // مستقبل الداخل مش ضهره للباب
         hv.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
         scene.add(hv);
         CLUB.vipGuard = hv;
@@ -3766,6 +3769,24 @@ function styleCiv(h, o) {
   });
 }
 window.__styleCiv = styleCiv;
+// الجارد مش واقف في وضع T: ننزّل الدراعات جنبه ونجيب وقفة طبيعية
+function poseGuard(h, o) {
+  o = o || {};
+  const down = o.down === undefined ? 1.28 : o.down;
+  const elbow = o.elbow === undefined ? 0.20 : o.elbow;
+  const xAxis = new THREE.Vector3(1, 0, 0);
+  const tq = new THREE.Quaternion();
+  h.traverse((m) => {
+    if (!m.isBone) return;
+    if (m.name === 'UpperArmL' || m.name === 'UpperArmR') {
+      tq.setFromAxisAngle(xAxis, -down); m.quaternion.multiply(tq);
+    } else if (m.name === 'LowerArmL' || m.name === 'LowerArmR') {
+      tq.setFromAxisAngle(xAxis, -elbow); m.quaternion.multiply(tq);
+    }
+  });
+  h.updateMatrixWorld(true);
+}
+window.__poseGuard = poseGuard;
 window.__buildClubFront = buildClubFront; window.__CLUBFRONT = CLUBFRONT;
 window.__stage2 = window.__stage2 || function () {};
 // ---- مهمة الـVIP: جارد على الحبل، تجيب الدعوة من البار، ترجع تدخل
