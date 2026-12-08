@@ -128,8 +128,9 @@
     if(stageEl) stageEl.textContent = t;
     var fill=document.getElementById('ovfill'), lbl=document.getElementById('ovlbl');
     if(fill && typeof frac === 'number') {
-      // الشريط مايرجعش لورا أبداً: بناخد أعلى نسبة وصلناها
-      window.__fracMax = Math.max(window.__fracMax || 0, frac);
+      // الشريط مايرجعش لورا أبداً، ومايوصلش 100% غير لما اللعبة تبقى جاهزة فعلاً
+      const cap = window.__allowFull ? 1 : 0.99;
+      window.__fracMax = Math.min(cap, Math.max(window.__fracMax || 0, frac));
       fill.style.width = Math.max(2, Math.min(100, window.__fracMax * 100)) + '%';
     }
     if(lbl && t) lbl.textContent = t;
@@ -169,7 +170,7 @@
       }
     } catch (e4) {}
   };
-  window.__ovDone = function(){ ready = true; var o = document.getElementById('ov'); if(o){ o.classList.add('menu'); } };
+  window.__ovDone = function(){ ready = true; window.__allowFull = true; var f=document.getElementById('ovfill'); if(f) f.style.width='100%'; var o = document.getElementById('ov'); if(o){ o.classList.add('menu'); } };
   window.__ovPlay = function(story){
     var o = document.getElementById('ov');
     if(o){ o.classList.add('done'); setTimeout(function(){ if(o && o.parentNode) o.parentNode.removeChild(o); }, 500); }
