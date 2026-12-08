@@ -1332,10 +1332,10 @@ try {
     }
     const roof = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.05, 2.05), new THREE.MeshStandardMaterial({ map: stripeTex(colA, colB), roughness: 0.88, side: THREE.DoubleSide }));
     roof.position.set(0, 2.31, 0); roof.rotation.x = -0.05; roof.castShadow = true; g.add(roof);
-    const under = new THREE.Mesh(new THREE.PlaneGeometry(3.5, 2.05), new THREE.MeshStandardMaterial({ map: stripeTex(colA, colB), roughness: 0.95, side: THREE.DoubleSide }));
+    const under = new THREE.Mesh(new THREE.PlaneGeometry(3.5, 2.05), new THREE.MeshBasicMaterial({ map: stripeTex(colA, colB), color: 0xcfc8b8, side: THREE.DoubleSide }));
     under.rotation.x = Math.PI / 2 - 0.05; under.position.set(0, 2.27, 0); g.add(under);
     for (const sz of [1.0, -1.0]) {
-      const v = new THREE.Mesh(new THREE.PlaneGeometry(3.5, 0.34), new THREE.MeshStandardMaterial({ map: valanceTex(colA, colB), transparent: true, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.9 }));
+      const v = new THREE.Mesh(new THREE.PlaneGeometry(3.5, 0.34), new THREE.MeshBasicMaterial({ map: valanceTex(colA, colB), color: 0xd8d2c4, transparent: true, alphaTest: 0.5, side: THREE.DoubleSide }));
       v.position.set(0, 2.12, sz); g.add(v);
     }
     // الكنتر
@@ -1381,15 +1381,20 @@ try {
   // صفين بيقابلوا الشارع، وسكة في النص
   const rowA = [-182.4, -176.2, -170, -163.8, -157.6];
   const rowB = [-179.3, -173.1, -166.9, -160.7, -154.5];
-  rowA.forEach((x, k) => mkStall(x, 15.9, Math.PI, k % 2 ? '#2f6b4f' : '#b23a2e', '#e9e2d0', k === 1, k % 2 ? pomRec : appleRec, 7));
+  rowA.forEach((x, k) => mkStall(x, 14.4, Math.PI, k % 2 ? '#2f6b4f' : '#b23a2e', '#e9e2d0', k === 1, k % 2 ? pomRec : appleRec, 7));
   rowB.forEach((x, k) => mkStall(x, 10.9, Math.PI, k % 2 ? '#c8a13a' : '#3b5f8a', '#efe9da', false, k % 2 ? appleRec : pomRec, 7));
-  mkParasol(-186.4, 13.3, '#b23a2e', '#efe9da');
-  mkParasol(-161.2, 13.3, '#2f6b4f', '#efe9da');
-  mkParasol(-150.4, 12.6, '#c8a13a', '#efe9da');
+  mkParasol(-186.6, 12.8, '#b23a2e', '#efe9da');
+  mkParasol(-168.0, 17.7, '#2f6b4f', '#efe9da');
+  mkParasol(-153.2, 17.5, '#c8a13a', '#efe9da');
   // كراتين على أطراف الصف
   for (const cx of [-185.2, -152.6]) {
     scene.add(mkCrate(cx, MB, 9.7, 0.58, 0.3));
     scene.add(mkCrate(cx + 0.1, MB + 0.46, 9.66, 0.52, -0.4));
+  }
+  for (const cx of [-181.0, -158.4]) {
+    scene.add(mkCrate(cx, MB, 17.9, 0.62, 0.6));
+    scene.add(mkCrate(cx + 0.12, MB + 0.49, 17.86, 0.54, -0.2));
+    scene.add(mkCrate(cx + 0.06, MB + 0.92, 17.9, 0.46, 0.9));
   }
   // لافتة السوق
   {
