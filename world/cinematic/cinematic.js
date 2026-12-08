@@ -174,15 +174,16 @@ function arm(cues) {
   function stepOn(on) {
     if (!stepMesh) {
       const sc = window.__scene; if (!sc) return;
-      const g = new THREE.BoxGeometry(0.62, 0.56, 1.0);
+      const g = new THREE.BoxGeometry(0.66, 0.56, 0.58);
       const m = new THREE.MeshStandardMaterial({ color: 0xb9ab96, roughness: 0.95 });
       stepMesh = new THREE.Mesh(g, m);
-      stepMesh.position.set(-71.36, 0.32 + 0.28, 17.30);
+      stepMesh.position.set(-71.34, 0.32 + 0.28, 17.56);
       stepMesh.castShadow = true; stepMesh.receiveShadow = true;
       sc.add(stepMesh);
     }
     stepMesh.visible = on;
   }
+  window.__stepOn = stepOn;
   const HO = cues.ending && cues.ending.handover_at ? cues.ending.handover_at : 49.5;
   const cam3 = window.__cam;
 
