@@ -122,6 +122,7 @@
 <script>
 (function(){
   var stageEl = null, errEl = null, ovEl = null, ready = false;
+  if (/[?&]debug=1/.test(location.search)) document.documentElement.classList.add('dbg');
   window.__stage = function(t, frac){
     if(!stageEl){stageEl=document.getElementById('ovstage');errEl=document.getElementById('overr');ovEl=document.getElementById('ov');}
     if(stageEl) stageEl.textContent = t;
@@ -2474,6 +2475,8 @@ const _nightTimer = setInterval(() => {
   if (_nightTries > 6 || (NIGHTLIGHTS.length && POOLS)) clearInterval(_nightTimer);
 }, 1500);
 
+const __B = { n: 0, js: 0, r: 0 };
+window.__benchFrame = (n) => { __B.n = 0; __B.js = 0; __B.r = 0; window.__benchResult = null; window.__benchArmed = n || 90; };
 let fpsAvg = 0, prT = 0;
 const fpsEl = document.getElementById('fps');
 const msEl = document.getElementById('msread');
@@ -2502,14 +2505,16 @@ function tick() {
   if (window.__frozen) { requestAnimationFrame(tick); return; }
   const _now0 = performance.now();
   frameMeter(_now0);
+  const _tjs0 = _now0;
   const _dt = Math.min(clock.getDelta(), 0.05);
   update(_dt);
   updateTraffic(_dt);
   try { gmTick(_dt); } catch (e) {}
-  const now = performance.now();
+  const _tjs1 = performance.now();
+  const now = _tjs1;
   if (window.__frameMs && fpsEl) {
     const fps = 1000 / window.__frameMs;
-    if (now - prT > 400) fpsEl.textContent = 'FPS ' + Math.round(fps);
+    if (now - prT > 400) fpsEl.textContent = 'FPS ' + Math.round(fps) + (IS_SOFTWARE_GL ? ' (SW)' : '');
     if (IS_MOBILE) {
       fpsAvg = fpsAvg ? fpsAvg * 0.75 + fps * 0.25 : fps;
       if (now - prT > 1500) {
@@ -2522,8 +2527,19 @@ function tick() {
       }
     }
   }
+  const _tr0 = performance.now();
   try {
     renderer.render(scene, cam);
+    if (window.__benchArmed) {
+      const _tr1 = performance.now();
+      __B.n++; __B.js += (_tjs1 - _tjs0); __B.r += (_tr1 - _tr0);
+      if (__B.n >= window.__benchArmed) {
+        window.__benchResult = { jsMs: +(__B.js / __B.n).toFixed(2), renderMs: +(__B.r / __B.n).toFixed(2),
+          frameMs: window.__frameMs, calls: renderer.info.render.calls, tris: renderer.info.render.triangles,
+          programs: renderer.info.programs ? renderer.info.programs.length : null, dpr: prNow, w: canvas.width, h: canvas.height };
+        window.__benchArmed = 0; __B.n = 0; __B.js = 0; __B.r = 0;
+      }
+    }
     if (!window.__firstFrameOk) {
       window.__firstFrameOk = true;
       try {
@@ -3085,6 +3101,7 @@ window.__ready = true;
 <div id="run">جري</div>
 <div id="act"><div class="ab" id="jump">نط</div><div class="ab" id="punch">ضرب</div><div class="ab" id="car">عربية</div></div>
 <div id="hint">اسحب بالماوس للف</div>
+<style>html:not(.dbg) #fps,html:not(.dbg) #msread,html:not(.dbg) #gpu{display:none!important}</style>
 <div id="fps">FPS --</div>
 <div id="msread" dir="ltr" style="direction:ltr;position:fixed;left:8px;top:44px;z-index:60;font:600 12px/1.2 system-ui,sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:3px 7px;border-radius:6px;pointer-events:none">-- ms</div>
 <div id="gpu" dir="ltr" style="direction:ltr;position:fixed;left:8px;top:70px;z-index:60;font:500 9px/1.2 ui-monospace,monospace;color:#cfe0ea;background:rgba(0,0,0,.35);padding:2px 6px;border-radius:5px;pointer-events:none;max-width:74vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">GPU: --</div>
