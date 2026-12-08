@@ -271,6 +271,7 @@ scene.add(fillAmb);
 // ---------------------------------------------------------------- ليل إسكندرية
 const NIGHT = { on: true };
 function applyNight(on) {
+  if (window.__realSky) return;   // السما بقت HDRI حقيقي
   NIGHT.on = !!on;
   if (on) {
     scene.fog.color.setHex(0x0d131d); scene.fog.near = 240; scene.fog.far = 1100;
@@ -289,12 +290,46 @@ function applyNight(on) {
 window.__setNight = applyNight;
 applyNight(true);
 
+// ------------------------------------------------------------------ عالم حقيقي: سما HDRI (Poly Haven، CC0)
+window.__realSky = true;
+{
+  const realHdr = await new RGBELoader().loadAsync('world/sky/sky.hdr').catch(() => null);
+  if (realHdr) {
+    realHdr.mapping = THREE.EquirectangularReflectionMapping;
+    scene.background = realHdr;
+    scene.environment = realHdr;
+  }
+  scene.fog = new THREE.Fog(0xc9d6da, 260, 1500);
+  renderer.toneMappingExposure = 0.95;
+  if (sun) { sun.intensity = 2.6; sun.color.setHex(0xfff2de); }
+  hemi.color.setHex(0xcfe0ee); hemi.groundColor.setHex(0x5c5750); hemi.intensity = 0.55;
+  if (typeof fillAmb !== 'undefined') fillAmb.intensity = 0;
+  scene.traverse((o) => { if (o.isMesh && o.material && o.material === window.__skyMat) o.visible = false; });
+}
+
 // ------------------------------------------------------------------ أرضيات
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), mat({ map: conc, normalMap: conn, color: 0x9d8f79, roughness: 1, envMapIntensity: 0.25 }));
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(8000, 6000), mat({ map: conc, normalMap: conn, color: 0x9d8f79, roughness: 1, envMapIntensity: 0.25 }));
 ground.rotation.x = -Math.PI / 2;
-ground.position.set(0, 0.02, 1182);
+ground.position.set(0, 0.02, 2982);
 ground.receiveShadow = true;
 scene.add(ground);
+
+// أرض بملمس رمل ساحلي حقيقي (Poly Haven coast_sand_01، CC0) بدل الخرسانة
+{
+  const T3 = new THREE.TextureLoader();
+  const [sd, sn, sr] = await Promise.all([
+    T3.loadAsync('world/tex/sand_diff_1k.jpg'),
+    T3.loadAsync('world/tex/sand_nor_1k.jpg'),
+    T3.loadAsync('world/tex/sand_rough_1k.jpg'),
+  ]);
+  const RX = 8000 / 4.0, RY = 6000 / 4.0;
+  for (const t of [sd, sn, sr]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(RX, RY); t.anisotropy = 8; }
+  sd.colorSpace = THREE.SRGBColorSpace;
+  const gm = ground.material;
+  gm.map = sd; gm.normalMap = sn; gm.roughnessMap = sr;
+  gm.color.setHex(0xffffff); gm.roughness = 1; gm.metalness = 0;
+  gm.needsUpdate = true;
+}
 
 // ------------------------------------------------------------------ بحر بشادر حقيقي
 function makeWaterNormal(size) {
