@@ -3001,6 +3001,19 @@ window.__bench = (n) => {
 };
 window.__setPR = (v) => { renderer.setPixelRatio(v); renderer.setSize(window.innerWidth, window.innerHeight); };
 window.__info = () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles });
+// debug camera shot: renders one frame from a fixed offset around the player, no game update
+window.__viewShot = (dx, dy, dz, lx, ly, lz) => {
+  const pl = player.position;
+  window.__frozen = true;
+  const cp = cam.position.clone(), cq = cam.quaternion.clone();
+  cam.position.set(pl.x + dx, pl.y + dy, pl.z + dz);
+  cam.lookAt(pl.x + lx, pl.y + ly, pl.z + lz);
+  cam.updateMatrixWorld(true);
+  renderer.render(scene, cam);
+  cam.position.copy(cp); cam.quaternion.copy(cq);
+  return { pos: [+cam.position.x.toFixed(2), +cam.position.y.toFixed(2), +cam.position.z.toFixed(2)] };
+};
+window.__viewUnfreeze = () => { window.__frozen = false; };
 tick();
 window.__stage('جاهزة', 1);
 setTimeout(() => window.__ovDone(), 400);
