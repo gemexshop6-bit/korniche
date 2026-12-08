@@ -3241,7 +3241,12 @@ function buildClub() {
   add(new THREE.BoxGeometry(0.9, 1.05, 9), barM, W / 2 - 2.2, 0.52, 1.5);
   add(new THREE.BoxGeometry(1.1, 0.08, 9.2), clubMat(0x8f76ad, 0.22, 0.5, 0x6a3f8f, 0.55), W / 2 - 2.2, 1.09, 1.5);
   // bottle shelf behind the bar
-  add(new THREE.BoxGeometry(0.4, 2.2, 8.6), clubMat(0x241a33, 0.6, 0.1, 0x3a1f52, 0.5), W / 2 - 0.35, 1.6, 1.5);
+  add(new THREE.BoxGeometry(0.4, 2.2, 8.6), clubMat(0x2e2036, 0.6, 0.1, 0x6a4326, 0.85), W / 2 - 0.35, 1.6, 1.5);
+  // شرايط إضاءة على رف البوفيه عشان يبان من غير لمبة زيادة
+  const shelfStrip = new THREE.MeshBasicMaterial({ color: 0xffd9a0 });
+  add(new THREE.BoxGeometry(0.07, 0.045, 8.5), shelfStrip, W / 2 - 0.58, 1.47, 1.5);
+  add(new THREE.BoxGeometry(0.07, 0.045, 8.5), shelfStrip, W / 2 - 0.58, 1.97, 1.5);
+  add(new THREE.BoxGeometry(0.07, 0.05, 9.1), new THREE.MeshBasicMaterial({ color: 0xffb347 }), W / 2 - 2.75, 1.13, 1.5);
   const bottleCols = [0x4fd39a, 0xe08a3a, 0xe0556e, 0xf0cd6a, 0x6a92e0];
   for (let i = 0; i < 14; i++) {
     const c = bottleCols[i % bottleCols.length];
