@@ -142,24 +142,10 @@
     ready = true;
     if (failed) { errEl.textContent += '\n+ ' + String(msg || ''); return; }
     failed = true;
-    var last = stageEl ? stageEl.textContent : '';
     errEl.classList.add('on');
-    errEl.textContent = (last ? ('المرحلة: ' + last + '\n\n') : '') + String(msg || 'خطأ غير معروف');
-    if (stageEl) stageEl.textContent = 'حصل خطأ قبل ما اللعبة تبدأ';
-    try { if (window.__capsText) errEl.textContent += '\n\nالجهاز: ' + window.__capsText(); } catch (e2) {}
+    errEl.textContent = 'اللعبة ما اشتغلتش. اقفل الصفحة وافتحها تاني من نفس اللينك.';
+    if (stageEl) stageEl.textContent = '';
     try {
-      var probe = function () {
-        var c = document.createElement('canvas'), out = {};
-        ['webgl2', 'webgl', 'experimental-webgl'].forEach(function (k) {
-          var g = null; try { g = c.getContext(k); } catch (e3) { g = null; }
-          out[k] = !!g;
-        });
-        return out;
-      }();
-      errEl.textContent += '\n\nWebGL: ' + JSON.stringify(probe);
-      if (!probe.webgl2 && !probe.webgl) {
-        errEl.textContent += '\n\nالمتصفح ده مش شغال فيه WebGL خالص. افتح اللينك في كروم.';
-      }
       var a = document.getElementById('ovchrome');
       if (a) {
         var u = location.href;
@@ -187,7 +173,6 @@
   })();
   window.addEventListener('error', function(e){ window.__fail((e && e.message ? e.message : 'error') + (e && e.filename ? ('\n' + e.filename + ':' + e.lineno) : '')); });
   window.addEventListener('unhandledrejection', function(e){ var r = e && e.reason; window.__fail((r && (r.stack || r.message)) ? (r.stack || r.message) : String(r)); });
-  setTimeout(function(){ if(!ready && window.__stage) { window.__fail('واقف عند المرحلة اللي فوق من أكتر من 30 ثانية. غالبًا الذاكرة أو الشبكة.'); } }, 30000);
 })();
 </script>
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/" } }</script>
@@ -3001,6 +2986,7 @@ function tick() {
   update(_dt);
   updateTraffic(_dt);
   try { gmTick(_dt); } catch (e) {}
+  try { wpTick(); } catch (e) { if (!window.__wpErr) { window.__wpErr = String(e && (e.message || e)); console.warn('wp', window.__wpErr); } }
   try { clubTick(_dt); } catch (e) { if (!window.__clubErr) { window.__clubErr = String(e && (e.stack || e.message) || e); console.warn('club', window.__clubErr); } }
   const _tjs1 = performance.now();
   const now = _tjs1;
@@ -3783,6 +3769,68 @@ function gmAdvance() {
   }
 }
 window.__gmAdvance = gmAdvance;
+// ================= واية الهدف على الأرض + سهم في الشاشة =================
+const wp = { group: new THREE.Group(), gem: null, arrowEl: null, arEl: null, distEl: null };
+try {
+  const beam = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.55, 1.15, 18, 14, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0xffc63d, transparent: true, opacity: 0.44, depthWrite: false, side: THREE.DoubleSide })
+  );
+  beam.position.y = 9;
+  const gem = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.72, 0),
+    new THREE.MeshStandardMaterial({ color: 0xffd166, emissive: 0xffab1f, emissiveIntensity: 2.0, roughness: 0.25, metalness: 0.15 })
+  );
+  gem.position.y = 3.9;
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(1.6, 2.05, 30),
+    new THREE.MeshBasicMaterial({ color: 0xffcf5a, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false })
+  );
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.38;
+  wp.group.add(beam, gem, ring);
+  wp.gem = gem; wp.group.visible = false;
+  scene.add(wp.group);
+} catch (e) { console.warn('wp', e); }
+{
+  const el = document.createElement('div');
+  el.id = 'wpArrow';
+  el.style.cssText = 'position:fixed;left:0;top:0;z-index:26;display:none;align-items:center;gap:7px;padding:7px 11px;'
+    + 'border-radius:999px;background:rgba(8,12,18,.76);border:1px solid rgba(255,207,90,.62);color:#ffd166;'
+    + 'font:700 13px Cairo,system-ui;direction:rtl;pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,.45)';
+  el.innerHTML = '<span id="wpAr" style="display:inline-block;font-size:17px;line-height:1">&#9650;</span>'
+    + '<span id="wpDist">--</span>';
+  document.body.appendChild(el);
+  wp.arrowEl = el; wp.arEl = el.querySelector('#wpAr'); wp.distEl = el.querySelector('#wpDist');
+}
+function wpTick() {
+  const m = GM.active, p = window.__player;
+  if (!m || !m.target || !p) {
+    if (wp.group) wp.group.visible = false;
+    if (wp.arrowEl) wp.arrowEl.style.display = 'none';
+    return;
+  }
+  const dx = m.target.x - p.position.x, dz = m.target.z - p.position.z;
+  const d = Math.hypot(dx, dz);
+  wp.group.position.set(m.target.x, 0, m.target.z);
+  const inside = d <= m.target.r;
+  wp.group.visible = !inside;
+  if (inside) { wp.arrowEl.style.display = 'none'; return; }
+  const t = performance.now() / 1000;
+  if (wp.gem) { wp.gem.rotation.y = t * 1.7; wp.gem.position.y = 3.9 + Math.sin(t * 1.9) * 0.22; }
+  const f = new THREE.Vector3(); cam.getWorldDirection(f);
+  const rel = Math.atan2(f.x * dz - f.z * dx, f.x * dx + f.z * dz);
+  const w = window.innerWidth, h = window.innerHeight;
+  const R = Math.min(w, h) * 0.33;
+  wp.arrowEl.style.display = 'flex';
+  wp.arrowEl.style.left = (w / 2 + Math.sin(rel) * R).toFixed(1) + 'px';
+  wp.arrowEl.style.top = (h / 2 - Math.cos(rel) * R).toFixed(1) + 'px';
+  wp.arrowEl.style.transform = 'translate(-50%,-50%)';
+  wp.arEl.style.transform = 'rotate(' + (rel * 180 / Math.PI).toFixed(1) + 'deg)';
+  wp.distEl.textContent = Math.round(d) + ' م';
+}
+window.__wpTick = wpTick;
+window.__wp = () => ({ marker: wp.group ? wp.group.visible : false, arrow: wp.arrowEl ? wp.arrowEl.style.display : 'none', dist: wp.distEl ? wp.distEl.textContent : '' });
+
 let gmTickT = 0;
 function gmTick(dt) {
   if (GM.pending && performance.now() >= GM.pendingAt) { const nx = GM.pending; GM.pending = null; gmStart(nx); }
