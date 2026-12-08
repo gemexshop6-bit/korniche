@@ -1457,12 +1457,26 @@ const _tq = new THREE.Quaternion(), _tv = new THREE.Vector3(), _tone = new THREE
 function updateTraffic(dt) {
   for (const t of TRAFFIC) {
     let sp = t.speed;
-    // لو اللاعب واقف أو ماشي قدام العربية في نفس الحارة: العربية تفرمل وتقف
+    // لو اللاعب واقف أو ماشي أو سايق قدام العربية في نفس الحارة: العربية تفرمل وتقف
     try {
-      if (typeof carState !== 'undefined' && carState === 'out' && player) {
-        const dz = Math.abs(player.position.z - t.z);
-        const ahead = (player.position.x - t.x) * t.dir;
-        if (dz < 2.8 && ahead > -1.2 && ahead < 10) sp = Math.max(0, (ahead - 2.4) * 2.4);
+      const inCar = (typeof carState !== 'undefined' && carState === 'in' && window.__car);
+      const tgt = inCar ? window.__car.position : ((typeof carState !== 'undefined' && carState === 'out' && player) ? player.position : null);
+      if (tgt) {
+        // العربية أطول وأعرض من اللاعب، فمسافة الأمان والنظر أوسع
+        const halfW = inCar ? 3.3 : 2.8;
+        const gap = inCar ? 5.4 : 2.4;
+        const look = inCar ? 15 : 10;
+        const dz = Math.abs(tgt.z - t.z);
+        const ahead = (tgt.x - t.x) * t.dir;
+        if (dz < halfW && ahead > -3.0 && ahead < look) sp = Math.max(0, (ahead - gap) * 2.2);
+      }
+    } catch (e) {}
+    // مفيش عربية تعدي من جوه عربية: مسافة أمان بين العربيات في نفس الحارة
+    try {
+      for (const o of TRAFFIC) {
+        if (o === t || o.z !== t.z || o.dir !== t.dir) continue;
+        const d2 = (o.x - t.x) * t.dir;
+        if (d2 > 0 && d2 < 9) sp = Math.min(sp, Math.max(0, (d2 - 6.0) * 2.2));
       }
     } catch (e) {}
     t.x += t.dir * sp * dt;
