@@ -3661,7 +3661,7 @@ function buildClubFront() {
   CLUBFRONT.built = true; CLUBFRONT.group = g;
   // بودي جارد على الباب
   try {
-    const rec = civRecs[2] || civRecs[0];
+    const rec = civRecs[0] || civRecs[2];
     if (rec) {
       const h = cloneSkinned(rec.scene);
       const b3 = new THREE.Box3(), t3 = new THREE.Box3();
@@ -3682,6 +3682,30 @@ function buildClubFront() {
       h.rotation.y = Math.PI * 0.85;
       h.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
       scene.add(h);
+      // جارد الـVIP جوّه النادي، واقف على الحبل ومستقبل الأرضية
+      const recV = civRecs[0] || civRecs[2];
+      if (recV) {
+        const hv = cloneSkinned(recV.scene);
+        const bv = new THREE.Box3(), tv = new THREE.Box3();
+        hv.updateMatrixWorld(true);
+        hv.traverse((o) => {
+          if (!o.isMesh) return;
+          if (o.isSkinnedMesh && o.computeBoundingBox) { o.computeBoundingBox(); if (o.boundingBox) { tv.copy(o.boundingBox).applyMatrix4(o.matrixWorld); bv.union(tv); return; } }
+          if (!o.geometry) return;
+          if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+          tv.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); bv.union(tv);
+        });
+        const sv = new THREE.Vector3(); bv.getSize(sv);
+        hv.scale.multiplyScalar(1.8 / (sv.y || 1));
+        hv.updateMatrixWorld(true);
+        const bv2 = new THREE.Box3(), tv2 = new THREE.Box3();
+        hv.traverse((o) => { if (o.isMesh && o.geometry) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); tv2.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); bv2.union(tv2); } });
+        hv.position.set(CLUB.x - 8.4, -bv2.min.y, 1.45);
+        hv.rotation.y = 0;
+        hv.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+        scene.add(hv);
+        CLUB.vipGuard = hv;
+      }
     }
   } catch (e) {}
 }
