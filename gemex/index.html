@@ -2234,6 +2234,19 @@ function update(dt) {
 
   // تصادم: مفيش دخول في المباني ولا النخل
   const PR = 0.38;
+  // عربيات المرور بتتحرك كل فريم، فبنعمل تصادم ديناميكي قبل التصادم الثابت
+  if (!window.__inClub && typeof TRAFFIC !== 'undefined') {
+    for (let ti = 0; ti < TRAFFIC.length; ti++) {
+      const t = TRAFFIC[ti];
+      const cdx = player.position.x - t.x, cdz = player.position.z - t.z;
+      const chw = 2.35, chd = 0.98;
+      if (Math.abs(cdx) < chw + PR && Math.abs(cdz) < chd + PR) {
+        const cox = chw + PR - Math.abs(cdx), coz = chd + PR - Math.abs(cdz);
+        if (cox < coz) player.position.x = t.x + Math.sign(cdx || 1) * (chw + PR);
+        else player.position.z = t.z + Math.sign(cdz || 1) * (chd + PR);
+      }
+    }
+  }
   if (!window.__inClub) for (let ci = 0; ci < COLLIDERS.length; ci++) {
     const c = COLLIDERS[ci];
     if (c.outer && window.__noCollide && window.__noCollide(player.position)) continue;
@@ -3437,7 +3450,7 @@ function buildClub() {
       return b3;
     };
     const npcs = [];
-    const mk = (px, pz, ry, recIdx, phase, amp) => {
+    const mk = (px, pz, ry, recIdx, phase, amp, py) => {
       const rec = civRecs[recIdx % civRecs.length];
       if (!rec) return;
       const h = cloneSkinned(rec.scene);
@@ -3450,7 +3463,7 @@ function buildClub() {
       h.scale.multiplyScalar(k);
       h.updateMatrixWorld(true);
       bx = fit(h);
-      h.position.set(px, -bx.min.y, pz);
+      h.position.set(px, (py || 0) - bx.min.y, pz);
       h.rotation.y = ry;
       h.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
       g.add(h);
@@ -3507,7 +3520,7 @@ function buildClub() {
     mk(-5.4, 1.2, Math.PI * 0.85, 3, 2.1, 0.9);
     mk(4.4, 2.6, Math.PI * 1.1, 3, 3.4, 0.85);
     mk(7.9, 3.6, Math.PI * 1.25, 1, 4.2, 0.8);
-    mk(-9.2, 4.6, Math.PI * 0.7, 0, 5.1, 0.75);
+    mk(-9.2, 4.6, Math.PI * 0.7, 0, 5.1, 0.75, 0.4);   // واقف على منصة الـVIP مش جوّاها
     mk(-1.1, -3.2, Math.PI, 3, 1.9, 1.0);
     mk(1.2, -3.6, Math.PI, 0, 2.8, 1.0);
     mk(-3.9, -2.9, Math.PI * 0.92, 1, 3.9, 0.95);
@@ -3515,7 +3528,7 @@ function buildClub() {
     mk(-6.6, -2.2, Math.PI * 0.8, 3, 5.6, 0.9);
     mk(-2.2, 1.4, Math.PI, 3, 6.4, 0.9);
     mk(0.8, 2.6, Math.PI * 0.95, 1, 7.2, 0.9);
-    mk(-4.8, 3.4, Math.PI * 1.05, 0, 8.1, 0.85);
+    mk(-4.3, 3.4, Math.PI * 1.05, 0, 8.1, 0.85);   // بعيد عن حرف المنصة
     mk(-7.6, -4.4, 0.22, 3, 2.4, 0.35);   // الدي جي ورا الكابينة
     CLUB.npcs = npcs;
   } catch (e) { console.warn('crowd build failed', e && e.message); }
