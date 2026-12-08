@@ -3313,6 +3313,33 @@ function buildClub() {
   // bar lights: warm wash over the counter and a backlight behind the bottles
   const barLight = new THREE.PointLight(0xffc27a, 62, 13, 1.35);
   barLight.position.set(W / 2 - 2.9, 2.6, 1.5); g.add(barLight); CLUB.barLight = barLight;
+  // بارمن واقفة ورا البار
+  try {
+    const recB = civRecs[1];
+    if (recB) {
+      const hb = cloneSkinned(recB.scene);
+      const bb = new THREE.Box3(), tb = new THREE.Box3();
+      hb.updateMatrixWorld(true);
+      hb.traverse((o) => {
+        if (!o.isMesh) return;
+        if (o.isSkinnedMesh && o.computeBoundingBox) { o.computeBoundingBox(); if (o.boundingBox) { tb.copy(o.boundingBox).applyMatrix4(o.matrixWorld); bb.union(tb); return; } }
+        if (!o.geometry) return;
+        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+        tb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); bb.union(tb);
+      });
+      const sb = new THREE.Vector3(); bb.getSize(sb);
+      hb.scale.multiplyScalar(1.68 / (sb.y || 1));
+      hb.updateMatrixWorld(true);
+      const bb2 = new THREE.Box3(), tb2 = new THREE.Box3();
+      hb.traverse((o) => { if (o.isMesh && o.geometry) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); tb2.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); bb2.union(tb2); } });
+      hb.position.set(W / 2 - 1.0, -bb2.min.y, 1.5);
+      styleCiv(hb, { skin: 0xd9b48f, hair: 0x1c1210, eye: 0x2a2018, shirt: 0x14141c, trousers: 0x101018, shoes: 0x0c0c10 });
+      hb.rotation.y = Math.PI / 2;
+      hb.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+      g.add(hb);
+      CLUB.bartender = hb;
+    }
+  } catch (e) {}
   const shelfGlow = new THREE.PointLight(0xff8fd0, 34, 7.5, 1.5);
   shelfGlow.position.set(W / 2 - 1.0, 2.2, 1.5); g.add(shelfGlow);
 
@@ -3679,6 +3706,8 @@ function buildClubFront() {
       const b4 = new THREE.Box3(), t4 = new THREE.Box3();
       h.traverse((o) => { if (o.isMesh && o.geometry) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); t4.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); b4.union(t4); } });
       h.position.set(CLUB.doorX + 3.2, -b4.min.y, CLUB.doorZ - 0.2);
+      h.scale.x *= 1.07; h.scale.z *= 1.07;
+      styleCiv(h, { skin: 0x9c7550, hair: 0x120e0b, eye: 0x201a14, shirt: 0x14181f, trousers: 0x0f1218, shoes: 0x0a0a0c });
       h.rotation.y = Math.PI * 0.85;
       h.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
       scene.add(h);
@@ -3701,6 +3730,8 @@ function buildClubFront() {
         const bv2 = new THREE.Box3(), tv2 = new THREE.Box3();
         hv.traverse((o) => { if (o.isMesh && o.geometry) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); tv2.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); bv2.union(tv2); } });
         hv.position.set(CLUB.x - 8.4, -bv2.min.y, 1.45);
+        hv.scale.x *= 0.96; hv.scale.z *= 0.96;
+        styleCiv(hv, { skin: 0xc79b73, hair: 0x2b1a0e, eye: 0x2b2118, shirt: 0x4a2a24, trousers: 0x1a1a20, shoes: 0x101014 });
         hv.rotation.y = 0;
         hv.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
         scene.add(hv);
@@ -3709,6 +3740,32 @@ function buildClubFront() {
     }
   } catch (e) {}
 }
+// كل شخصية ليها وش وبنية مختلفة، والماتيريال مشترك فبنعمله نسخة لكل واحد
+function styleCiv(h, o) {
+  o = o || {};
+  const pick = (n) => {
+    if (!n) return null;
+    if (n.indexOf('Body_1') >= 0) return o.shirt;
+    if (n.indexOf('Body_2') >= 0) return o.skin;
+    if (n.indexOf('Legs_1') >= 0) return o.skin;
+    if (n.indexOf('Legs_2') >= 0) return o.trousers;
+    if (n.indexOf('Head_1') >= 0) return o.skin;
+    if (n.indexOf('Head_2') >= 0) return o.hair;
+    if (n.indexOf('Head_3') >= 0) return o.eye;
+    if (n.indexOf('Head_4') >= 0) return o.hair;
+    if (n.indexOf('Feet_2') >= 0) return o.shoes;
+    if (n.indexOf('Feet_1') >= 0) return o.trousers;
+    return null;
+  };
+  h.traverse((m) => {
+    if (!m.isMesh && !m.isSkinnedMesh) return;
+    const c = pick(m.name);
+    if (c === null || c === undefined) return;
+    m.material = m.material.clone();
+    if (m.material.color) m.material.color.setHex(c);
+  });
+}
+window.__styleCiv = styleCiv;
 window.__buildClubFront = buildClubFront; window.__CLUBFRONT = CLUBFRONT;
 window.__stage2 = window.__stage2 || function () {};
 // ---- مهمة الـVIP: جارد على الحبل، تجيب الدعوة من البار، ترجع تدخل
