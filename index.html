@@ -2031,11 +2031,39 @@ function updateSettingsInfo() {
   const ms = window.__frameMs;
   el.textContent = (ms ? ms.toFixed(1) + ' ms · ' + Math.round(1000 / ms) + ' fps' : '-- ms') + '\nGPU: ' + (GL_NAME || 'unknown');
 }
+// لمس موثوق: بعض WebView مش بتبعت click جوه overlay، فبنسمع pointer/touch كمان
+let tapLockUntil = 0;
+function bindTap(el, fn) {
+  if (!el) return;
+  let last = 0;
+  const press = (on) => { el.style.transform = on ? 'scale(.96)' : ''; el.style.filter = on ? 'brightness(1.3)' : ''; };
+  const fire = (e) => {
+    const now = performance.now();
+    if (now < tapLockUntil) return;
+    if (now - last < 400) return;
+    last = now;
+    if (e && e.cancelable) e.preventDefault();
+    if (e && e.stopPropagation) e.stopPropagation();
+    press(false);
+    try { fn(); } catch (err) { console.warn('tap fail', err && err.message); }
+  };
+  el.addEventListener('pointerdown', () => press(true), { passive: true });
+  el.addEventListener('pointerup', fire, { passive: false });
+  el.addEventListener('pointercancel', () => press(false));
+  el.addEventListener('touchstart', () => press(true), { passive: true });
+  el.addEventListener('touchend', fire, { passive: false });
+  el.addEventListener('touchcancel', () => press(false));
+  el.addEventListener('click', fire);
+  el.style.touchAction = 'manipulation';
+  el.style.webkitTapHighlightColor = 'rgba(255,255,255,.25)';
+}
+window.__bindTap = bindTap;
 function openSettings(open) {
   const ov = document.getElementById('setov');
   if (!ov) return;
   ov.style.display = open ? 'flex' : 'none';
   window.__setOpen = !!open;
+  if (open) tapLockUntil = performance.now() + 450;
   if (open) { syncSettingsUI(); updateSettingsInfo(); }
 }
 // ---------------------------------------------------------------- الأماكن: جدول واحد
@@ -2057,15 +2085,15 @@ function goToPlace(i) {
     window.__player.position.set(pl.x, pl.y, pl.z);
     if (window.__yaw) window.__yaw(pl.yaw);
   };
+  put();
   if (pl.indoor && !(window.__flatZone && window.__merged)) {
-    // الموديل الداخلي بيوصل بعد الشارع، وقيود الشارع بترجّع اللاعب لـz 18 لحد ما يخلص.
-    // فبنسيبه مكانه لحد ما يبقى جاهز وبعدين بننقله مرة واحدة.
+    // البيت لسه بيحمّل: بنثبّت النقطة كل 150ms لحد ما الداخل يبقى جاهز،
+    // عشان الزرار يبان شغال فورًا بدل ما يستنى نص دقيقة.
     let n = 0;
     const t = setInterval(() => {
-      if ((window.__flatZone && window.__merged) || ++n > 400) { clearInterval(t); put(); }
+      put();
+      if ((window.__flatZone && window.__merged) || ++n > 200) clearInterval(t);
     }, 150);
-  } else {
-    put();
   }
 }
 window.__goToPlace = goToPlace;
@@ -2075,6 +2103,7 @@ function openPlaces(open) {
   if (!ov) return;
   ov.style.display = open ? 'flex' : 'none';
   window.__placesOpen = !!open;
+  if (open) tapLockUntil = performance.now() + 450;
 }
 window.__openPlaces = openPlaces;
 {
@@ -2086,16 +2115,15 @@ window.__openPlaces = openPlaces;
       b.textContent = p.name + (p.indoor ? '  ·  جوّه' : '');
       b.setAttribute('data-place', String(i));
       b.style.cssText = 'display:block;width:100%;text-align:right;padding:13px 14px;margin:0 0 8px;border-radius:11px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.07);color:#eaf6ff;font:700 14px system-ui,sans-serif';
-      b.addEventListener('click', () => goToPlace(i));
+      bindTap(b, () => goToPlace(i));
       list.appendChild(b);
     });
   }
-  const hb = document.getElementById('sethome');
-  if (hb) hb.addEventListener('click', () => goToPlace(0));
+  bindTap(document.getElementById('sethome'), () => goToPlace(0));
   const pb = document.getElementById('setplaces');
-  if (pb) pb.addEventListener('click', () => { openSettings(false); openPlaces(true); });
+  bindTap(pb, () => { openSettings(false); openPlaces(true); });
   const pc = document.getElementById('plcclose');
-  if (pc) pc.addEventListener('click', () => openPlaces(false));
+  bindTap(pc, () => openPlaces(false));
 }
 window.__openSettings = openSettings;
 {
@@ -2111,11 +2139,11 @@ window.__openSettings = openSettings;
       : 'المتصفح ده مش بيدعم WebGL2. افتح اللينك في كروم وهتلاقي اللعبة أسرع بكتير.';
   }
   const sb = document.getElementById('setbtn');
-  if (sb) sb.addEventListener('click', () => openSettings(true));
+  bindTap(sb, () => openSettings(true));
   const sc = document.getElementById('setclose');
-  if (sc) sc.addEventListener('click', () => openSettings(false));
+  bindTap(sc, () => openSettings(false));
   document.querySelectorAll('#setbtns button').forEach((b) => {
-    b.addEventListener('click', () => applyPreset(b.getAttribute('data-q')));
+    bindTap(b, () => applyPreset(b.getAttribute('data-q')));
   });
 }
 // جوه تطبيق الأندرويد (WebView) بنبدأ على الجودة العالية، وفي المتصفح زي ما هو
