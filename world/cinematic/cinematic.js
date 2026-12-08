@@ -1,0 +1,137 @@
+// ============================================================
+// المقدمة: مشهد افتتاحي 52 ثانية مبني على world/cinematic/cues.json
+// بيتشغّل بعد التحميل. ?cine=0 بيقفله، و?cine=1 بيجبره.
+// ============================================================
+const P = new URLSearchParams(location.search);
+if (P.get('cine') !== '0') boot();
+
+async function boot() {
+  let cues = null;
+  try {
+    const r = await fetch('world/cinematic/cues.json', { cache: 'no-store' });
+    cues = await r.json();
+  } catch (e) { return; }
+  if (!cues || !cues.lines || !cues.lines.length) return;
+  const wait = setInterval(() => {
+    if (window.__ready && window.__cam && window.__player) { clearInterval(wait); arm(cues); }
+  }, 150);
+}
+
+const smooth = (x) => x * x * (3 - 2 * x);
+const V = (x, y, z) => ({ x, y, z });
+const lerpV = (a, b, k) => V(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k, a.z + (b.z - a.z) * k);
+
+function arm(cues) {
+  const wrap = document.createElement('div');
+  wrap.id = 'cineGoWrap';
+  wrap.style.cssText = 'position:fixed;inset:0;z-index:80;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:radial-gradient(circle at 50% 35%,rgba(20,26,32,.72),rgba(8,10,13,.94));color:#fff;font-family:Cairo,system-ui,sans-serif;text-align:center';
+  wrap.innerHTML = '<div style="font:700 30px Cairo,system-ui;letter-spacing:.5px">حي الكورنيش</div>'
+    + '<div style="font:400 15px Cairo,system-ui;opacity:.75;max-width:78%">الإسكندرية، قبل وبعد</div>'
+    + '<button id="cineGo" style="margin-top:8px;padding:14px 34px;border-radius:40px;border:1px solid rgba(255,255,255,.45);background:rgba(255,255,255,.12);color:#fff;font:600 20px Cairo,system-ui">▶ اتفرج</button>';
+  document.body.appendChild(wrap);
+
+  const state = { on: false, t0: 0, audios: [], fired: [], ended: false };
+  const hud = ['joy', 'run', 'act', 'hint', 'fps'].map((id) => document.getElementById(id)).filter(Boolean);
+
+  function start() {
+    wrap.remove();
+    hud.forEach((e) => { e.style.display = 'none'; });
+    state.audios = cues.lines.map((l) => {
+      const a = new Audio(l.file);
+      a.preload = 'auto';
+      a.volume = 1;
+      return a;
+    });
+    state.fired = cues.lines.map(() => false);
+    window.__camLock = true;
+    const sk = document.createElement('button');
+    sk.id = 'cineSkip';
+    sk.textContent = 'تخطي';
+    sk.style.cssText = 'position:fixed;top:14px;right:14px;z-index:81;padding:9px 18px;border-radius:30px;border:1px solid rgba(255,255,255,.4);background:rgba(0,0,0,.45);color:#fff;font:600 15px Cairo,system-ui';
+    sk.onclick = () => finish();
+    document.body.appendChild(sk);
+    state.on = true;
+    state.t0 = performance.now();
+    window.__cineStart = true;
+    requestAnimationFrame(loop);
+  }
+
+  function finish() {
+    if (state.ended) return;
+    state.ended = true;
+    state.on = false;
+    state.audios.forEach((a) => { try { a.pause(); } catch (e) {} });
+    const sk = document.getElementById('cineSkip');
+    if (sk) sk.remove();
+    hud.forEach((e) => { e.style.display = ''; });
+    window.__camLock = false;
+    window.__cineStart = false;
+    if (window.__player) window.__player.position.set(-71.3, 0.32, 17.4);
+  }
+
+  document.getElementById('cineGo').onclick = start;
+  window.__cineTo = (t) => { state.t0 = performance.now() - t * 1000; };
+
+  // ---------- الكاميرا: كل لقطة من وإلى ----------
+  function cam(t) {
+    const player = window.__player;
+    if (t < 18) {
+      // دوللي بطيء على الطريق، بيبص لقدام في الشارع: عمارات على اليمين والبحر على الشمال
+      const k = smooth(Math.min(1, t / 18));
+      const x = -148 + 84 * k;
+      player.position.set(-71.3, 0.32, 40);
+      return { p: V(x, 1.66 + 0.06 * Math.sin(t * 0.7), 5.6), l: V(x + 34, 2.6, 11.0) };
+    }
+    if (t < 22) {
+      player.position.set(-71.3, 0.32, 40);
+      return { p: V(-74.2, 1.55, 5.2), l: V(-71.3, 3.4, 18.4) };
+    }
+    if (t < 34) {
+      const k = smooth(Math.min(1, (t - 22) / 12));
+      const pz = 10.4 + 7.0 * k;
+      player.position.set(-71.3, 0.32, pz);
+      player.rotation.y = 0;
+      return { p: V(-70.6, 1.86, pz - 4.4), l: V(-71.3, 1.4, pz + 0.6) };
+    }
+    if (t < 37) {
+      player.position.set(-71.3, 0.32, 17.15);
+      player.rotation.y = 0;
+      const k = smooth(Math.min(1, (t - 34) / 3));
+      return { p: V(-71.3, 1.42, 14.4), l: lerpV(V(-71.3, 3.4, 18.3), V(-71.3, 10.5, 18.3), k) };
+    }
+    if (t < 41) {
+      // كلوز على وشه، هو باصص للعمارة والكاميرا قصاده
+      player.position.set(-71.3, 0.32, 17.2);
+      player.rotation.y = Math.PI;
+      const k = smooth(Math.min(1, (t - 37) / 3));
+      return { p: lerpV(V(-71.3, 1.58, 14.6), V(-71.28, 1.6, 14.95), k), l: V(-71.3, 1.62, 17.2) };
+    }
+    player.position.set(-71.3, 0.32, 17.25);
+    player.rotation.y = Math.PI;
+    const k = smooth(Math.min(1, (t - 41) / 2.5));
+    return { p: lerpV(V(-71.28, 1.6, 14.95), V(-70.75, 1.42, 14.1), k), l: V(-71.3, 1.42, 17.25) };
+  }
+
+  const HO = cues.ending && cues.ending.handover_at ? cues.ending.handover_at : 49.5;
+  const cam3 = window.__cam;
+
+  function loop() {
+    if (!state.on) return;
+    const t = (performance.now() - state.t0) / 1000;
+    cues.lines.forEach((l, i) => {
+      if (state.fired[i] || !l.file) return;
+      if (t >= l.t) {
+        state.fired[i] = true;
+        try { state.audios[i].play().catch(() => {}); } catch (e) {}
+      }
+    });
+    try {
+      const s = cam(t);
+      cam3.position.set(s.p.x, s.p.y, s.p.z);
+      cam3.lookAt(s.l.x, s.l.y, s.l.z);
+      if (cam3.fov !== 46) { cam3.fov = 46; cam3.updateProjectionMatrix(); }
+    } catch (e) { finish(); return; }
+    if (t >= HO) { finish(); return; }
+    requestAnimationFrame(loop);
+  }
+}
