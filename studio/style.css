@@ -28,7 +28,7 @@ body{padding-bottom:84px;}
 /* ---------- screens ---------- */
 .screen{display:none;padding:14px 12px 8px;}
 /* studio screen: only the mic, the beat and the lyrics */
-body[data-screen="studio"] #topbar{display:none;}
+#topbar{display:none;}
 body[data-screen="studio"] .screen{padding-top:18px;}
 
 .screen.active{display:block;}
