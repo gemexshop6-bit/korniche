@@ -1951,6 +1951,8 @@ function driveCar(dt, mag, ix, iz) {
   if (Math.abs(fwd) > 0.1) myCar.rotation.y -= ix * dt * 1.5;
   player.position.copy(myCar.position);
   player.rotation.y = myCar.rotation.y;
+  // الكاميرا تلف مع العربية، تفضل وراها مش على جنبها
+  yaw = -myCar.rotation.y - Math.PI / 2;
 }
 function toggleCar() {
   if (carState === 'out') {
@@ -2094,11 +2096,13 @@ function updateCamera(dt = 0.016) {
   }
   const indoor = (window.__camMin || 0.25) > 0.3;
   const stair = !!window.__stairCam;
+  // في العربية: كاميرا مطاردة ورا العربية على مسافة، مش جوّاها
+  const driving = (typeof carState !== 'undefined' && carState === 'in');
   // جوه الشقة الغرف ~3.4 م، فمش بنقرّب الكاميرا من اللاعب: بنبعدها، نرفعها فوق راسه،
   // نميلها لتحت، ونزيحها على الكتف شوية، والحيطة اللي بينها وبينه بتتقص.
-  const dUse = stair ? 3.0 : (indoor ? 3.1 : dist);
+  const dUse = stair ? 3.0 : (driving ? 7.4 : (indoor ? 3.1 : dist));
   const pitchU = stair ? Math.max(0.26, Math.min(0.60, pitch + 0.34)) : (indoor ? Math.max(0.20, Math.min(0.55, pitch + 0.30)) : pitch);
-  const px = focusObj.position.x, py = focusObj.position.y + (stair ? 1.12 : (indoor ? 1.18 : 0.90)), pz = focusObj.position.z;
+  const px = focusObj.position.x, py = focusObj.position.y + (stair ? 1.12 : (driving ? 1.25 : (indoor ? 1.18 : 0.90))), pz = focusObj.position.z;
   const sh = (indoor && !stair) ? 0.42 : 0;
   const rx = -Math.sin(yaw), rz = Math.cos(yaw);
   const cx = px + Math.cos(yaw) * dUse * Math.cos(pitchU) + rx * sh;
@@ -2111,7 +2115,7 @@ function updateCamera(dt = 0.016) {
   const head = new THREE.Vector3(px, py - 0.1, pz);
   let want = new THREE.Vector3(cx, Math.max(0.75, cy), cz);
   camRayTick++;
-  if (!look.dragging && camBlockers.length && (camRayTick % (indoor ? 2 : 5) === 0 || camRayTick < 3)) {
+  if (!look.dragging && !driving && camBlockers.length && (camRayTick % (indoor ? 2 : 5) === 0 || camRayTick < 3)) {
     const dv = new THREE.Vector3().subVectors(want, head);
     const len = dv.length();
     if (len > 0.01) {
