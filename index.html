@@ -512,6 +512,8 @@ async function pbrSet(base) {
 }
 const SET_ASPH = await pbrSet('world/tex/road');
 const SET_WALK = await pbrSet('world/tex/walk');
+// طبقة 3: حيطة حقيقية للعمارات (Poly Haven CC0): طين/بيج قديم، خرسانة مطليّة، جبس رمادي
+const SET_WALLS = [await pbrSet('world/tex/wall_b'), await pbrSet('world/tex/wall_a'), await pbrSet('world/tex/wall_c')];
 
 function surfMat(S, w, d, tile, colorHex) {
   const rx = Math.max(1, Math.round(w / tile)), rz = Math.max(1, Math.round(d / tile));
@@ -640,14 +642,14 @@ const ironMat = mat({ color: 0x2f3338, roughness: 0.45, metalness: 0.7 });
 const _facadeTex = new Map();
 function facadeTextures(style) {
   if (_facadeTex.has(style)) return _facadeTex.get(style);
-  const src = style === 1 ? [fac2c, fac2n, fac2r] : [conc, conn, null];
+  const S = SET_WALLS[style] || SET_WALLS[0];
   const clone = (t) => {
     if (!t) return null;
     const c = t.clone(); c.needsUpdate = true;
     c.wrapS = c.wrapT = THREE.RepeatWrapping; c.repeat.set(1, 1);
     return c;
   };
-  const set = { map: clone(src[0]), normalMap: clone(src[1]), roughnessMap: clone(src[2]) };
+  const set = { map: clone(S.c), normalMap: clone(S.n), roughnessMap: clone(S.r) };
   _facadeTex.set(style, set);
   return set;
 }
@@ -707,7 +709,7 @@ function windowUnit(g, x, y, z, w, h, shutter, ac) {
   }
   if (ac) {
     const box = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.6, 0.55), acMat);
-    box.position.set(x + w * 0.9, y - h / 2 + 0.35, z + 0.3);
+    box.position.set(x + w * 0.9, y - h / 2 + 0.35, z - 0.45);
     box.castShadow = true;
     g.add(box);
   }
@@ -891,6 +893,51 @@ function flushShopBatch() {
   window.__shopBatch = made;
 }
 
+// واجهة مثقوبة فعلياً: الشبابيك فتحات حقيقية بعمق الحيطة، مش رسومات على صندوق
+// ترجع { mesh, yRows, xs } والمستدعي بيحط الزجاج جوه الفتحة
+const WALL_T = 0.36;
+function piercedFacade({ w, h, d, baseH, floorH, yRows, xs, matStyle, tint, winW, winH }) {
+  const T = WALL_T, WW = winW, HW = winH;
+  const geos = [];
+  const zC = -d / 2 - T / 2;
+  const add = (bw, bh, px, py, pz) => {
+    const g = scaleBoxUVs(new THREE.BoxGeometry(bw, bh, T), bw, bh, T, 2.6, 2.6);
+    g.translate(px, py, pz === undefined ? zC : pz);
+    geos.push(g);
+  };
+  // أحزمة أفقية بين الأدوار
+  let yPrev = baseH;
+  for (const y of yRows) {
+    const yb = y - HW / 2;
+    if (yb > yPrev + 0.02) add(w, yb - yPrev, 0, (yb + yPrev) / 2);
+    yPrev = y + HW / 2;
+  }
+  if (h - yPrev > 0.02) add(w, h - yPrev, 0, (h + yPrev) / 2);
+  // دعامات رأسية بين الفتحات
+  for (const y of yRows) {
+    let xPrev = -w / 2;
+    for (const x of xs) {
+      const xl = x - WW / 2;
+      if (xl - xPrev > 0.02) add(xl - xPrev, HW, (xl + xPrev) / 2, y);
+      xPrev = x + WW / 2;
+    }
+    if (w / 2 - xPrev > 0.02) add(w / 2 - xPrev, HW, (w / 2 + xPrev) / 2, y);
+  }
+  // كرسي وحجر بروز تحت وفوق كل فتحة
+  for (const y of yRows) for (const x of xs) {
+    const s = scaleBoxUVs(new THREE.BoxGeometry(WW + 0.34, 0.13, 0.42), WW, 0.13, 0.42, 1.2, 1.2);
+    s.translate(x, y - HW / 2 - 0.07, -d / 2 - T - 0.02); geos.push(s);
+    const l = scaleBoxUVs(new THREE.BoxGeometry(WW + 0.28, 0.11, 0.26), WW, 0.11, 0.26, 1.2, 1.2);
+    l.translate(x, y + HW / 2 + 0.05, -d / 2 - T + 0.02); geos.push(l);
+  }
+  let merged = null;
+  try { merged = mergeGeometries(geos, false); } catch (e) { merged = null; }
+  if (!merged) return null;
+  const mesh = new THREE.Mesh(merged, facadeMaterial(matStyle, w, h, tint));
+  mesh.castShadow = true; mesh.receiveShadow = true;
+  return mesh;
+}
+
 // style 0: عمارة قديمة إسكندرية / 1: عمارة حديثة / 2: مبنى تجاري بمحلات / 3: بيت ضيق ملوّن
 const COLLIDERS = [];
 function building({ x, z, w, h, d, style, tint, shop, hi }) {
@@ -907,15 +954,30 @@ function building({ x, z, w, h, d, style, tint, shop, hi }) {
   const floors = Math.max(2, Math.floor((h - 4) / floorH));
   const cols = Math.max(2, Math.floor(w / 3.6));
 
+  const WIN_W = 1.2, WIN_H = 1.65;
+  const yRows = [];
   for (let f = 0; f < floors; f++) {
     const y = 4.2 + f * floorH;
-    if (y > h - 1.6) break;
+    if (y + WIN_H / 2 > h - 1.2) break;
+    yRows.push(y);
+  }
+  const xs = [];
+  for (let c = 0; c < cols; c++) xs.push(-w / 2 + (c + 0.5) * (w / cols));
+
+  // الواجهة الحقيقية بعمق 36 سم، والزجاج جوه الفتحة
+  const matStyle = style === 1 ? 1 : style === 2 ? 2 : 0;
+  const fac = piercedFacade({ w, h, d, baseH, floorH, yRows, xs, matStyle, tint, winW: WIN_W, winH: WIN_H });
+  if (fac) g.add(fac);
+
+  const zGlass = -d / 2 - 0.06;
+  for (let f = 0; f < yRows.length; f++) {
+    const y = yRows[f];
     for (let c = 0; c < cols; c++) {
-      const wx = -w / 2 + (c + 0.5) * (w / cols);
-      windowUnit(g, wx, y, -d / 2 - 0.02, 1.15, 1.6, style === 3 ? 0 : style === 0 ? (f + c) % 2 : -1, style === 1 && (c + f) % 3 === 0);
-      if (style !== 3 && c % 2 === 0) balcony(g, wx, y - 0.9, -d / 2, Math.min(3.0, w / cols - 0.6), style === 1 ? 1 : 0);
+      const wx = xs[c];
+      windowUnit(g, wx, y, zGlass, WIN_W - 0.05, WIN_H - 0.05, style === 3 ? 0 : style === 0 ? (f + c) % 2 : -1, style === 1 && (c + f) % 3 === 0);
+      if (style !== 3 && c % 2 === 0) balcony(g, wx, y - 0.95, -d / 2 - 1.5, Math.min(3.0, w / cols - 0.6), style === 1 ? 1 : 0);
     }
-    if (style === 1 && f === 0) laundry(g, -w / 2 + 1.2, w / 2 - 1.2, y - 0.55, -d / 2 - 1.6);
+    if (style === 1 && f === 0) laundry(g, -w / 2 + 1.2, w / 2 - 1.2, y - 0.55, -d / 2 - 2.0);
   }
 
   // ---------------- الدور الأرضي: دعامات وكمرة وبيفات عميقة (مش طيّات على الحيطة)
@@ -970,13 +1032,13 @@ function building({ x, z, w, h, d, style, tint, shop, hi }) {
     // بيلاسترات على خط الفواصل طالعة لآخر المبنى
     for (let k = 0; k <= shops; k++) {
       const px = x + (-w / 2 + k * bayW);
-      _push('painted', _vcol(new THREE.BoxGeometry(0.46, h - baseH, 0.20), baseColor), px, baseH + (h - baseH) / 2, -d / 2 - 0.04 + z);
+      _push('painted', _vcol(new THREE.BoxGeometry(0.46, h - baseH, 0.20), baseColor), px, baseH + (h - baseH) / 2, -d / 2 - 0.40 + z);
     }
     // أحزمة بين الأدوار تكسر الفراغ فوق المحلات
     for (let f = 0; f < floors + 1; f++) {
       const by = baseH + 0.45 + f * floorH;
       if (by > h - 0.8) break;
-      _push('painted', _vcol(new THREE.BoxGeometry(w + 0.5, 0.16, 0.28), baseColor), x, by, -d / 2 - 0.05 + z);
+      _push('painted', _vcol(new THREE.BoxGeometry(w + 0.5, 0.16, 0.28), baseColor), x, by, -d / 2 - 0.41 + z);
     }
   }
 
@@ -1001,9 +1063,9 @@ function building({ x, z, w, h, d, style, tint, shop, hi }) {
 }
 
 const tints = [0xffe6c0, 0xf0d3a8, 0xfff0d6, 0xe9cfa4, 0xf7e0bd, 0xffd9a8, 0xe6d6c4, 0xffcf9e];
-let bx = -96, i = 0;
+let bx = -292, i = 0;
 const styles = [0, 2, 0, 3, 1, 0, 2, 3, 0, 1, 2, 0];
-while (bx < 120) {
+while (bx < 292) {
   const st = styles[i % styles.length];
   const w = st === 3 ? 9 + (i % 3) * 1.5 : 14 + ((i * 7) % 9);
   const h = st === 1 ? 22 + (i % 3) * 3 : st === 3 ? 10 + (i % 3) * 2 : 12 + ((i * 5) % 6);
