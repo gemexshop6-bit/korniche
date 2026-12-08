@@ -326,15 +326,23 @@ if (PROG_TOTAL > 0) {
 }
 const TEX = 'assets/realistic/tex/';
 const loader = new THREE.TextureLoader(LOADMGR);
-const load = (file, srgb, repeat) => new Promise((res) => {
-  loader.load(TEX + file, (t) => {
-    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    if (repeat) t.repeat.set(repeat[0], repeat[1]);
-    t.anisotropy = 8;
-    res(t);
-  }, undefined, () => res(null));
-});
+// كاش للخامات: نفس الملف بيتطلب أكتر من مرة بتكرار مختلف، فبننزّله مرة واحدة ونعمل نسخة
+const _texCache = new Map();
+const load = (file, srgb, repeat) => {
+  const key = file + '|' + (srgb ? 's' : 'l');
+  const mk = (t) => { if (!t) return null; const c = t.clone(); c.needsUpdate = true; if (repeat) c.repeat.set(repeat[0], repeat[1]); return c; };
+  if (_texCache.has(key)) return _texCache.get(key).then(mk);
+  const pr = new Promise((res) => {
+    loader.load(TEX + file, (t) => {
+      if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.anisotropy = 8;
+      res(t);
+    }, undefined, () => res(null));
+  });
+  _texCache.set(key, pr);
+  return pr.then(mk);
+};
 
 const gltfLoader = new GLTFLoader(LOADMGR);
 { const _dl = new DRACOLoader(); _dl.setDecoderPath('vendor/draco/gltf/'); gltfLoader.setDRACOLoader(_dl); }
