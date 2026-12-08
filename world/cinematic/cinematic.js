@@ -66,6 +66,8 @@ function arm(cues) {
     hud.forEach((e) => { e.style.display = ''; });
     window.__camLock = false;
     window.__cineStart = false;
+    grade(false);
+    if (window.__dressPast) window.__dressPast.visible = true;
     if (window.__player) window.__player.position.set(-71.3, 0.32, 17.4);
   }
 
@@ -112,6 +114,27 @@ function arm(cues) {
     return { p: lerpV(V(-71.28, 1.6, 14.95), V(-70.75, 1.42, 14.1), k), l: V(-71.3, 1.42, 17.25) };
   }
 
+  // درجة لون الماضي: شمس أوطى وأدفى، ضباب خفيف — بترجع زي ما كانت عند القطع
+  const sunL = window.__sun, hemiL = window.__hemi;
+  const base = sunL ? { c: sunL.color.getHex(), i: sunL.intensity, p: sunL.position.clone() } : null;
+  const baseHemi = hemiL ? hemiL.intensity : null;
+  let graded = false;
+  function grade(past) {
+    if (!sunL) return;
+    if (past && !graded) {
+      graded = true;
+      sunL.color.setHex(0xffcf94); sunL.intensity = 3.9;
+      sunL.position.set(-40, 14, 26);
+      if (hemiL) hemiL.intensity = 0.42;
+      if (window.__scene) window.__scene.fog = new THREE.Fog(0xe7c9a4, 180, 1100);
+    } else if (!past && graded) {
+      graded = false;
+      sunL.color.setHex(base.c); sunL.intensity = base.i; sunL.position.copy(base.p);
+      if (hemiL && baseHemi !== null) hemiL.intensity = baseHemi;
+      if (window.__scene) window.__scene.fog = new THREE.Fog(0xc9d6da, 260, 1500);
+    }
+  }
+
   const HO = cues.ending && cues.ending.handover_at ? cues.ending.handover_at : 49.5;
   const cam3 = window.__cam;
 
@@ -126,6 +149,8 @@ function arm(cues) {
       }
     });
     try {
+      grade(t < 18);
+      if (window.__dressPast) window.__dressPast.visible = (t < 18);
       const s = cam(t);
       cam3.position.set(s.p.x, s.p.y, s.p.z);
       cam3.lookAt(s.l.x, s.l.y, s.l.z);
