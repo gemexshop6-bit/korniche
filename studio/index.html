@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#07090c" />
+<meta name="mobile-web-app-capable" content="yes" />
+<title>استوديو</title>
+<link rel="stylesheet" href="style.css?v=13" />
+</head>
+<body>
+<div id="app">
+
+  <header id="topbar">
+    <span class="brand">استوديو</span>
+    <input id="projName" type="text" value="أغنية جديدة" aria-label="اسم الأغنية" />
+    <span id="saveState" class="save">محفوظ</span>
+  </header>
+
+  <!-- ======================= SCREEN 1 : استوديو ======================= -->
+  <section id="screen-studio" class="screen active">
+
+    <div class="mic-cluster">
+      <button id="btnRecord" class="micbtn" aria-label="سجّل">
+        <span class="mic-ico">🎙️</span>
+        <span class="mic-label" id="micLabel">اضغط وسجّل</span>
+      </button>
+      <div class="meterwrap">
+        <div class="meter"><div class="meter-fill" id="micMeter"></div></div>
+        <div class="mic-meta">
+          <span id="recTime">0:00.0</span>
+          <span id="recState">جاهز</span>
+        </div>
+      </div>
+      <p class="hint" id="micHint">أول مرة تدوس المايك، المتصفح هيطلب إذن الميكروفون، وافق عليه. الأحسن تغني بهيدفون.</p>
+    </div>
+
+    <div class="beat-strip">
+      <div class="beat-head"><span class="lbl">اللحن</span><span id="recBeatInfo" class="muted">مفيش لحن</span></div>
+      <canvas id="recBeatWave" class="wave" height="60"></canvas>
+      <div class="hwrow">
+        <button id="btnBeatPlay" class="hw">▶ شغّل</button>
+        <button id="btnBeatStop" class="hw">■ وقف</button>
+        <button id="btnBeatDel" class="hw danger">🗑 امسح</button>
+      </div>
+      <input type="file" id="beatFile2" accept="audio/*" hidden />
+      <button id="btnImportBeat2" class="linkbtn">+ حطّ لحن من ملفاتك</button>
+    </div>
+
+    <div class="lyrics-panel">
+      <div class="lyrics-head"><span>الكلمات</span><button id="btnTele2" class="iconbtn" title="شاشة كبيرة">⛶</button></div>
+      <textarea id="recLyrics" class="lyrics-area" placeholder="اكتب كلمات الأغنية هنا..."></textarea>
+    </div>
+
+    <div id="recDot" class="recdot hidden">● بيتسجل</div>
+  </section>
+
+  <!-- ======================= SCREEN 2 : مونتاج ======================= -->
+  <section id="screen-edit" class="screen">
+
+    <div class="transport">
+      <button id="btnPlay" class="hw play">▶</button>
+      <button id="btnStop" class="hw">■</button>
+      <span id="pos" class="pos">0:00.0</span>
+      <span id="status" class="status"></span>
+    </div>
+
+    <button id="btnAddBeat" class="beatadd">＋ إضافة اللحن</button>
+
+    <div id="beatPanel" class="beatpanel hidden">
+      <div class="cardhead"><span id="editBeatName" class="muted">مفيش لحن</span>
+        <button id="btnBeatHide" class="mini danger">شيل اللحن</button></div>
+      <label class="bigslider"><span>اللحن يبدأ عند</span>
+        <input type="range" id="beatOffset" min="0" max="240" step="0.1" value="0">
+        <b id="beatOffsetV">0:00.0</b>
+      </label>
+      <label>مستوى اللحن <input type="range" id="beatGain" min="-30" max="6" step="1" value="-3"><b id="beatGainV">-3</b></label>
+      <button id="btnImportBeat" class="mini">📁 هات لحن من ملفاتك</button>
+    </div>
+
+    <div class="vocalcard">
+      <div class="cardhead"><span>صوتك</span><span id="takeInfo" class="muted">—</span></div>
+      <div class="row chips" id="trackChips"></div>
+      <canvas id="wave" class="wave" height="150"></canvas>
+      <div class="wavebar">
+        <button data-wa="cutBefore" class="cut">✂ شيل اللي قبل المؤشر</button>
+        <button data-wa="cutAfter" class="cut">✂ شيل اللي بعد المؤشر</button>
+        <button data-wa="del" class="cut">✂ شيل المحدد</button>
+        <button data-wa="trim" class="mini">قص الأطراف</button>
+        <button data-wa="undo" class="mini">↺ رجّع</button>
+      </div>
+      <div class="sliders">
+        <label>مستوى صوتك <input type="range" id="tkGain" min="-24" max="12" step="1" value="0"><b id="tkGainV">0</b></label>
+        <label>مزامنة <input type="range" id="tkNudge" min="-250" max="250" step="5" value="0"><b id="tkNudgeV">0</b></label>
+        <label>فيد إن <input type="range" id="tkFadeIn" min="0" max="2" step="0.05" value="0"><b id="tkFadeInV">0</b></label>
+        <label>فيد أوت <input type="range" id="tkFadeOut" min="0" max="2" step="0.05" value="0"><b id="tkFadeOutV">0</b></label>
+      </div>
+      <div class="row wrap">
+        <button id="btnNormalize" class="mini">نورمالايز</button>
+        <button id="btnReverse" class="mini">اعكس</button>
+        <button id="btnDupTake" class="mini">نسخة تانية</button>
+        <button id="btnDeleteTake" class="mini danger">امسح التسجيل</button>
+      </div>
+      <details class="sect tight">
+        <summary>التسجيلات (<span id="takeCount">0</span>)</summary>
+        <div id="takeList" class="takelist"></div>
+      </details>
+    </div>
+
+    <details class="sect" open>
+      <summary>المؤثرات</summary>
+      <div class="sect-body">
+        <div class="cardhead"><span id="fxTrackName" class="muted">—</span></div>
+        <label class="chk big-chk"><input type="checkbox" id="fxOn"> شغّل المؤثرات</label>
+        <p class="hint" id="fxState">المؤثرات مقفولة: صوتك بيتسجل وبيتسمع زي ما هو بالظبط، من غير أي تعديل.</p>
+        <div class="row wrap" id="fxPresets"></div>
+        <div id="fxSliders" class="sliders"></div>
+      </div>
+    </details>
+
+    <div class="hidden">
+    <details class="sect">
+      <summary>الطبول</summary>
+      <div class="sect-body">
+        <label class="chk big-chk"><input type="checkbox" id="drumOn"> ماكينة الطبول شغالة</label>
+        <p class="hint">مقفولة في الأول، ومش بتشتغل وانت بتسجل أبداً.</p>
+        <div class="row wrap" id="drumPresets"></div>
+        <div id="drumGrid" class="drumgrid"></div>
+        <div class="sliders">
+          <label>مستوى الطبول <input type="range" id="drumGain" min="-30" max="6" step="1" value="-6"><b id="drumGainV">-6</b></label>
+        </div>
+      </div>
+    </details>
+    <details class="sect">
+      <summary>اللحن والإعدادات</summary>
+      <div class="sect-body">
+        <div class="cardhead"><span id="beatInfo" class="muted">مفيش لحن</span></div>
+        <input type="file" id="beatFile" accept="audio/*" hidden />
+        <button id="btnDemoBeat" class="mini">لحن تجريبي</button>
+        <canvas id="beatWave" class="wave" height="80"></canvas>
+        <div class="sliders">
+          <label>سرعة الأغنية <input type="range" id="bpm" min="60" max="180" step="1" value="100"><b id="bpmV">100</b></label>
+        </div>
+        <div class="row wrap">
+          <button id="btnBeatMute" class="mini">اكتم اللحن</button>
+          <button id="btnBeatTrim" class="mini">ابدأ اللحن من المؤشر</button>
+          <button id="btnBeatReset" class="mini">شيل اللحن</button>
+        </div>
+        <div class="toggles">
+          <label class="chk"><input type="checkbox" id="optCountIn"> عدّ قبل التسجيل</label>
+          <label class="chk"><input type="checkbox" id="optClick"> نقر (ميترونوم)</label>
+          <label class="chk"><input type="checkbox" id="optMonitor"> اسمع صوتك</label>
+          <label class="chk"><input type="checkbox" id="optCleanMic"> منع رجوع الصوت</label>
+        </div>
+        <div class="row wrap" style="margin-top:10px">
+          <button id="btnTele" class="mini">وضع الغناء (شاشة كبيرة)</button>
+          <label class="chk">حجم الخط <input type="range" id="lyricsSize" min="14" max="40" step="2" value="20"></label>
+        </div>
+      </div>
+    </details>
+    </div>
+
+    <div class="exportbar">
+      <button id="btnMix" class="big">⬇ نزّل الأغنية</button>
+      <label class="chk"><input type="checkbox" id="expVocalsOnly"> صوتي بس من غير اللحن</label>
+      <p class="hint" id="mixState">بيجمع صوتك واللحن في ملف واحد.</p>
+      <div id="mixOut"></div>
+    </div>
+
+  </section>
+
+  <nav id="screenswitch">
+    <button data-screen="studio" class="active">🎙️<span>استوديو</span></button>
+    <button data-screen="edit">🎛️<span>مونتاج</span></button>
+  </nav>
+</div>
+
+<div id="tele" class="tele hidden">
+  <div id="teleText"></div>
+  <div class="telebar">
+    <button id="telePrev" class="mini">▲</button>
+    <button id="telePlay" class="mini">▶ شغّل</button>
+    <button id="teleNext" class="mini">▼</button>
+    <button id="teleClose" class="mini danger">اقفل</button>
+  </div>
+</div>
+
+<script type="module" src="js/app.js?v=13"></script>
+</body>
+</html>
