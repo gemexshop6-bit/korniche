@@ -3506,8 +3506,10 @@ function buildClub() {
         const a = Math.sin(dt2 * 1.9);          // دورة الإيدين
         const b2 = Math.sin(dt2 * 1.9 + Math.PI);
         const lift = 0.55 + 0.45 * Math.sin(dt2 * 0.95);
-        aim(bones.UpperArmL, bones.LowerArmL, -0.42, -1 + 2 * (0.5 + 0.5 * a) * lift, 0.12);
-        aim(bones.UpperArmR, bones.LowerArmR, 0.42, -1 + 2 * (0.5 + 0.5 * b2) * lift, 0.12);
+        const upL = -1 + 1.9 * (0.5 + 0.5 * a);
+        const upR = -1 + 1.9 * (0.5 + 0.5 * b2);
+        aim(bones.UpperArmL, bones.LowerArmL, -0.26, upL, 0.30 + 0.45 * (1 - Math.abs(upL)));
+        aim(bones.UpperArmR, bones.LowerArmR, 0.26, upR, 0.30 + 0.45 * (1 - Math.abs(upR)));
         const bendV = -0.5 - 0.7 * lift;
         if (bones.LowerArmL) { qq2.setFromAxisAngle(AX2, bendV); bones.LowerArmL.quaternion.multiply(qq2); }
         if (bones.LowerArmR) { qq2.setFromAxisAngle(AX2, bendV); bones.LowerArmR.quaternion.multiply(qq2); }
