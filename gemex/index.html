@@ -3237,13 +3237,13 @@ function buildClub() {
   // bar counter on the right
   const barM = clubMat(0x7a5f92, 0.28, 0.3);
   add(new THREE.BoxGeometry(0.9, 1.05, 9), barM, W / 2 - 2.2, 0.52, 1.5);
-  add(new THREE.BoxGeometry(1.1, 0.08, 9.2), clubMat(0x2b2230, 0.3, 0.35, 0x6a3f8f, 0.35), W / 2 - 2.2, 1.09, 1.5);
+  add(new THREE.BoxGeometry(1.1, 0.08, 9.2), clubMat(0x8f76ad, 0.22, 0.5, 0x6a3f8f, 0.55), W / 2 - 2.2, 1.09, 1.5);
   // bottle shelf behind the bar
   add(new THREE.BoxGeometry(0.4, 2.2, 8.6), clubMat(0x241a33, 0.6, 0.1, 0x3a1f52, 0.5), W / 2 - 0.35, 1.6, 1.5);
-  const bottleCols = [0x2f7f5f, 0xa8571f, 0x8f2f3f, 0xc9a24a, 0x3f5f9f];
+  const bottleCols = [0x4fd39a, 0xe08a3a, 0xe0556e, 0xf0cd6a, 0x6a92e0];
   for (let i = 0; i < 14; i++) {
     const c = bottleCols[i % bottleCols.length];
-    add(new THREE.CylinderGeometry(0.055, 0.055, 0.34, 8), clubMat(c, 0.25, 0.1, c, 0.5), W / 2 - 0.35, 1.25 + (i % 2) * 0.5, -2.6 + i * 0.6);
+    add(new THREE.CylinderGeometry(0.055, 0.055, 0.34, 8), clubMat(c, 0.2, 0.1, c, 1.35), W / 2 - 0.35, 1.25 + (i % 2) * 0.5, -2.6 + i * 0.6);
   }
   // tables and stools
   const tblM = clubMat(0x2a2036, 0.28, 0.45);
@@ -3303,8 +3303,10 @@ function buildClub() {
   ball.position.set(0, 4.6, -D / 2 + 4.6); g.add(ball); CLUB.ball = ball;
 
   // bar lights: warm wash over the counter and a backlight behind the bottles
-  const barLight = new THREE.PointLight(0xffc27a, 52, 14, 1.4);
-  barLight.position.set(W / 2 - 2.4, 3.0, 1.5); g.add(barLight); CLUB.barLight = barLight;
+  const barLight = new THREE.PointLight(0xffc27a, 62, 13, 1.35);
+  barLight.position.set(W / 2 - 2.9, 2.6, 1.5); g.add(barLight); CLUB.barLight = barLight;
+  const shelfGlow = new THREE.PointLight(0xff8fd0, 34, 7.5, 1.5);
+  shelfGlow.position.set(W / 2 - 1.0, 2.2, 1.5); g.add(shelfGlow);
 
   // شاشة LED ورا المسرح: مربعات مضيئة بتتغير الوانها
   const ledCells = [];
@@ -3508,8 +3510,8 @@ function buildClub() {
         const lift = 0.55 + 0.45 * Math.sin(dt2 * 0.95);
         const upL = -1 + 1.9 * (0.5 + 0.5 * a);
         const upR = -1 + 1.9 * (0.5 + 0.5 * b2);
-        aim(bones.UpperArmL, bones.LowerArmL, -0.26, upL, 0.30 + 0.45 * (1 - Math.abs(upL)));
-        aim(bones.UpperArmR, bones.LowerArmR, 0.26, upR, 0.30 + 0.45 * (1 - Math.abs(upR)));
+        aim(bones.UpperArmL, bones.LowerArmL, -0.30, upL, 0.16 + 0.20 * (1 - Math.abs(upL)));
+        aim(bones.UpperArmR, bones.LowerArmR, 0.30, upR, 0.16 + 0.20 * (1 - Math.abs(upR)));
         const bendV = -0.5 - 0.7 * lift;
         if (bones.LowerArmL) { qq2.setFromAxisAngle(AX2, bendV); bones.LowerArmL.quaternion.multiply(qq2); }
         if (bones.LowerArmR) { qq2.setFromAxisAngle(AX2, bendV); bones.LowerArmR.quaternion.multiply(qq2); }
@@ -3564,6 +3566,116 @@ function clubExit() {
   scene.fog = CLUB.savedFog || scene.fog;
 }
 window.__clubEnter = clubEnter; window.__clubExit = clubExit; window.__CLUB = CLUB;
+// واجهة النادي من الشارع: بوابة نيون على الكورنيش، عشان الدخول يبان
+var CLUBFRONT = { built: false };
+function buildClubFront() {
+  if (CLUBFRONT.built) return;
+  const g = new THREE.Group();
+  g.position.set(CLUB.doorX, 0, CLUB.doorZ + 1.2);
+  const dark = new THREE.MeshBasicMaterial({ color: 0x140f1f });
+  const frameM = new THREE.MeshBasicMaterial({ color: 0x6a5a8c });
+  const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; };
+  // عمودين + عتبة
+  add(new THREE.BoxGeometry(0.45, 3.4, 0.45), frameM, -2.4, 1.7, -0.9);
+  add(new THREE.BoxGeometry(0.45, 3.4, 0.45), frameM, 2.4, 1.7, -0.9);
+  add(new THREE.BoxGeometry(5.6, 0.55, 0.5), frameM, 0, 3.55, -0.9);
+  // خلفية داكنة مقفولة، الباب نيون في نصها
+  const wallM2 = new THREE.MeshBasicMaterial({ color: 0x4b3f66 });
+  // الحيطة مقسومة: فتحة باب حقيقية في النص، مش لوحة سودة
+  add(new THREE.BoxGeometry(4.5, 6.0, 0.4), wallM2, -3.75, 3.0, -1.45);
+  add(new THREE.BoxGeometry(4.5, 6.0, 0.4), wallM2, 3.75, 3.0, -1.45);
+  add(new THREE.BoxGeometry(3.0, 2.6, 0.4), wallM2, 0, 4.7, -1.45);
+  add(new THREE.BoxGeometry(12.4, 0.3, 0.7), frameM, 0, 6.0, -1.45);
+  // لوبي جوّه الباب: أرضية، سقف، حيطة ورا، نيون — عشان الباب مايبقاش خرم أسود
+  const lobFloor = new THREE.MeshBasicMaterial({ color: 0x2a2036 });
+  const lobWall = new THREE.MeshBasicMaterial({ color: 0x35264a });
+  const lobBack = new THREE.MeshBasicMaterial({ color: 0x1d1428 });
+  add(new THREE.BoxGeometry(3.0, 0.06, 2.7), lobFloor, 0, 0.03, -2.8);
+  add(new THREE.BoxGeometry(3.0, 0.06, 2.7), lobFloor, 0, 3.37, -2.8);
+  add(new THREE.BoxGeometry(0.12, 3.4, 2.7), lobWall, -1.5, 1.7, -2.8);
+  add(new THREE.BoxGeometry(0.12, 3.4, 2.7), lobWall, 1.5, 1.7, -2.8);
+  add(new THREE.BoxGeometry(3.0, 3.4, 0.12), lobBack, 0, 1.7, -4.12);
+  // نيون جوه اللوبي + بار صغير باين من الباب
+  const lobNeon = new THREE.MeshBasicMaterial({ color: 0xff2f8e });
+  const lobNeon2 = new THREE.MeshBasicMaterial({ color: 0x35e0ff });
+  add(new THREE.BoxGeometry(2.2, 0.10, 0.10), lobNeon, 0, 2.55, -4.0);
+  add(new THREE.BoxGeometry(2.6, 0.10, 0.10), lobNeon2, 0, 3.28, -2.9);
+  const lobCounter = new THREE.MeshBasicMaterial({ color: 0x6b4f8a });
+  add(new THREE.BoxGeometry(2.4, 1.05, 0.55), lobCounter, 0, 0.52, -3.6);
+  add(new THREE.BoxGeometry(2.5, 0.10, 0.65), lobNeon2, 0, 1.08, -3.6);
+  const lobGlow = new THREE.PointLight(0xff5aa8, 22, 7, 1.6); lobGlow.position.set(0, 2.2, -3.2); g.add(lobGlow);
+  // شبابيك مضاءة على الواجهة
+  const winM = new THREE.MeshBasicMaterial({ color: 0xffc98a });
+  for (const [wx, wy] of [[-4.6, 4.3], [-3.2, 4.3], [3.2, 4.3], [4.6, 4.3], [-4.6, 2.2], [4.6, 2.2]]) {
+    add(new THREE.BoxGeometry(0.9, 1.1, 0.06), winM, wx, wy, -1.22);
+  }
+  // إطار شبابيك + كرسي الحيطة، عشان الواجهة ما تبقاش لوح بنفسجي فاضي
+  const winFrame = new THREE.MeshBasicMaterial({ color: 0x2b2140 });
+  for (const [wx, wy] of [[-4.6, 4.3], [-3.2, 4.3], [3.2, 4.3], [4.6, 4.3], [-4.6, 2.2], [4.6, 2.2]]) {
+    add(new THREE.BoxGeometry(1.14, 1.34, 0.05), winFrame, wx, wy, -1.25);
+  }
+  add(new THREE.BoxGeometry(12, 0.5, 0.12), new THREE.MeshBasicMaterial({ color: 0x241a33 }), 0, 0.25, -1.22);
+  add(new THREE.BoxGeometry(12, 0.16, 0.12), new THREE.MeshBasicMaterial({ color: 0x35264a }), 0, 3.02, -1.22);
+  const neonPink2 = new THREE.MeshBasicMaterial({ color: 0xff3ea5 });
+  const neonCyan2 = new THREE.MeshBasicMaterial({ color: 0x35e0ff });
+  const neonBox = (w, h, mat, x, y, z) => add(new THREE.BoxGeometry(w, h, 0.09), mat, x, y, z);
+  neonBox(2.0, 0.08, neonPink2, 0, 2.72, -1.02);
+  neonBox(2.0, 0.08, neonPink2, 0, 0.06, -1.02);
+  neonBox(0.08, 2.74, neonPink2, -1.0, 1.39, -1.02);
+  neonBox(0.08, 2.74, neonPink2, 1.0, 1.39, -1.02);
+  // لافتة العلامة فوق البوابة
+  try {
+    // لافتة كبيرة مقروءة فوق البوابة: اللوك-أب على لوح غامق
+    const board = new THREE.Mesh(new THREE.BoxGeometry(3.9, 1.45, 0.14), new THREE.MeshBasicMaterial({ color: 0x150e21 }));
+    board.position.set(0, 4.45, -1.0); g.add(board);
+    const tex = new THREE.TextureLoader().load('assets/ui/gemex-lockup.png');
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 1.2), new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
+    sign.position.set(0, 4.45, -0.90); g.add(sign);
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(3.9, 0.10, 0.12), neonCyan2);
+    bar.position.set(0, 3.70, -0.95); g.add(bar);
+  } catch (e) {}
+  // حبال VIP على الجنبين
+  const goldM = new THREE.MeshStandardMaterial({ color: 0xb8a35a, roughness: 0.3, metalness: 0.85 });
+  const ropeM2 = new THREE.MeshStandardMaterial({ color: 0x8d1f3d, roughness: 0.7 });
+  for (const sx of [-4.6, -2.9, 2.9, 4.6]) {
+    add(new THREE.CylinderGeometry(0.05, 0.05, 1.0, 8), goldM, sx, 0.5, 0.9);
+  }
+  for (const [cx2, w2] of [[-3.75, 1.7], [3.75, 1.7]]) {
+    const rope = add(new THREE.CylinderGeometry(0.045, 0.045, w2, 8), ropeM2, cx2, 0.95, 0.9);
+    rope.rotation.z = Math.PI / 2;
+  }
+  // إضاءة على المدخل
+  const pl = new THREE.PointLight(0xff4fae, 26, 11, 1.5); pl.position.set(0, 2.4, 0.6); g.add(pl);
+  const pl2 = new THREE.PointLight(0x7fd8ff, 16, 9, 1.5); pl2.position.set(0, 3.9, 0.2); g.add(pl2);
+  scene.add(g);
+  CLUBFRONT.built = true; CLUBFRONT.group = g;
+  // بودي جارد على الباب
+  try {
+    const rec = civRecs[2] || civRecs[0];
+    if (rec) {
+      const h = cloneSkinned(rec.scene);
+      const b3 = new THREE.Box3(), t3 = new THREE.Box3();
+      h.updateMatrixWorld(true);
+      h.traverse((o) => {
+        if (!o.isMesh) return;
+        if (o.isSkinnedMesh && o.computeBoundingBox) { o.computeBoundingBox(); if (o.boundingBox) { t3.copy(o.boundingBox).applyMatrix4(o.matrixWorld); b3.union(t3); return; } }
+        if (!o.geometry) return;
+        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+        t3.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); b3.union(t3);
+      });
+      const sz = new THREE.Vector3(); b3.getSize(sz);
+      h.scale.multiplyScalar(1.8 / (sz.y || 1));
+      h.updateMatrixWorld(true);
+      const b4 = new THREE.Box3(), t4 = new THREE.Box3();
+      h.traverse((o) => { if (o.isMesh && o.geometry) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); t4.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); b4.union(t4); } });
+      h.position.set(CLUB.doorX + 3.2, -b4.min.y, CLUB.doorZ - 0.2);
+      h.rotation.y = Math.PI * 0.85;
+      h.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+      scene.add(h);
+    }
+  } catch (e) {}
+}
+window.__buildClubFront = buildClubFront; window.__CLUBFRONT = CLUBFRONT;
 window.__stage2 = window.__stage2 || function () {};
 function clubTick(dt) {
   if (!CLUB || CLUB.doorX === undefined) return;
@@ -3606,7 +3718,12 @@ window.__clubTick = clubTick;
 window.__gmStartFirst = () => gmStart(MISSION_1);
 window.__ready = true;
 // ابني النادي في الخلفية بعد ما اللعبة تفتح، عشان الدخول ما يعلقش
-setTimeout(() => { try { const t0 = performance.now(); buildClub(); window.__clubBuildMs = Math.round(performance.now() - t0); } catch (e) { window.__clubBuildErr = String(e && e.message); } }, 2500);
+setTimeout(() => {
+  try { const t0 = performance.now(); buildClub(); window.__clubBuildMs = Math.round(performance.now() - t0); } catch (e) { window.__clubBuildErr = String(e && e.message); }
+  try { const t1 = performance.now(); buildClubFront(); window.__clubFrontMs = Math.round(performance.now() - t1); } catch (e) { window.__clubFrontErr = String(e && e.message); }
+}, 2500);
+// شبكة أمان: لو الواجهة ما اتبنتش (مثلاً بناء النادي وقع)، ابنها في أول لوب بعد 7 ثواني
+setTimeout(() => { if (!CLUBFRONT.built) { try { buildClubFront(); } catch (e) { window.__clubFrontErr = String(e && e.message); } } }, 7000);
 
 </script>
 
