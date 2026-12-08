@@ -3509,8 +3509,9 @@ function buildClub() {
         if (bones.LowerArmR) { qq.setFromAxisAngle(AX, -0.34 - 0.18 * Math.abs(swR)); bones.LowerArmR.quaternion.copy(rest.LowerArmR).multiply(qq); }
         const s2 = Math.sin(ph * 3.0) * amp;
         if (bones.Hips) { qq.setFromAxisAngle(AY, Math.sin(ph * 1.1) * 0.13); bones.Hips.quaternion.copy(rest.Hips).multiply(qq); }
-        if (bones.UpperLegL) { qq.setFromAxisAngle(AX, Math.max(0, s2) * 0.15); bones.UpperLegL.quaternion.multiply(qq); }
-        if (bones.UpperLegR) { qq.setFromAxisAngle(AX, Math.max(0, -s2) * 0.15); bones.UpperLegR.quaternion.multiply(qq); }
+        // الرجل بترجع لوضعها الأصلي كل فريم قبل الدوران، وإلا الدوران بيتراكم والفردة بتطلع أفقي
+        if (bones.UpperLegL) { qq.setFromAxisAngle(AX, Math.max(0, s2) * 0.12); bones.UpperLegL.quaternion.copy(rest.UpperLegL).multiply(qq); }
+        if (bones.UpperLegR) { qq.setFromAxisAngle(AX, Math.max(0, -s2) * 0.12); bones.UpperLegR.quaternion.copy(rest.UpperLegR).multiply(qq); }
       } });
       poseGuard(h, { down: 1.30, elbow: 0.25 }); // شبكة أمان: أي نسخة مدنية لازم تخرج من وضع T
     };
