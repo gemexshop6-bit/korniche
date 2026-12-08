@@ -174,10 +174,10 @@ function arm(cues) {
   function stepOn(on) {
     if (!stepMesh) {
       const sc = window.__scene; if (!sc) return;
-      const g = new THREE.BoxGeometry(1.7, 0.62, 0.85);
+      const g = new THREE.BoxGeometry(0.62, 0.56, 1.0);
       const m = new THREE.MeshStandardMaterial({ color: 0xb9ab96, roughness: 0.95 });
       stepMesh = new THREE.Mesh(g, m);
-      stepMesh.position.set(-71.3, 0.32 + 0.31, 17.62);
+      stepMesh.position.set(-71.36, 0.32 + 0.28, 17.30);
       stepMesh.castShadow = true; stepMesh.receiveShadow = true;
       sc.add(stepMesh);
     }

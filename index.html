@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
+<!-- SHOTS19-sitfix -->
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <title>حي الكورنيش — معاينة واقعية 2</title>
@@ -1691,9 +1692,16 @@ function buildClip(name, dur, frames) {
     tracks.push(new THREE.QuaternionKeyframeTrack(b + '.quaternion', times, vals));
   }
   if (B.Hips && restHipPos && frames.some((f) => f.hipY !== undefined)) {
+    // hipY is written in metres; the skeleton's bones are in its own units, so convert
+    let hipUnit = 1;
+    try {
+      B.Hips.updateWorldMatrix(true, false);
+      const sc = new THREE.Vector3(); B.Hips.getWorldScale(sc);
+      if (sc.y > 1e-4) hipUnit = 1 / sc.y;
+    } catch (e) {}
     const times = [], vals = [];
     for (const f of frames) {
-      times.push(f.t); vals.push(restHipPos.x, restHipPos.y + (f.hipY || 0), restHipPos.z);
+      times.push(f.t); vals.push(restHipPos.x, restHipPos.y + (f.hipY || 0) * hipUnit, restHipPos.z);
     }
     tracks.push(new THREE.KeyframeTrack('Hips.position', times, vals));
   }
@@ -1751,8 +1759,8 @@ P.sit = poseAim([
 ]);
 regOneShot('sit', 60, [
   { t: 0, pose: P.rest, hipY: 0 },
-  { t: 1.1, pose: P.sit, hipY: -0.55 },
-  { t: 60, pose: P.sit, hipY: -0.55 }
+  { t: 1.1, pose: P.sit, hipY: -0.47 },
+  { t: 60, pose: P.sit, hipY: -0.47 }
 ]);
 window.__sitReady = true;
 window.__sit = (on) => {
