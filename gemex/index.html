@@ -307,18 +307,21 @@ renderer.toneMappingExposure = 0.92;
 renderer.shadowMap.enabled = !IS_MOBILE && !IS_SOFTWARE_GL && !LOW_MEM;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
-window.__stage('بحمّل الخامات…', 0.08);
+window.__stage('بحمّل الخامات…');
 // مدير تحميل واحد: بيعدّ الملفات اللي خلصت فعلاً، والنسبة اللي بتظهر على الشريط جاية منه
 const LOADMGR = new THREE.LoadingManager();
-{
-  let _max = 0;
-  LOADMGR.onProgress = (url, loaded, total) => {
-    if (!total) return;
-    _max = Math.max(_max, loaded / total);
-    const shown = Math.min(97, Math.round(_max * 100));
-    window.__stage('بحمّل المدينة… ' + loaded + '/' + total + ' — ' + shown + '%', Math.min(0.97, _max));
-  };
-  LOADMGR.onLoad = () => window.__stage('جاهزة', 1);
+LOADMGR.onLoad = () => window.__stage('جاهزة', 1);
+// شريط التحميل بيقرا البايتات اللي نزلت فعلاً، مش حركة مزيكا: بنقسم اللي نزل على حجم الصفحة قبل اللعب
+let PROG_TOTAL = 0, PROG_BYTES = 0;
+try { const _m = await fetch('assets-manifest.json', { cache: 'no-store' }).then((r) => r.json()); PROG_TOTAL = _m.readyBytes || 0; } catch (e) {}
+if (PROG_TOTAL > 0) {
+  try {
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries()) PROG_BYTES += (e.encodedBodySize || e.transferSize || 0);
+      const p2 = Math.min(0.99, PROG_BYTES / PROG_TOTAL);
+      window.__stage('بحمّل المدينة… ' + Math.round(p2 * 100) + '%', p2);
+    }).observe({ type: 'resource', buffered: true });
+  } catch (e) {}
 }
 const TEX = 'assets/realistic/tex/';
 const loader = new THREE.TextureLoader(LOADMGR);
@@ -334,7 +337,7 @@ const load = (file, srgb, repeat) => new Promise((res) => {
 
 const gltfLoader = new GLTFLoader(LOADMGR);
 { const _dl = new DRACOLoader(); _dl.setDecoderPath('vendor/draco/gltf/'); gltfLoader.setDRACOLoader(_dl); }
-window.__stage('بحمّل إضاءة السماء…', 0.34);
+window.__stage('بحمّل إضاءة السماء…');
 // كل الخامات والسماء تتحمّل مع بعض: طلبات متوازية بدل ست مجموعات ورا بعض
 const _hdrP = new Promise((res) => new RGBELoader(LOADMGR).load('assets/realistic/hdri/sky.hdr', (t) => { t.mapping = THREE.EquirectangularReflectionMapping; res(t); }, undefined, () => res(null)));
 const _texP = Promise.all([
@@ -1426,7 +1429,7 @@ async function buildCarTemplate(name) {
   }
   return { parts };
 }
-window.__stage('بحمّل العربيات…', 0.46);
+window.__stage('بحمّل العربيات…');
 const carTemplates = {};
 // كل العربيات تتحمّل مع بعض
 await Promise.all(Object.keys(CAR_SPEC).map(async (nm) => { carTemplates[nm] = await buildCarTemplate(nm); }));
@@ -1615,7 +1618,7 @@ if (SHOW_LOWPOLY_PEDS) for (const [px, pz, ry, rec, ph, amp] of PEDS) {
 
 // ------------------------------------------------------------------ شخص حقيقي + حركات مسروقة من Xbot
 const HERO = new URLSearchParams(location.search).get('hero');
-window.__stage('بحمّل الشخصية…', 0.78);
+window.__stage('بحمّل الشخصية…');
 const avatarRec = await gltfLoader.loadAsync(HERO === 'rpm' ? 'assets/human/human-avatar.glb' : 'assets/human/man-45k.glb');
 const player = avatarRec.scene;
 player.traverse((o) => {
