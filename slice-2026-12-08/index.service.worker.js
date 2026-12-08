@@ -4,7 +4,7 @@
 // Incrementing CACHE_VERSION will kick off the install event and force
 // previously cached resources to be updated from the network.
 /** @type {string} */
-const CACHE_VERSION = '1796765505|2918230';
+const CACHE_VERSION = '1796765593|2957315';
 /** @type {string} */
 const CACHE_PREFIX = 'Korniche Slice-sw-cache-';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
