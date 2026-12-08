@@ -190,6 +190,7 @@
 import * as THREE from 'three';
 import { RGBELoader } from './vendor/loaders/RGBELoader.js';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
+import { DRACOLoader } from './vendor/loaders/DRACOLoader.js';
 import { clone as cloneSkinned } from './vendor/utils/SkeletonUtils.js';
 import * as SkeletonUtils from './vendor/utils/SkeletonUtils.js';
 import { mergeGeometries } from './vendor/utils/BufferGeometryUtils.js';
@@ -316,6 +317,7 @@ const load = (file, srgb, repeat) => new Promise((res) => {
 });
 
 const gltfLoader = new GLTFLoader();
+{ const _dl = new DRACOLoader(); _dl.setDecoderPath('vendor/draco/gltf/'); gltfLoader.setDRACOLoader(_dl); }
 window.__stage('بحمّل إضاءة السماء…', 0.34);
 const hdr = await new Promise((res) => new RGBELoader().load('assets/realistic/hdri/sky.hdr', (t) => { t.mapping = THREE.EquirectangularReflectionMapping; res(t); }, undefined, () => res(null)));
 const [fac1c, fac1n, fac1r] = await Promise.all([load('facade1_color.jpg', true), load('facade1_normal.jpg'), load('facade1_rough.jpg')]);
