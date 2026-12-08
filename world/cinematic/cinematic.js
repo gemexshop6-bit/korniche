@@ -31,11 +31,29 @@ function arm(cues) {
   document.body.appendChild(wrap);
 
   const state = { on: false, t0: 0, audios: [], fired: [], ended: false };
-  const hud = ['joy', 'run', 'act', 'hint', 'fps'].map((id) => document.getElementById(id)).filter(Boolean);
+  const hud = ['joy', 'run', 'act', 'hint', 'fps', 'glbanner', 'setbtn', 'gpu'].map((id) => document.getElementById(id)).filter(Boolean);
+  // وكمان: أي حاجة في الصفحة مش الكانفس ومش زرار التخطي تتشال، عشان مفيش ولا عنصر واجهة فوق الفيلم
+  const canvasEl = document.querySelector('canvas');
+  const extraHidden = [];
+  function hideAllUI(hide) {
+    if (hide) {
+      for (const el of Array.from(document.body.children)) {
+        if (!el || el === canvasEl || el.contains(canvasEl)) continue;
+        if (el.tagName === 'SCRIPT' || el.tagName === 'STYLE') continue;
+        if (el.id === 'cineSkip' || el.id === 'cineGoWrap') continue;
+        extraHidden.push([el, el.style.getPropertyValue('display'), el.style.getPropertyPriority('display')]);
+        el.style.setProperty('display', 'none', 'important');
+      }
+    } else {
+      for (const [el, d, pr] of extraHidden) { if (d) el.style.setProperty('display', d, pr); else el.style.removeProperty('display'); }
+      extraHidden.length = 0;
+    }
+  }
 
   function start() {
     wrap.remove();
-    hud.forEach((e) => { e.style.display = 'none'; });
+    hud.forEach((e) => { e.style.setProperty('display', 'none', 'important'); e.style.setProperty('visibility', 'hidden', 'important'); });
+    hideAllUI(true);
     state.audios = cues.lines.map((l) => {
       const a = new Audio(l.file);
       a.preload = 'auto';
@@ -63,7 +81,8 @@ function arm(cues) {
     state.audios.forEach((a) => { try { a.pause(); } catch (e) {} });
     const sk = document.getElementById('cineSkip');
     if (sk) sk.remove();
-    hud.forEach((e) => { e.style.display = ''; });
+    hideAllUI(false);
+    hud.forEach((e) => { e.style.removeProperty('display'); e.style.removeProperty('visibility'); });
     window.__camLock = false;
     window.__cineStart = false;
     grade(false);
@@ -75,15 +94,28 @@ function arm(cues) {
   document.getElementById('cineGo').onclick = start;
   window.__cineTo = (t) => { state.t0 = performance.now() - t * 1000; };
 
+  // ٤ كادرات للحي زمان: واسع من البحر، واطية على العمارات، كادر على القهوة، وواسع من الناحية التانية
+  const SHOTS18 = [
+    { t0: 0.0, t1: 4.2, p: [-92, 1.05, -8.5], p2: [-84, 1.2, -8.0], l: [-58, 7.0, 19], l2: [-56, 6.4, 19] },
+    { t0: 4.2, t1: 8.4, p: [-86, 0.85, 8.0], p2: [-83, 0.95, 9.5], l: [-70, 15, 20], l2: [-68, 13, 20] },
+    { t0: 8.4, t1: 12.8, p: [-63.5, 1.75, 13.0], p2: [-65.5, 1.7, 13.4], l: [-74.5, 2.8, 18.4], l2: [-73.5, 2.6, 18.4] },
+    { t0: 12.8, t1: 18.0, p: [-44, 2.4, 1.5], p2: [-52, 2.2, 2.0], l: [-92, 4.5, 15], l2: [-88, 4.2, 15] }
+  ];
+
   // ---------- الكاميرا: كل لقطة من وإلى ----------
   function cam(t) {
     const player = window.__player;
     if (t < 18) {
-      // دوللي بطيء على الطريق، بيبص لقدام في الشارع: عمارات على اليمين والبحر على الشمال
-      const k = smooth(Math.min(1, t / 18));
-      const x = -148 + 84 * k;
+      // الحي زمان: مش دوللي واحد، ده ٤ كادرات مقطوعة على بعض، كل واحد زاوية مختلفة
       player.position.set(-71.3, 0.32, 40);
-      return { p: V(x, 1.66 + 0.06 * Math.sin(t * 0.7), 5.6), l: V(x + 34, 2.6, 11.0) };
+      const S = SHOTS18;
+      let i = 0;
+      while (i < S.length - 1 && t >= S[i].t1) i++;
+      const sh = S[i];
+      const k = Math.min(1, (t - sh.t0) / Math.max(0.001, sh.t1 - sh.t0));
+      const p0 = V(sh.p[0], sh.p[1], sh.p[2]), p1 = V(sh.p2[0], sh.p2[1], sh.p2[2]);
+      const l0 = V(sh.l[0], sh.l[1], sh.l[2]), l1 = V(sh.l2[0], sh.l2[1], sh.l2[2]);
+      return { p: lerpV(p0, p1, smooth(k)), l: lerpV(l0, l1, smooth(k)) };
     }
     if (t < 22) {
       player.position.set(-71.3, 0.32, 40);
@@ -142,10 +174,10 @@ function arm(cues) {
   function stepOn(on) {
     if (!stepMesh) {
       const sc = window.__scene; if (!sc) return;
-      const g = new THREE.BoxGeometry(1.7, 0.45, 0.85);
+      const g = new THREE.BoxGeometry(1.7, 0.62, 0.85);
       const m = new THREE.MeshStandardMaterial({ color: 0xb9ab96, roughness: 0.95 });
       stepMesh = new THREE.Mesh(g, m);
-      stepMesh.position.set(-71.3, 0.32 + 0.225, 17.85);
+      stepMesh.position.set(-71.3, 0.32 + 0.31, 17.62);
       stepMesh.castShadow = true; stepMesh.receiveShadow = true;
       sc.add(stepMesh);
     }
