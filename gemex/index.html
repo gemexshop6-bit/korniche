@@ -127,7 +127,11 @@
     if(!stageEl){stageEl=document.getElementById('ovstage');errEl=document.getElementById('overr');ovEl=document.getElementById('ov');}
     if(stageEl) stageEl.textContent = t;
     var fill=document.getElementById('ovfill'), lbl=document.getElementById('ovlbl');
-    if(fill && typeof frac === 'number') fill.style.width = Math.max(2, Math.min(100, frac*100)) + '%';
+    if(fill && typeof frac === 'number') {
+      // الشريط مايرجعش لورا أبداً: بناخد أعلى نسبة وصلناها
+      window.__fracMax = Math.max(window.__fracMax || 0, frac);
+      fill.style.width = Math.max(2, Math.min(100, window.__fracMax * 100)) + '%';
+    }
     if(lbl && t) lbl.textContent = t;
   };
   var failed = false;
@@ -304,8 +308,20 @@ renderer.shadowMap.enabled = !IS_MOBILE && !IS_SOFTWARE_GL && !LOW_MEM;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 window.__stage('بحمّل الخامات…', 0.08);
+// مدير تحميل واحد: بيعدّ الملفات اللي خلصت فعلاً، والنسبة اللي بتظهر على الشريط جاية منه
+const LOADMGR = new THREE.LoadingManager();
+{
+  let _max = 0;
+  LOADMGR.onProgress = (url, loaded, total) => {
+    if (!total) return;
+    _max = Math.max(_max, loaded / total);
+    const shown = Math.min(97, Math.round(_max * 100));
+    window.__stage('بحمّل المدينة… ' + loaded + '/' + total + ' — ' + shown + '%', Math.min(0.97, _max));
+  };
+  LOADMGR.onLoad = () => window.__stage('جاهزة', 1);
+}
 const TEX = 'assets/realistic/tex/';
-const loader = new THREE.TextureLoader();
+const loader = new THREE.TextureLoader(LOADMGR);
 const load = (file, srgb, repeat) => new Promise((res) => {
   loader.load(TEX + file, (t) => {
     if (srgb) t.colorSpace = THREE.SRGBColorSpace;
@@ -316,16 +332,24 @@ const load = (file, srgb, repeat) => new Promise((res) => {
   }, undefined, () => res(null));
 });
 
-const gltfLoader = new GLTFLoader();
+const gltfLoader = new GLTFLoader(LOADMGR);
 { const _dl = new DRACOLoader(); _dl.setDecoderPath('vendor/draco/gltf/'); gltfLoader.setDRACOLoader(_dl); }
 window.__stage('بحمّل إضاءة السماء…', 0.34);
-const hdr = await new Promise((res) => new RGBELoader().load('assets/realistic/hdri/sky.hdr', (t) => { t.mapping = THREE.EquirectangularReflectionMapping; res(t); }, undefined, () => res(null)));
-const [fac1c, fac1n, fac1r] = await Promise.all([load('facade1_color.jpg', true), load('facade1_normal.jpg'), load('facade1_rough.jpg')]);
-const [fac2c, fac2n, fac2r] = await Promise.all([load('facade2_color.jpg', true), load('facade2_normal.jpg'), load('facade2_rough.jpg')]);
-const [aspc, aspn, aspr] = await Promise.all([load('asphalt_color.jpg', true, [150, 4]), load('asphalt_normal.jpg', null, [150, 4]), load('asphalt_rough.jpg', null, [150, 4])]);
-const [pavc, pavn, pavr] = await Promise.all([load('ground_color.jpg', true, [120, 3.2]), load('ground_normal.jpg', null, [120, 3.2]), load('ground_rough.jpg', null, [120, 3.2])]);
-const [pavc2, pavn2, pavr2] = await Promise.all([load('ground_color.jpg', true, [120, 2]), load('ground_normal.jpg', null, [120, 2]), load('ground_rough.jpg', null, [120, 2])]);
-const [conc, conn] = await Promise.all([load('concrete_color.jpg', true, [4, 2]), load('concrete_normal.jpg', null, [4, 2])]);
+// كل الخامات والسماء تتحمّل مع بعض: طلبات متوازية بدل ست مجموعات ورا بعض
+const _hdrP = new Promise((res) => new RGBELoader(LOADMGR).load('assets/realistic/hdri/sky.hdr', (t) => { t.mapping = THREE.EquirectangularReflectionMapping; res(t); }, undefined, () => res(null)));
+const _texP = Promise.all([
+  load('facade1_color.jpg', true), load('facade1_normal.jpg'), load('facade1_rough.jpg'),
+  load('facade2_color.jpg', true), load('facade2_normal.jpg'), load('facade2_rough.jpg'),
+  load('asphalt_color.jpg', true, [150, 4]), load('asphalt_normal.jpg', null, [150, 4]), load('asphalt_rough.jpg', null, [150, 4]),
+  load('ground_color.jpg', true, [120, 3.2]), load('ground_normal.jpg', null, [120, 3.2]), load('ground_rough.jpg', null, [120, 3.2]),
+  load('ground_color.jpg', true, [120, 2]), load('ground_normal.jpg', null, [120, 2]), load('ground_rough.jpg', null, [120, 2]),
+  load('concrete_color.jpg', true, [4, 2]), load('concrete_normal.jpg', null, [4, 2]),
+]);
+const hdr = await _hdrP;
+const [_t0, _t1, _t2, _t3, _t4, _t5, _t6, _t7, _t8, _t9, _t10, _t11, _t12, _t13, _t14, _t15, _t16] = await _texP;
+const fac1c = _t0, fac1n = _t1, fac1r = _t2, fac2c = _t3, fac2n = _t4, fac2r = _t5;
+const aspc = _t6, aspn = _t7, aspr = _t8, pavc = _t9, pavn = _t10, pavr = _t11;
+const pavc2 = _t12, pavn2 = _t13, pavr2 = _t14, conc = _t15, conn = _t16;
 
 const mat = (o) => new THREE.MeshStandardMaterial(o);
 const scene = new THREE.Scene();
@@ -386,7 +410,7 @@ applyNight(true);
 // ------------------------------------------------------------------ عالم حقيقي: سما HDRI (Poly Haven، CC0)
 window.__realSky = true;
 {
-  const realHdr = await new RGBELoader().loadAsync('world/sky/sky.hdr').catch(() => null);
+  const realHdr = await new RGBELoader(LOADMGR).loadAsync('world/sky/sky.hdr').catch(() => null);
   if (realHdr) {
     realHdr.mapping = THREE.EquirectangularReflectionMapping;
     scene.background = realHdr;
@@ -593,7 +617,7 @@ scene.add(rail);
 // طبقة 2: طرق حقيقية — أسفلت + بروز (كرنيه) + أرصفة + تخطيط شوارع
 // كل الخامات من Poly Haven (CC0)
 // ===================================================================
-const TL2 = new THREE.TextureLoader();
+const TL2 = new THREE.TextureLoader(LOADMGR);
 async function pbrSet(base) {
   const [c, n, r] = await Promise.all([
     TL2.loadAsync(base + '_diff_1k.jpg'),
@@ -603,10 +627,13 @@ async function pbrSet(base) {
   c.colorSpace = THREE.SRGBColorSpace;
   return { c, n, r };
 }
-const SET_ASPH = await pbrSet('world/tex/road');
-const SET_WALK = await pbrSet('world/tex/walk');
 // طبقة 3: حيطة حقيقية للعمارات (Poly Haven CC0): طين/بيج قديم، خرسانة مطليّة، جبس رمادي
-const SET_WALLS = [await pbrSet('world/tex/wall_b'), await pbrSet('world/tex/wall_a'), await pbrSet('world/tex/wall_c')];
+const [_SA, _SW, _W1, _W2, _W3] = await Promise.all([
+  pbrSet('world/tex/road'), pbrSet('world/tex/walk'),
+  pbrSet('world/tex/wall_b'), pbrSet('world/tex/wall_a'), pbrSet('world/tex/wall_c'),
+]);
+const SET_ASPH = _SA, SET_WALK = _SW;
+const SET_WALLS = [_W1, _W2, _W3];
 
 function surfMat(S, w, d, tile, colorHex) {
   const rx = Math.max(1, Math.round(w / tile)), rz = Math.max(1, Math.round(d / tile));
@@ -1401,7 +1428,8 @@ async function buildCarTemplate(name) {
 }
 window.__stage('بحمّل العربيات…', 0.46);
 const carTemplates = {};
-for (const nm of Object.keys(CAR_SPEC)) carTemplates[nm] = await buildCarTemplate(nm);
+// كل العربيات تتحمّل مع بعض
+await Promise.all(Object.keys(CAR_SPEC).map(async (nm) => { carTemplates[nm] = await buildCarTemplate(nm); }));
 const carPlacements = {
   sedan: [[-64, 0.8, Math.PI / 2], [48, 0.8, Math.PI / 2], [96, 0.8, Math.PI / 2],
           [-142, 0.8, Math.PI / 2], [140, 0.8, Math.PI / 2], [224, 0.8, Math.PI / 2], [-236, 0.8, Math.PI / 2]],

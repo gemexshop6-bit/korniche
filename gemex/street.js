@@ -5,8 +5,9 @@
   try {
     const T = await import('./vendor/three.module.js');
     const { GLTFLoader } = await import('./vendor/loaders/GLTFLoader.js');
+  const { DRACOLoader } = await import('./vendor/loaders/DRACOLoader.js');
     const scene = window.__player.parent;
-    const L = new GLTFLoader();
+    const L = (() => { const l = new GLTFLoader(); const d = new DRACOLoader(); d.setDecoderPath('vendor/draco/gltf/'); l.setDRACOLoader(d); return l; })();
     const load = (id) => L.loadAsync('flat/models/' + id + '.glb').then(g => g.scene);
     const grp = new T.Group(); grp.name = 'realStreet'; scene.add(grp);
     let calls = 0;

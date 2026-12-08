@@ -4,9 +4,10 @@
 
   const T = await import('./vendor/three.module.js');
   const { GLTFLoader } = await import('./vendor/loaders/GLTFLoader.js');
+  const { DRACOLoader } = await import('./vendor/loaders/DRACOLoader.js');
   const { mergeGeometries } = await import('./vendor/utils/BufferGeometryUtils.js');
   const scene = window.__player.parent;
-  const loader = new GLTFLoader();
+  const loader = (() => { const l = new GLTFLoader(); const d = new DRACOLoader(); d.setDecoderPath('vendor/draco/gltf/'); l.setDRACOLoader(d); return l; })();
   const GROUND = 0.30, FRONT = 19.5, CX = -68;
   const M = (o) => new T.MeshStandardMaterial(o);
   const cvs = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.anisotropy = 4; return t; };
