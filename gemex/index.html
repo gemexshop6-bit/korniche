@@ -163,6 +163,7 @@
     var o = document.getElementById('ov');
     if(o){ o.classList.add('done'); setTimeout(function(){ if(o && o.parentNode) o.parentNode.removeChild(o); }, 500); }
     if(story){ setTimeout(function(){ var b = document.getElementById('cineGo'); if(b){ b.click(); } }, 320); }
+    else if(window.__gmStartFirst){ setTimeout(function(){ window.__gmStartFirst(); }, 700); }
   };
   (function(){
     var mp = document.getElementById('mPlay'), ms = document.getElementById('mStory');
@@ -2498,6 +2499,7 @@ function tick() {
   const _dt = Math.min(clock.getDelta(), 0.05);
   update(_dt);
   updateTraffic(_dt);
+  try { gmTick(_dt); } catch (e) {}
   const now = performance.now();
   if (window.__frameMs && fpsEl) {
     const fps = 1000 / window.__frameMs;
@@ -2991,6 +2993,84 @@ function onResize() {
 window.addEventListener('resize', onResize);
 window.addEventListener('orientationchange', () => setTimeout(onResize, 250));
 onResize();
+
+// ---------- نظام المهام والحوار (قابل للتمديد) ----------
+const GM = { money: 0, active: null, line: 0 };
+window.__GM = GM;
+const MISSION_1 = {
+  id: 'ride-before-dawn',
+  title: 'مشوار قبل الفجر',
+  lines: [
+    { who: 'يوسف', text: 'الو… معاك يوسف. أنا واقف على ناصية السوق ومحتاج حد يوصلني المرسى قبل الفجر.' },
+    { who: 'أنت', text: 'طيب أنا جاي، استنى مكانك.' },
+    { who: 'يوسف', text: 'خد بالك، في ناس مش طايقة المرسى اليومين دول. امشي في النور.' }
+  ],
+  objective: 'روح للمرسى',
+  target: { x: -96, z: -18, r: 16 },
+  reward: 250
+};
+function gmBox() {
+  let el = document.getElementById('gm');
+  if (el) return el;
+  el = document.createElement('div');
+  el.id = 'gm';
+  el.style.cssText = 'position:fixed;left:12px;right:12px;bottom:186px;z-index:24;display:none;flex-direction:column;gap:8px;font-family:Cairo,system-ui;direction:rtl';
+  el.innerHTML = '<div id="gmtop" style="display:flex;justify-content:space-between;align-items:center;font:700 13px Cairo;color:#f4c964"></div>'
+    + '<div id="gmbox" style="background:rgba(6,10,14,.86);border:1px solid rgba(255,255,255,.16);border-radius:16px;padding:13px 15px;color:#eef4f8;font:400 15px/1.65 Cairo"></div>';
+  document.body.appendChild(el);
+  return el;
+}
+function gmShow(who, text) {
+  GM.mode = 'line';
+  const el = gmBox();
+  el.onclick = function(){ if (GM.mode === 'objective') { el.style.display = 'none'; } else { gmAdvance(); } };
+  el.style.display = 'flex';
+  const top = document.getElementById('gmtop');
+  if (top) top.innerHTML = '<span>' + who + '</span><span style="opacity:.75">' + (GM.money ? ('💰 ' + GM.money) : '') + '</span>';
+  const box = document.getElementById('gmbox');
+  if (box) box.textContent = text;
+}
+function gmObjective(text) {
+  GM.mode = 'objective';
+  const el = gmBox();
+  el.style.display = 'flex';
+  const top = document.getElementById('gmtop');
+  if (top) top.innerHTML = '<span>المهمة</span><span style="opacity:.75">' + (GM.money ? ('💰 ' + GM.money) : '') + '</span>';
+  const box = document.getElementById('gmbox');
+  if (box) box.textContent = text;
+}
+function gmStart(m) {
+  GM.active = m; GM.line = 0;
+  gmShow(m.lines[0].who, m.lines[0].text);
+}
+function gmAdvance() {
+  const m = GM.active;
+  if (!m) return;
+  if (GM.line < m.lines.length - 1) {
+    GM.line++;
+    gmShow(m.lines[GM.line].who, m.lines[GM.line].text);
+  } else {
+    gmObjective('🎯 ' + m.objective);
+  }
+}
+window.__gmAdvance = gmAdvance;
+let gmTickT = 0;
+function gmTick(dt) {
+  const m = GM.active;
+  if (!m || !m.target) return;
+  gmTickT += dt;
+  if (gmTickT < 0.25) return;
+  gmTickT = 0;
+  const p = window.__player;
+  if (!p) return;
+  const dx = p.position.x - m.target.x, dz = p.position.z - m.target.z;
+  if (Math.hypot(dx, dz) <= m.target.r) {
+    GM.money += m.reward;
+    GM.active = null;
+    gmObjective('✅ خلصت «' + m.title + '» — خدت ' + m.reward + ' جنيه. (فلوسك: ' + GM.money + ')');
+  }
+}
+window.__gmStartFirst = () => gmStart(MISSION_1);
 window.__ready = true;
 
 </script>
