@@ -3210,6 +3210,108 @@ const MISSION_6 = {
 const MISSION_CHAIN = [MISSION_1, MISSION_2, MISSION_3, MISSION_4, MISSION_5, MISSION_6];
 window.__MISSIONS = MISSION_CHAIN;
 window.__GM = GM;
+
+// ================= الموبايل =================
+const PHONE = { open: false, tab: 'missions', inbox: [] };
+function phoneEls() {
+  let btn = document.getElementById('phoneBtn');
+  if (!btn) {
+    btn = document.createElement('div');
+    btn.id = 'phoneBtn';
+    btn.textContent = '📱';
+    btn.style.cssText = 'position:fixed;top:66px;left:14px;z-index:60;width:46px;height:46px;border-radius:14px;'
+      + 'background:rgba(10,14,20,.78);border:1px solid rgba(255,255,255,.18);display:flex;align-items:center;'
+      + 'justify-content:center;font-size:22px;box-shadow:0 6px 18px rgba(0,0,0,.35);user-select:none;cursor:pointer';
+    btn.onclick = () => phoneToggle();
+    document.body.appendChild(btn);
+  }
+  let ov = document.getElementById('phoneOv');
+  if (!ov) {
+    ov = document.createElement('div');
+    ov.id = 'phoneOv';
+    ov.style.cssText = 'position:fixed;inset:0;z-index:40;display:none;align-items:center;justify-content:center;'
+      + 'background:rgba(3,6,10,.72);backdrop-filter:blur(3px);font-family:Cairo,system-ui;direction:rtl';
+    ov.innerHTML = ''
+      + '<div id="phoneCase" style="width:min(340px,92vw);height:min(660px,88vh);border-radius:34px;background:#0b0f16;'
+      + 'border:1px solid rgba(255,255,255,.14);box-shadow:0 24px 60px rgba(0,0,0,.6);overflow:hidden;display:flex;flex-direction:column">'
+      + '<div style="padding:10px 16px 6px;display:flex;justify-content:space-between;align-items:center;color:#9fb0c4;font:600 12px Cairo">'
+      + '<span id="phClock">--:--</span><span>GEMEX</span><span id="phMoney">💰 0</span></div>'
+      + '<div style="padding:6px 16px 10px;color:#f4c964;font:700 18px Cairo">الموبايل</div>'
+      + '<div style="display:flex;gap:8px;padding:0 16px 10px">'
+      + '<div id="phTabM" style="flex:1;text-align:center;padding:9px 0;border-radius:12px;font:700 14px Cairo;cursor:pointer">المهام</div>'
+      + '<div id="phTabC" style="flex:1;text-align:center;padding:9px 0;border-radius:12px;font:700 14px Cairo;cursor:pointer">الرسايل</div>'
+      + '</div>'
+      + '<div id="phBody" style="flex:1;overflow:auto;padding:0 14px 14px;color:#e8eef6;font:400 14px/1.7 Cairo"></div>'
+      + '<div id="phClose" style="margin:10px 14px 16px;text-align:center;padding:11px 0;border-radius:14px;'
+      + 'background:rgba(255,255,255,.08);color:#dbe6f2;font:700 14px Cairo;cursor:pointer">اقفل</div>'
+      + '</div>';
+    ov.onclick = (e) => { if (e.target === ov) phoneToggle(false); };
+    document.body.appendChild(ov);
+    document.getElementById('phClose').onclick = () => phoneToggle(false);
+    document.getElementById('phTabM').onclick = () => { PHONE.tab = 'missions'; phoneRender(); };
+    document.getElementById('phTabC').onclick = () => { PHONE.tab = 'inbox'; phoneRender(); };
+  }
+  return { btn, ov };
+}
+function phoneClock() {
+  const d = new Date();
+  const t = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+  const el = document.getElementById('phClock');
+  if (el) el.textContent = t;
+}
+function phoneRender() {
+  const body = document.getElementById('phBody');
+  if (!body) return;
+  const money = document.getElementById('phMoney');
+  if (money) money.textContent = '💰 ' + (GM.money || 0);
+  const tm = document.getElementById('phTabM'), tc = document.getElementById('phTabC');
+  const on = 'background:rgba(244,201,100,.18);color:#f4c964;border:1px solid rgba(244,201,100,.45)';
+  const off = 'background:rgba(255,255,255,.06);color:#c6d3e2;border:1px solid rgba(255,255,255,.10)';
+  if (tm) tm.style.cssText = 'flex:1;text-align:center;padding:9px 0;border-radius:12px;font:700 14px Cairo;cursor:pointer;' + (PHONE.tab === 'missions' ? on : off);
+  if (tc) tc.style.cssText = 'flex:1;text-align:center;padding:9px 0;border-radius:12px;font:700 14px Cairo;cursor:pointer;' + (PHONE.tab === 'inbox' ? on : off);
+  if (PHONE.tab === 'missions') {
+    let h = '';
+    const a = GM.active;
+    if (a) {
+      h += '<div style="background:rgba(244,201,100,.10);border:1px solid rgba(244,201,100,.35);border-radius:16px;padding:12px 14px;margin-bottom:12px">'
+        + '<div style="color:#f4c964;font:700 15px Cairo;margin-bottom:4px">' + a.title + '</div>'
+        + '<div style="color:#dbe6f2">🎯 ' + a.objective + '</div>'
+        + '<div style="color:#9fb0c4;margin-top:6px">المكافأة: ' + a.reward + ' جنيه</div></div>';
+    } else {
+      h += '<div style="color:#9fb0c4;margin-bottom:12px">مفيش مهمة شغالة دلوقتي.</div>';
+    }
+    const done = GM.done || [];
+    if (done.length) {
+      h += '<div style="color:#9fb0c4;font:700 13px Cairo;margin:6px 0 8px">خلصت</div>';
+      for (const d of done.slice().reverse()) {
+        h += '<div style="display:flex;justify-content:space-between;background:rgba(255,255,255,.05);border-radius:12px;padding:10px 12px;margin-bottom:8px">'
+          + '<span>✅ ' + d.title + '</span><span style="color:#8fe3a5">+' + d.reward + '</span></div>';
+      }
+    }
+    h += '<div style="margin-top:14px;color:#9fb0c4">فلوسك: <b style="color:#f4c964">' + (GM.money || 0) + ' جنيه</b></div>';
+    body.innerHTML = h;
+  } else {
+    const inbox = PHONE.inbox || [];
+    if (!inbox.length) { body.innerHTML = '<div style="color:#9fb0c4">مفيش رسايل لسه.</div>'; return; }
+    let h = '';
+    for (const m of inbox.slice().reverse()) {
+      h += '<div style="background:rgba(255,255,255,.05);border-radius:14px;padding:11px 13px;margin-bottom:9px">'
+        + '<div style="color:#7fd8ff;font:700 13px Cairo;margin-bottom:3px">' + m.who + '</div>'
+        + '<div style="color:#e8eef6">' + m.text + '</div></div>';
+    }
+    body.innerHTML = h;
+  }
+}
+function phoneToggle(force) {
+  const { ov } = phoneEls();
+  PHONE.open = (force === undefined) ? !PHONE.open : !!force;
+  ov.style.display = PHONE.open ? 'flex' : 'none';
+  if (PHONE.open) { phoneClock(); phoneRender(); }
+}
+window.__phone = { toggle: phoneToggle, state: () => ({ open: PHONE.open, tab: PHONE.tab, inbox: (PHONE.inbox || []).length, money: GM.money, active: GM.active && GM.active.id }) };
+phoneEls();
+setInterval(phoneClock, 15000);
+
 function gmBox() {
   let el = document.getElementById('gm');
   if (el) return el;
@@ -3268,6 +3370,8 @@ function gmTick(dt) {
   const dx = p.position.x - m.target.x, dz = p.position.z - m.target.z;
   if (Math.hypot(dx, dz) <= m.target.r) {
     GM.money += m.reward;
+    GM.done = GM.done || []; GM.done.push({ title: m.title, reward: m.reward });
+    if (m.lines && m.lines.length) { PHONE.inbox.push({ who: m.lines[0].who, text: m.lines[0].text }); if (PHONE.open) phoneRender(); }
     GM.active = null;
     const nx = MISSION_CHAIN[MISSION_CHAIN.indexOf(m) + 1];
     gmObjective('✅ خلصت «' + m.title + '» — خدت ' + m.reward + ' جنيه. (فلوسك: ' + GM.money + ')' + (nx ? ' — مهمة جديدة بعد شوية.' : ''));
