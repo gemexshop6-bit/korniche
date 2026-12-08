@@ -1689,6 +1689,10 @@ if (hipsBone) {
 
 // ------------------------------------------------------------------ كاميرا شخص ثالث
 const cam = new THREE.PerspectiveCamera(55, W / H, 0.1, 2000);
+const FOV_OUT = 55, FOV_IN = 68, FOV_STAIR = 72;
+// قص الحيطة اللي بين الكاميرا واللاعب جوه الشقة: مستوى قص بيتحرك مع الكاميرا،
+// بدل ما الكاميرا تتحشر في ظهر اللاعب (الحيط DoubleSide فمش بنشوف من وراها).
+
 let yaw = -2.2;             // كاميرا خلف اللاعب، مفتوحة على صف العمارات
 let pitch = 0.10;
 let dist = 3.6;
@@ -1716,26 +1720,35 @@ const look = createLookDrag(canvas, (dyaw, dpitch) => {
 function updateCamera(dt = 0.016) {
   if (window.__camLock) return;
   if (window.__stairCam && window.__stairX !== undefined) {
+    // السلم ضيق: الكاميرا وراه وفوقه شوية وبتطلّ على السلم، مش جنب كتفه في الحيطة
     const pp = focusObj.position;
-    cam.position.set(window.__stairX, pp.y + 1.45, pp.z - 2.0);
-    cam.lookAt(pp.x, pp.y + 0.85, pp.z);
+    cam.position.set(window.__stairX, pp.y + 1.95, pp.z - 2.5);
+    cam.lookAt(pp.x, pp.y + 0.75, pp.z + 1.6);
+    if (cam.fov !== FOV_STAIR) { cam.fov = FOV_STAIR; cam.updateProjectionMatrix(); }
     camPos.copy(cam.position);
+    camLook.set(pp.x, pp.y + 0.75, pp.z + 1.6);
     return;
   }
   const indoor = (window.__camMin || 0.25) > 0.3;
   const stair = !!window.__stairCam;
-  const dUse = stair ? 2.05 : (indoor ? 2.05 : dist);
-  const pitchU = stair ? Math.max(0.18, Math.min(0.6, pitch + 0.30)) : (indoor ? Math.max(0.06, Math.min(0.55, pitch + 0.16)) : pitch);
-  const px = focusObj.position.x, py = focusObj.position.y + (stair ? 1.30 : (indoor ? 0.72 : 0.90)), pz = focusObj.position.z;
-  const cx = px + Math.cos(yaw) * dUse * Math.cos(pitchU);
-  const cz = pz + Math.sin(yaw) * dUse * Math.cos(pitchU);
-  const cy = py + Math.sin(pitchU) * dUse + (indoor ? 0.12 : 0.25);
+  // جوه الشقة الغرف ~3.4 م، فمش بنقرّب الكاميرا من اللاعب: بنبعدها، نرفعها فوق راسه،
+  // نميلها لتحت، ونزيحها على الكتف شوية، والحيطة اللي بينها وبينه بتتقص.
+  const dUse = stair ? 3.0 : (indoor ? 3.1 : dist);
+  const pitchU = stair ? Math.max(0.26, Math.min(0.60, pitch + 0.34)) : (indoor ? Math.max(0.20, Math.min(0.55, pitch + 0.30)) : pitch);
+  const px = focusObj.position.x, py = focusObj.position.y + (stair ? 1.12 : (indoor ? 1.18 : 0.90)), pz = focusObj.position.z;
+  const sh = (indoor && !stair) ? 0.42 : 0;
+  const rx = -Math.sin(yaw), rz = Math.cos(yaw);
+  const cx = px + Math.cos(yaw) * dUse * Math.cos(pitchU) + rx * sh;
+  const cz = pz + Math.sin(yaw) * dUse * Math.cos(pitchU) + rz * sh;
+  const cy = py + Math.sin(pitchU) * dUse + (indoor ? 0.22 : 0.25);
+  const wantFov = stair ? FOV_STAIR : (indoor ? FOV_IN : FOV_OUT);
+  if (cam.fov !== wantFov) { cam.fov = wantFov; cam.updateProjectionMatrix(); }
   if (!camInit) { camPos.set(cx, cy, cz); camLook.set(px, py, pz); camInit = true; }
   const k = 1 - Math.pow(0.0016, dt);
   const head = new THREE.Vector3(px, py - 0.1, pz);
   let want = new THREE.Vector3(cx, Math.max(0.75, cy), cz);
   camRayTick++;
-  if (!look.dragging && camBlockers.length && (camRayTick % 5 === 0 || camRayTick < 3)) {
+  if (!look.dragging && camBlockers.length && (camRayTick % (indoor ? 2 : 5) === 0 || camRayTick < 3)) {
     const dv = new THREE.Vector3().subVectors(want, head);
     const len = dv.length();
     if (len > 0.01) {
@@ -1743,7 +1756,8 @@ function updateCamera(dt = 0.016) {
       camRay.set(head, dv);
       camRay.far = len;
       const hits = camRay.intersectObjects(camBlockers, false);
-      camPull = hits.length ? Math.max(window.__camMin || 0.25, (hits[0].distance - ((window.__camMin || 0.25) > 0.3 ? 0.15 : 0.4)) / len) : 1;
+      const floorD = indoor ? 0.95 : (window.__camMin || 0.25);
+      camPull = hits.length ? Math.max(floorD, hits[0].distance - (indoor ? 0.12 : 0.4)) / len : 1;
     }
   }
   if (!look.dragging && camPull < 0.999) {
@@ -2034,12 +2048,12 @@ function goToPlace(i) {
     window.__player.position.set(pl.x, pl.y, pl.z);
     if (window.__yaw) window.__yaw(pl.yaw);
   };
-  if (pl.indoor && !window.__flatReady) {
+  if (pl.indoor && !(window.__flatZone && window.__merged)) {
     // الموديل الداخلي بيوصل بعد الشارع، وقيود الشارع بترجّع اللاعب لـz 18 لحد ما يخلص.
     // فبنسيبه مكانه لحد ما يبقى جاهز وبعدين بننقله مرة واحدة.
     let n = 0;
     const t = setInterval(() => {
-      if (window.__flatReady || ++n > 400) { clearInterval(t); put(); }
+      if ((window.__flatZone && window.__merged) || ++n > 400) { clearInterval(t); put(); }
     }, 150);
   } else {
     put();

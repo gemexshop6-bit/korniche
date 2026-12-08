@@ -348,7 +348,7 @@
   };
   window.__noCollide = (p) => inStair(p) || inFlat(p);
   window.__zCap = (p) => ((p.x > -72.6 && p.x < -70.2) || (p.x > -70.5 && p.x < -60.4 && p.y > 4.2)) ? 34 : 18;
-  window.__flatZone = (v) => { zoneState = v; street.visible = !v; merged.visible = v; gameObjs.forEach(o => { o.visible = !v; }); };
+  window.__flatZone = (v) => { zoneState = v; window.__camMin = v ? 0.78 : 0.25; street.visible = !v; merged.visible = v; gameObjs.forEach(o => { o.visible = !v; }); };
 
   // ===== الشقة الحقيقية: flat-two-room.glb =====
   try {
