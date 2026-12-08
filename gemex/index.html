@@ -1241,6 +1241,185 @@ try {
 } catch (e) { console.warn('preStreet', e); }
 window.__preStreet = preStreet;
 
+// ------------------------------------------------------------------ سوق الخضار (ناصية السوق)
+const preMarket = {};
+try {
+  const mkLoad = (n) => gltfLoader.loadAsync('assets/mkt/' + n + '/' + n + '.gltf?v=4');
+  const [tblRec, ginRec, appleRec, pomRec] = await Promise.all([
+    mkLoad('WoodenTable_01'), mkLoad('dining_table'), mkLoad('food_apple_01'), mkLoad('food_pomegranate_01')
+  ]);
+
+  const MB = 0.34;   // فوق الرصيف
+  const canvasTex = (draw, rx, ry) => {
+    const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+    draw(c.getContext('2d'));
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx || 1, ry || 1);
+    t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    return t;
+  };
+  // بلاط السوق
+  const stoneTex = canvasTex((x) => {
+    x.fillStyle = '#8b8375'; x.fillRect(0, 0, 128, 128);
+    x.strokeStyle = '#726b60'; x.lineWidth = 4;
+    for (let i = 0; i <= 128; i += 32) {
+      x.beginPath(); x.moveTo(0, i); x.lineTo(128, i); x.stroke();
+      x.beginPath(); x.moveTo(i, 0); x.lineTo(i, 128); x.stroke();
+    }
+    x.fillStyle = 'rgba(255,255,255,0.06)';
+    for (let i = 0; i < 60; i++) x.fillRect(Math.random() * 124 | 0, Math.random() * 124 | 0, 3, 3);
+    x.fillStyle = 'rgba(0,0,0,0.06)';
+    for (let i = 0; i < 40; i++) x.fillRect(Math.random() * 124 | 0, Math.random() * 124 | 0, 4, 2);
+  }, 11, 3.2);
+  const pave = new THREE.Mesh(new THREE.PlaneGeometry(40.5, 11.4), mat({ map: stoneTex, roughness: 0.96 }));
+  pave.rotation.x = -Math.PI / 2; pave.position.set(-170, MB, 14.6);
+  pave.receiveShadow = true; scene.add(pave);
+
+  // نسيج الطرحة المخططة + الشرفات المشرشرة
+  const stripeTex = (a, b) => canvasTex((x) => {
+    x.fillStyle = a; x.fillRect(0, 0, 128, 128);
+    x.fillStyle = b;
+    for (let i = 0; i < 128; i += 26) x.fillRect(i, 0, 13, 128);
+  }, 4, 1);
+  const valanceTex = (a, b) => {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 48;
+    const x = c.getContext('2d');
+    x.clearRect(0, 0, 256, 48);
+    for (let i = 0; i < 256; i += 32) {
+      x.fillStyle = (i / 32) % 2 ? a : b;
+      x.beginPath();
+      x.moveTo(i, 0); x.lineTo(i + 32, 0); x.lineTo(i + 32, 26);
+      x.arc(i + 16, 26, 16, 0, Math.PI, false);
+      x.closePath(); x.fill();
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.repeat.set(2, 1);
+    return t;
+  };
+
+  const metalMat = mat({ color: 0x8f979d, roughness: 0.42, metalness: 0.65 });
+  const woodMat = mat({ color: 0x6d4b2f, roughness: 0.9 });
+  const trayMat = mat({ color: 0x8a6b45, roughness: 0.95 });
+
+  // كراتين خشب مكوّمة
+  const mkCrate = (px, py, pz, s, rotY) => {
+    const g = new THREE.Group(); g.position.set(px, py, pz); g.rotation.y = rotY || 0;
+    const body = new THREE.Mesh(new THREE.BoxGeometry(s, s * 0.78, s * 0.9), woodMat);
+    body.position.y = s * 0.39; body.castShadow = true; g.add(body);
+    for (let k = 0; k < 3; k++) {
+      const sl = new THREE.Mesh(new THREE.BoxGeometry(s * 1.02, s * 0.07, s * 0.02), mat({ color: 0x5a3c24, roughness: 0.95 }));
+      sl.position.set(0, s * (0.14 + k * 0.24), s * 0.45); g.add(sl);
+      const sl2 = sl.clone(); sl2.position.z = -s * 0.45; g.add(sl2);
+    }
+    return g;
+  };
+
+  const fruits = (grp, w, d, rec, count, y0) => {
+    for (let k = 0; k < count; k++) {
+      const f = rec.scene.clone(true);
+      const a = Math.random() * Math.PI * 2, rr = Math.sqrt(Math.random()) * (w * 0.42);
+      f.position.set(Math.cos(a) * rr, y0 + Math.random() * 0.03, Math.sin(a) * rr * (d / w));
+      f.rotation.set(Math.random(), Math.random() * 6.28, Math.random());
+      grp.add(f);
+    }
+  };
+
+  const mkStall = (x, z, rotY, colA, colB, gingham, fruitRec, fruitN) => {
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rotY; scene.add(g);
+    for (const sx of [-1.5, 1.5]) for (const sz of [-0.82, 0.82]) {
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 2.3, 6), metalMat);
+      p.position.set(sx, 1.15, sz); p.castShadow = true; g.add(p);
+    }
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.05, 2.05), new THREE.MeshStandardMaterial({ map: stripeTex(colA, colB), roughness: 0.88, side: THREE.DoubleSide }));
+    roof.position.set(0, 2.31, 0); roof.rotation.x = -0.05; roof.castShadow = true; g.add(roof);
+    const under = new THREE.Mesh(new THREE.PlaneGeometry(3.5, 2.05), new THREE.MeshStandardMaterial({ map: stripeTex(colA, colB), roughness: 0.95, side: THREE.DoubleSide }));
+    under.rotation.x = Math.PI / 2 - 0.05; under.position.set(0, 2.27, 0); g.add(under);
+    for (const sz of [1.0, -1.0]) {
+      const v = new THREE.Mesh(new THREE.PlaneGeometry(3.5, 0.34), new THREE.MeshStandardMaterial({ map: valanceTex(colA, colB), transparent: true, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.9 }));
+      v.position.set(0, 2.12, sz); g.add(v);
+    }
+    // الكنتر
+    const src = gingham ? ginRec : tblRec;
+    const t = src.scene.clone(true);
+    t.scale.setScalar(gingham ? 0.85 : 1.0);
+    t.updateMatrixWorld(true);
+    const tb = new THREE.Box3().setFromObject(t);
+    const topY = MB + (tb.max.y - tb.min.y);
+    t.position.set(0, MB - tb.min.y, 0.34);
+    t.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    g.add(t);
+    // صواني الفاكهة على سطح الكنتر
+    const tw = 0.6, td = 0.4;
+    const rimMat = mat({ color: 0x9c7c52, roughness: 0.9 });
+    for (const tx of [-0.66, 0.0, 0.66]) {
+      const tray = new THREE.Group(); tray.position.set(tx, topY, 0.34); g.add(tray);
+      const base = new THREE.Mesh(new THREE.BoxGeometry(tw, 0.03, td), trayMat);
+      base.position.y = 0.015; base.castShadow = true; base.receiveShadow = true; tray.add(base);
+      for (const [w, d, px, pz] of [[tw, 0.03, 0, td / 2], [tw, 0.03, 0, -td / 2], [0.03, td, tw / 2, 0], [0.03, td, -tw / 2, 0]]) {
+        const w2 = new THREE.Mesh(new THREE.BoxGeometry(w, 0.11, d), rimMat);
+        w2.position.set(px, 0.055, pz); w2.castShadow = true; tray.add(w2);
+      }
+      const cl = new THREE.Group(); cl.position.y = 0.03; tray.add(cl);
+      fruits(cl, tw * 0.9, td * 0.9, fruitRec, fruitN, 0.03);
+    }
+    // كراتين مكوّمة جنب الكنتر
+    g.add(mkCrate(-1.92, MB, -0.3, 0.54, 0.2));
+    g.add(mkCrate(-1.92, MB + 0.43, -0.34, 0.5, -0.3));
+    g.add(mkCrate(1.95, MB, -0.55, 0.55, 0.5));
+    return g;
+  };
+
+  const mkParasol = (x, z, colA, colB) => {
+    const g = new THREE.Group(); g.position.set(x, MB, z); scene.add(g);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 2.5, 6), metalMat);
+    pole.position.y = 1.25; g.add(pole);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(1.35, 0.55, 10, 1, true), new THREE.MeshStandardMaterial({ map: stripeTex(colA, colB), side: THREE.DoubleSide, roughness: 0.9 }));
+    cone.position.y = 2.42; g.add(cone);
+    return g;
+  };
+
+  // صفين بيقابلوا الشارع، وسكة في النص
+  const rowA = [-182.4, -176.2, -170, -163.8, -157.6];
+  const rowB = [-179.3, -173.1, -166.9, -160.7, -154.5];
+  rowA.forEach((x, k) => mkStall(x, 15.9, Math.PI, k % 2 ? '#2f6b4f' : '#b23a2e', '#e9e2d0', k === 1, k % 2 ? pomRec : appleRec, 7));
+  rowB.forEach((x, k) => mkStall(x, 10.9, Math.PI, k % 2 ? '#c8a13a' : '#3b5f8a', '#efe9da', false, k % 2 ? appleRec : pomRec, 7));
+  mkParasol(-186.4, 13.3, '#b23a2e', '#efe9da');
+  mkParasol(-161.2, 13.3, '#2f6b4f', '#efe9da');
+  mkParasol(-150.4, 12.6, '#c8a13a', '#efe9da');
+  // كراتين على أطراف الصف
+  for (const cx of [-185.2, -152.6]) {
+    scene.add(mkCrate(cx, MB, 9.7, 0.58, 0.3));
+    scene.add(mkCrate(cx + 0.1, MB + 0.46, 9.66, 0.52, -0.4));
+  }
+  // لافتة السوق
+  {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 128;
+    const x = c.getContext('2d');
+    x.fillStyle = '#1d4632'; x.fillRect(0, 0, 512, 128);
+    x.strokeStyle = '#e6dcc2'; x.lineWidth = 8; x.strokeRect(10, 10, 492, 108);
+    x.direction = 'rtl'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillStyle = '#f2e8cf'; x.font = 'bold 66px "Noto Naskh Arabic", "Segoe UI", sans-serif';
+    x.fillText('سوق الخضار', 256, 68);
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 0.56), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8, side: THREE.DoubleSide }));
+    sign.position.set(-170, 2.86, 10.85); sign.rotation.y = Math.PI; scene.add(sign);
+    for (const sx of [-1.42, 1.42]) {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 2.88, 6), metalMat);
+      pole.position.set(-170 + sx, MB + 1.44, 10.85); pole.castShadow = true; scene.add(pole);
+    }
+  }
+  // لمبتين على عمودين
+  for (const lx of [-179.8, -160.2]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 3.1, 6), metalMat);
+    post.position.set(lx, MB + 1.55, 14.5); scene.add(post);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), new THREE.MeshStandardMaterial({ color: 0xffe2a8, emissive: 0xffcf7a, emissiveIntensity: 2.2 }));
+    bulb.position.set(lx, MB + 3.05, 14.5); scene.add(bulb);
+    const pl = new THREE.PointLight(0xffd9a0, 1.5, 16, 2); pl.position.set(lx, MB + 3.0, 14.5); scene.add(pl);
+  }
+  preMarket.built = true;
+} catch (e) { console.warn('preMarket', e); }
+window.__preMarket = preMarket;
+
 // صف تالت ورا الأول (عشان الفراغ اللي ورا المباني يتقفل)
 if (!IS_MOBILE) {
 bx = -112;
