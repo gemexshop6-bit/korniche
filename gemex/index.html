@@ -2934,6 +2934,34 @@ window.__pPos = () => [+player.position.x.toFixed(3), +player.position.y.toFixed
 window.__feet = () => ['LeftFoot', 'RightFoot', 'LeftToeBase', 'RightToeBase'].map((n) => { const b = targetBones[n]; if (!b) return null; const v = new THREE.Vector3(); b.getWorldPosition(v); return [+v.x.toFixed(4), +v.y.toFixed(4), +v.z.toFixed(4)]; });
 window.__colliders = () => COLLIDERS.length;
 window.__COLLIDERS = COLLIDERS;
+window.__civAudit = function () {
+  const roots = new Set();
+  const anchors = [scene, CLUB.group, CLUBFRONT.group].filter(Boolean);
+  scene.traverse((o) => {
+    if (!o.isSkinnedMesh || !/Body_1/.test(o.name)) return;
+    let r = o;
+    while (r.parent && anchors.indexOf(r.parent) < 0) r = r.parent;
+    roots.add(r);
+  });
+  const out = [];
+  for (const r of roots) {
+    let minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9, n = 0;
+    r.updateMatrixWorld(true);
+    r.traverse((o) => {
+      if (!o.isSkinnedMesh) return; n++;
+      if (o.computeBoundingBox) o.computeBoundingBox();
+      const bb = o.boundingBox; if (!bb) return;
+      for (const xi of [0, 1]) for (const yi of [0, 1]) for (const zi of [0, 1]) {
+        const v = new THREE.Vector3(xi ? bb.max.x : bb.min.x, yi ? bb.max.y : bb.min.y, zi ? bb.max.z : bb.min.z).applyMatrix4(o.matrixWorld);
+        minx = Math.min(minx, v.x); maxx = Math.max(maxx, v.x);
+        miny = Math.min(miny, v.y); maxy = Math.max(maxy, v.y);
+      }
+    });
+    if (n) out.push({ x: +r.position.x.toFixed(1), z: +r.position.z.toFixed(1), w: +(maxx - minx).toFixed(2), h: +(maxy - miny).toFixed(2), m: n });
+  }
+  return out.sort((a, b) => b.w - a.w);
+};
+window.__civAudit = window.__civAudit;
 window.__traffic = () => TRAFFIC.map((t) => [+t.x.toFixed(1), t.z, t.type]);
 window.__whiteParent = () => {
   let hit = null;
@@ -3454,39 +3482,38 @@ function buildClub() {
       if (bones.UpperArmR && bones.LowerArmR) aimWorld(bones.UpperArmR, bones.LowerArmR, 0.18, 1, 0.10);
       bend('LowerArmL', -1.15); bend('LowerArmR', -1.15);
       const poseB = cap();
-      restore();
+      for (const n in poseA) if (bones[n]) bones[n].quaternion.copy(poseA[n]); // الوقفة الافتراضية: إيدين نازلة
       const qq = new THREE.Quaternion();
       const AX = new THREE.Vector3(1, 0, 0), AY = new THREE.Vector3(0, 1, 0);
       npcs.push({ tick: (dt) => {
         const ph = (phase += dt);
-        const raise = 0.5 + 0.5 * Math.sin(ph * 1.5) * amp;
-        const upY = -1 + 2 * raise;
-        const outX = (0.34 - 0.16 * raise);
-        if (bones.UpperArmL && bones.LowerArmL) aimWorld(bones.UpperArmL, bones.LowerArmL, -outX, upY, 0.10);
-        if (bones.UpperArmR && bones.LowerArmR) aimWorld(bones.UpperArmR, bones.LowerArmR, outX, upY, 0.10);
-        const bendA2 = -0.45 - 0.85 * raise;
-        if (bones.LowerArmL) { qq.setFromAxisAngle(AX, bendA2); bones.LowerArmL.quaternion.multiply(qq); }
-        if (bones.LowerArmR) { qq.setFromAxisAngle(AX, bendA2); bones.LowerArmR.quaternion.multiply(qq); }
+        // إيدين نازلة على الجنب بتتحرك شوية مع الموسيقى (دوران محلي، مفيش وضع T)
+        const sw = Math.sin(ph * 1.5) * amp;
+        const swR = Math.sin(ph * 1.5 + 1.7) * amp;
+        if (bones.UpperArmL) { qq.setFromAxisAngle(AX, -1.30 + 0.20 * sw); bones.UpperArmL.quaternion.copy(rest.UpperArmL).multiply(qq); }
+        if (bones.UpperArmR) { qq.setFromAxisAngle(AX, -1.30 + 0.20 * swR); bones.UpperArmR.quaternion.copy(rest.UpperArmR).multiply(qq); }
+        if (bones.LowerArmL) { qq.setFromAxisAngle(AX, -0.34 - 0.18 * Math.abs(sw)); bones.LowerArmL.quaternion.copy(rest.LowerArmL).multiply(qq); }
+        if (bones.LowerArmR) { qq.setFromAxisAngle(AX, -0.34 - 0.18 * Math.abs(swR)); bones.LowerArmR.quaternion.copy(rest.LowerArmR).multiply(qq); }
         const s2 = Math.sin(ph * 3.0) * amp;
         if (bones.Hips) { qq.setFromAxisAngle(AY, Math.sin(ph * 1.1) * 0.13); bones.Hips.quaternion.copy(rest.Hips).multiply(qq); }
         if (bones.UpperLegL) { qq.setFromAxisAngle(AX, Math.max(0, s2) * 0.15); bones.UpperLegL.quaternion.multiply(qq); }
         if (bones.UpperLegR) { qq.setFromAxisAngle(AX, Math.max(0, -s2) * 0.15); bones.UpperLegR.quaternion.multiply(qq); }
       } });
+      poseGuard(h, { down: 1.30, elbow: 0.25 }); // شبكة أمان: أي نسخة مدنية لازم تخرج من وضع T
     };
     // أرضية النادي: ناس قدام الكابل، ناس على البار، والبارمان ورا البار
     mk(-2.6, -1.6, Math.PI, 0, 0.0, 1.0);
     mk(1.9, -2.2, Math.PI, 1, 1.3, 1.0);
-    mk(-5.4, 1.2, Math.PI * 0.85, 2, 2.1, 0.9);
+    mk(-5.4, 1.2, Math.PI * 0.85, 3, 2.1, 0.9);
     mk(4.4, 2.6, Math.PI * 1.1, 3, 3.4, 0.85);
     mk(7.9, 3.6, Math.PI * 1.25, 1, 4.2, 0.8);
     mk(-9.2, 4.6, Math.PI * 0.7, 0, 5.1, 0.75);
-    mk(11.4, -1.4, -Math.PI / 2, 2, 0.7, 0.55);   // بارمان ورا البار
     mk(-1.1, -3.2, Math.PI, 3, 1.9, 1.0);
     mk(1.2, -3.6, Math.PI, 0, 2.8, 1.0);
     mk(-3.9, -2.9, Math.PI * 0.92, 1, 3.9, 0.95);
-    mk(3.3, -2.6, Math.PI * 1.08, 2, 4.7, 0.95);
+    mk(3.3, -2.6, Math.PI * 1.08, 0, 4.7, 0.95);
     mk(-6.6, -2.2, Math.PI * 0.8, 3, 5.6, 0.9);
-    mk(-2.2, 1.4, Math.PI, 2, 6.4, 0.9);
+    mk(-2.2, 1.4, Math.PI, 3, 6.4, 0.9);
     mk(0.8, 2.6, Math.PI * 0.95, 1, 7.2, 0.9);
     mk(-4.8, 3.4, Math.PI * 1.05, 0, 8.1, 0.85);
     mk(-7.6, -4.4, 0.22, 3, 2.4, 0.35);   // الدي جي ورا الكابينة
@@ -3542,7 +3569,7 @@ function buildClub() {
       CLUB.dancerTick = (delta) => {
         dt2 += delta;
         const a = Math.sin(dt2 * 1.9);          // دورة الإيدين
-        const b2 = Math.sin(dt2 * 1.9 + Math.PI);
+        const b2 = Math.sin(dt2 * 1.9 + Math.PI * 0.5); // الإيد التانية مش في نفس الوضع، فمفيش لحظة شكلها T
         const lift = 0.55 + 0.45 * Math.sin(dt2 * 0.95);
         const upL = -1 + 1.9 * (0.5 + 0.5 * a);
         const upR = -1 + 1.9 * (0.5 + 0.5 * b2);
@@ -3829,6 +3856,11 @@ function clubTick(dt) {
     if (CLUB.dancerTick) CLUB.dancerTick(dt);
     if (CLUB.dancerMixer) CLUB.dancerMixer.update(dt);
     if (CLUB.npcs) for (let i = 0; i < CLUB.npcs.length; i++) CLUB.npcs[i].tick(dt);
+  } else if (!CLUB.poseSeeded) {
+    // أول ما النادي يتبني نحط وقفة طبيعية للراقصة بدل وضع T
+    CLUB.poseSeeded = 1;
+    if (CLUB.dancerTick) CLUB.dancerTick(0.001);
+    if (CLUB.npcs) for (let i = 0; i < CLUB.npcs.length; i++) CLUB.npcs[i].tick(0.001);
   }
   if (CLUB.ball) { CLUB.ball.rotation.y = t * 0.6; }
   clubVipTick(t);
