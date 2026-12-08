@@ -554,12 +554,13 @@ segs.forEach(([a, b]) => slab2(b - a, WALK_TOP, CURB_W, (a + b) / 2, WALK_TOP, 1
 const walk2 = walkSegs[0];
 
 // الشوارع الجانبية: أسفلت + بروز + رصيف على الجانبين
+const sideSlabs = [];
 for (const x0 of SIDE_X) {
-  slab2(SIDE_W, 0.12, SIDE_D, x0, ROAD_TOP, SIDE_CZ, surfMat(SET_ASPH, SIDE_W, SIDE_D, 4.5, 0xd8d8d8));
-  slab2(CURB_W, WALK_TOP, SIDE_D, x0 - SIDE_W / 2 - CURB_W / 2, WALK_TOP, SIDE_CZ, curbMat);
-  slab2(CURB_W, WALK_TOP, SIDE_D, x0 + SIDE_W / 2 + CURB_W / 2, WALK_TOP, SIDE_CZ, curbMat);
-  slab2(3.0, WALK_TOP, SIDE_D, x0 - SIDE_W / 2 - CURB_W - 1.5, WALK_TOP, SIDE_CZ, surfMat(SET_WALK, 3, SIDE_D, 1.6, 0xf2ece0));
-  slab2(3.0, WALK_TOP, SIDE_D, x0 + SIDE_W / 2 + CURB_W + 1.5, WALK_TOP, SIDE_CZ, surfMat(SET_WALK, 3, SIDE_D, 1.6, 0xf2ece0));
+  sideSlabs.push(slab2(SIDE_W, 0.12, SIDE_D, x0, ROAD_TOP, SIDE_CZ, surfMat(SET_ASPH, SIDE_W, SIDE_D, 4.5, 0xd8d8d8)));
+  sideSlabs.push(slab2(CURB_W, WALK_TOP, SIDE_D, x0 - SIDE_W / 2 - CURB_W / 2, WALK_TOP, SIDE_CZ, curbMat));
+  sideSlabs.push(slab2(CURB_W, WALK_TOP, SIDE_D, x0 + SIDE_W / 2 + CURB_W / 2, WALK_TOP, SIDE_CZ, curbMat));
+  sideSlabs.push(slab2(3.0, WALK_TOP, SIDE_D, x0 - SIDE_W / 2 - CURB_W - 1.5, WALK_TOP, SIDE_CZ, surfMat(SET_WALK, 3, SIDE_D, 1.6, 0xf2ece0)));
+  sideSlabs.push(slab2(3.0, WALK_TOP, SIDE_D, x0 + SIDE_W / 2 + CURB_W + 1.5, WALK_TOP, SIDE_CZ, surfMat(SET_WALK, 3, SIDE_D, 1.6, 0xf2ece0)));
 }
 
 // الدهانات: خط منتصف متقطع + خطوط حد + ممرات مشاة (شبكة واحدة)
@@ -1101,6 +1102,13 @@ for (let k = 0; k < 10; k++) {
 }
 }
 
+// قفل الشوارع الجانبية: عمارات على الجانبين وعمارة في آخر الشارع — مفيش رمل في الكادر
+for (const x0 of SIDE_X) {
+  building({ x: x0 - 16, z: 62, w: 18, h: 15, d: 16, style: 0, tint: 0xf0d3a8, shop: 7 });
+  building({ x: x0 + 16, z: 62, w: 18, h: 17, d: 16, style: 2, tint: 0xe6d6c4, shop: 11 });
+  building({ x: x0, z: 118, w: 26, h: 20, d: 18, style: 1, tint: 0xffe6c0, shop: 3 });
+}
+
 flushShopBatch();
 
 // ------------------------------------------------------------------ نخل (مجسمات جاهزة)
@@ -1302,10 +1310,11 @@ window.__stage('بحمّل العربيات…', 0.46);
 const carTemplates = {};
 for (const nm of Object.keys(CAR_SPEC)) carTemplates[nm] = await buildCarTemplate(nm);
 const carPlacements = {
-  sedan: [[-64, 0.8, Math.PI / 2], [48, 0.8, Math.PI / 2], [96, 0.8, Math.PI / 2]],
-  hatchback: [[-30, 0.8, Math.PI / 2]],
-  minibus: [[6, 0.8, Math.PI / 2]],
-  taxi: [[-14, 7.2, -Math.PI / 2]]
+  sedan: [[-64, 0.8, Math.PI / 2], [48, 0.8, Math.PI / 2], [96, 0.8, Math.PI / 2],
+          [-142, 0.8, Math.PI / 2], [140, 0.8, Math.PI / 2], [224, 0.8, Math.PI / 2], [-236, 0.8, Math.PI / 2]],
+  hatchback: [[-30, 0.8, Math.PI / 2], [-98, 0.8, Math.PI / 2], [196, 0.8, Math.PI / 2], [-212, 7.2, -Math.PI / 2], [112, 7.2, -Math.PI / 2]],
+  minibus: [[6, 0.8, Math.PI / 2], [262, 0.8, Math.PI / 2]],
+  taxi: [[-14, 7.2, -Math.PI / 2], [70, 7.2, -Math.PI / 2], [-186, 7.2, -Math.PI / 2]]
 };
 const carInstances = [];
 for (const nm of Object.keys(carPlacements)) {
@@ -1442,7 +1451,17 @@ function walker(x, z, rotY, recIdx, phase, speedAmp) {
   set('LowerArmR', -Math.max(0, s) * amp * 0.5);
   scene.add(g);
 }
-// walkers removed
+// ناس على الرصيف: طبقة ديكور (تتشال بالكامل في النسخة الفاضية)
+const PEDS = [
+  [-96, 15.4, 1.9, 0, 1.1, 0.14], [-74, 16.6, -0.5, 1, 2.4, 0.12], [-63.5, 14.2, 2.7, 2, 3.9, 0.5],
+  [-40, 16.0, 0.2, 3, 0.7, 0.95], [-18, 15.0, 1.4, 0, 5.2, 0.9], [12, 16.4, -1.1, 1, 2.0, 0.12],
+  [58, 15.2, 2.2, 2, 4.4, 0.55], [104, 16.2, 0.9, 3, 1.6, 0.12], [168, 15.6, -2.4, 0, 3.3, 0.85],
+  [236, 16.0, 1.2, 1, 5.8, 0.2], [-150, 15.8, 2.9, 2, 2.8, 0.9], [-206, 16.4, -0.8, 3, 4.1, 0.12]
+];
+for (const [px, pz, ry, rec, ph, amp] of PEDS) {
+  walker(px, pz, ry, rec, ph, amp);
+  COLLIDERS.push({ x: px, z: pz, r: 0.34 });
+}
 
 
 // ------------------------------------------------------------------ شخص حقيقي + حركات مسروقة من Xbot
@@ -2691,7 +2710,7 @@ const groundRay = new THREE.Raycaster();
 groundRay.far = 130;
 let groundY = 0.02, groundTick = 0;
 // الأسطح اللي بيتحرك عليها: الرصيف، الطريق، الرصيف التاني، والأرض
-const walkables = [ground, promenade, road, ...walkSegs];
+const walkables = [ground, promenade, road, ...walkSegs, ...sideSlabs];
 window.__walkables = walkables;
 function sampleGround(x, z) {
   groundRay.set(new THREE.Vector3(x, 60, z), new THREE.Vector3(0, -1, 0));

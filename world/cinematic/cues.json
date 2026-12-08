@@ -34,8 +34,14 @@
       "camera": "close-face-hold"
     },
     {
+      "id": "sit",
+      "t": 41.0,
+      "dressing": "now",
+      "camera": "seated-medium"
+    },
+    {
       "id": "handover",
-      "t": 48.0,
+      "t": 49.5,
       "dressing": "now",
       "camera": "behind-player-no-cut"
     }
@@ -49,21 +55,6 @@
       "z": 19
     },
     {
-      "id": "bawab",
-      "name": "البواب",
-      "role": "بواب",
-      "x": -71.3,
-      "z": 17
-    },
-    {
-      "id": "neighbor",
-      "name": "الست أمينة",
-      "role": "من البلكونة",
-      "x": -66,
-      "z": 18,
-      "y": 7.5
-    },
-    {
       "id": "grocer",
       "name": "الخضري",
       "role": "بيبيع",
@@ -71,11 +62,33 @@
       "z": 18.5
     },
     {
+      "id": "neighbor",
+      "name": "أمينة",
+      "role": "من البلكونة",
+      "x": -66,
+      "z": 18,
+      "y": 7.5
+    },
+    {
+      "id": "kids",
+      "name": "عيال",
+      "role": "بيلعبوا",
+      "x": -70,
+      "z": 6
+    },
+    {
       "id": "taxi",
-      "name": "السواق",
+      "name": "سواق التاكسي",
       "role": "تاكسي",
       "x": -69,
       "z": 8
+    },
+    {
+      "id": "bawab",
+      "name": "البواب",
+      "role": "بواب",
+      "x": -71.3,
+      "z": 17
     },
     {
       "id": "player",
@@ -87,68 +100,97 @@
   ],
   "lines": [
     {
-      "t": 2.5,
+      "t": 2.6,
       "speaker": "om_sayed",
-      "file": "",
-      "ar": "",
-      "dur": 0
+      "file": "world/cinematic/voices/01_om_sayed_a.mp3",
+      "ar": "تفضل يا باشا، القهوة سخنة",
+      "dur": 2.8
     },
     {
       "t": 6.0,
       "speaker": "grocer",
-      "file": "",
-      "ar": "",
-      "dur": 0
+      "file": "world/cinematic/voices/02_grocer.mp3",
+      "ar": "يا مدام! الطماطم النهاردة حلوة",
+      "dur": 3.08
     },
     {
-      "t": 9.5,
+      "t": 9.4,
       "speaker": "neighbor",
-      "file": "",
-      "ar": "",
-      "dur": 0
+      "file": "world/cinematic/voices/03_neighbor.mp3",
+      "ar": "يا حسنين! انزل هات العيش",
+      "dur": 3.08
     },
     {
-      "t": 13.0,
+      "t": 12.7,
+      "speaker": "kids",
+      "file": "world/cinematic/voices/04_kids.mp3",
+      "ar": "الرصاصة جاتلي! اجرى!",
+      "dur": 2.28
+    },
+    {
+      "t": 15.0,
       "speaker": "om_sayed",
-      "file": "",
-      "ar": "",
-      "dur": 0
+      "file": "world/cinematic/voices/05_om_sayed_b.mp3",
+      "ar": "اقعد يا عم، القهوة عليّا",
+      "dur": 2.56
     },
     {
-      "t": 22.5,
+      "t": 22.8,
       "speaker": "taxi",
-      "file": "",
-      "ar": "",
-      "dur": 0
+      "file": "world/cinematic/voices/06_taxi_a.mp3",
+      "ar": "هنا يا باشا؟",
+      "dur": 1.2
     },
     {
-      "t": 30.0,
+      "t": 25.6,
       "speaker": "bawab",
-      "file": "",
-      "ar": "",
-      "dur": 0
+      "file": "world/cinematic/voices/07_bawab.mp3",
+      "ar": "أهلاً يا أستاذ… الدور زي ما هو",
+      "dur": 3.48
     },
     {
-      "t": 38.0,
-      "speaker": "player",
-      "file": "",
-      "ar": "",
-      "dur": 0,
-      "note": "ياااه - hero line, camera close on his face"
+      "t": 29.8,
+      "speaker": "taxi",
+      "file": "world/cinematic/voices/08_taxi_b.mp3",
+      "ar": "خد بالك من الشنطة",
+      "dur": 1.36
     },
     {
-      "t": 41.5,
+      "t": 37.2,
       "speaker": "player",
-      "file": "",
-      "ar": "",
-      "dur": 0,
-      "note": "short line to himself, looking up at the building"
+      "file": "world/cinematic/voices/09_player_yah.mp3",
+      "ar": "ياااه…",
+      "dur": 2.32
+    },
+    {
+      "t": 41.6,
+      "speaker": "player",
+      "file": "world/cinematic/voices/10_player_five.mp3",
+      "ar": "خمس سنين، ولا حاجة اتغيّرت",
+      "dur": 4.0
+    },
+    {
+      "t": 46.4,
+      "speaker": "player",
+      "file": "world/cinematic/voices/11_player_last.mp3",
+      "ar": "أهي لسه واقفة",
+      "dur": 1.48
     }
   ],
   "ending": {
-    "handover_at": 48.0,
+    "handover_at": 49.5,
     "no_fade_to_black": true,
-    "camera_path": "close on face at t 37, pull back behind his shoulder 45-48, then the player camera takes over from the same position",
+    "sit_at": 41.0,
+    "camera_path": "close on face 37-41, he sits on the step at 41, seated medium 41-49.5, then the player camera takes over from the same transform",
     "control_from": "the exact camera transform the last cinematic frame used"
+  },
+  "voices": {
+    "om_sayed": "Sadaltager",
+    "grocer": "Sadachbia",
+    "neighbor": "Gacrux",
+    "kids": "Leda",
+    "taxi": "Zubenelgenubi",
+    "bawab": "Umbriel",
+    "player": "Enceladus"
   }
 }
