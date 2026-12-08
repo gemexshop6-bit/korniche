@@ -3454,30 +3454,71 @@ function buildClub() {
     mk(-7.6, -4.4, 0.22, 3, 2.4, 0.35);   // الدي جي ورا الكابينة
     CLUB.npcs = npcs;
   } catch (e) { console.warn('crowd build failed', e && e.message); }
-  // dancer on the stage: cloned rig from the player, driven by a real dance clip
+  // الراقصة: موديل مدني مختلف عن اللاعب، بترقص بحركة مبنية على اتجاهات حقيقية
   try {
-    if (window.__playerRig) {
-      const d = cloneSkinned(window.__playerRig);
-      d.position.set(0, 0.6, -D / 2 + 2.6);
+    const rec = civRecs[3] || civRecs[1] || civRecs[0];
+    if (rec) {
+      const d = cloneSkinned(rec.scene);
+      const boxOf = (o) => {
+        const b3 = new THREE.Box3(), t3 = new THREE.Box3();
+        o.updateMatrixWorld(true);
+        o.traverse((m) => {
+          if (!m.isMesh) return;
+          if (m.isSkinnedMesh && m.computeBoundingBox) { m.computeBoundingBox(); if (m.boundingBox) { t3.copy(m.boundingBox).applyMatrix4(m.matrixWorld); b3.union(t3); return; } }
+          if (!m.geometry) return;
+          if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+          t3.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld); b3.union(t3);
+        });
+        return b3;
+      };
+      let bx = boxOf(d);
+      const sz = new THREE.Vector3(); bx.getSize(sz);
+      d.scale.multiplyScalar(1.75 / (sz.y || 1));
+      d.updateMatrixWorld(true);
+      bx = boxOf(d);
+      d.position.set(0, 0.6 - bx.min.y, -D / 2 + 2.6);
       d.rotation.y = 0;
-      d.traverse((o) => {
-        if (o.isMesh || o.isSkinnedMesh) {
-          o.castShadow = false; o.receiveShadow = false;
-          if (o.material) {
-            const mm = o.material.clone();
-            mm.color = new THREE.Color(0xd8b06a);
-            if (mm.emissive) { mm.emissive = new THREE.Color(0x4a1f3a); mm.emissiveIntensity = 0.35; }
-            o.material = mm;
-          }
-        }
-      });
+      d.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
       g.add(d);
       CLUB.dancer = d;
-      const dm = new THREE.AnimationMixer(d);
-      const da = dm.clipAction(DANCE_CLIP);
-      da.setLoop(THREE.LoopRepeat, Infinity);
-      da.play();
-      CLUB.dancerMixer = dm;
+      const bones = {}, rest = {};
+      const WANT = ['Hips', 'Abdomen', 'UpperArmL', 'UpperArmR', 'LowerArmL', 'LowerArmR', 'UpperLegL', 'UpperLegR', 'LowerLegL', 'LowerLegR', 'Head'];
+      d.traverse((o) => { if (o.isBone && WANT.includes(o.name)) { bones[o.name] = o; rest[o.name] = o.quaternion.clone(); } });
+      d.updateMatrixWorld(true);
+      const aim = (bone, child, dx, dy, dz) => {
+        if (!bone || !child) return;
+        bone.updateWorldMatrix(true, true);
+        const bp2 = new THREE.Vector3().setFromMatrixPosition(bone.matrixWorld);
+        const cp2 = new THREE.Vector3().setFromMatrixPosition(child.matrixWorld);
+        const cur = cp2.sub(bp2).normalize();
+        const want = new THREE.Vector3(dx, dy, dz).normalize();
+        const R = new THREE.Quaternion().setFromUnitVectors(cur, want);
+        const wq2 = new THREE.Quaternion(); bone.getWorldQuaternion(wq2);
+        const pq2 = new THREE.Quaternion(); bone.parent.getWorldQuaternion(pq2);
+        bone.quaternion.copy(pq2.invert().multiply(R.multiply(wq2)));
+        bone.updateMatrixWorld(true);
+      };
+      const AX2 = new THREE.Vector3(1, 0, 0), AY2 = new THREE.Vector3(0, 1, 0), AZ2 = new THREE.Vector3(0, 0, 1);
+      const qq2 = new THREE.Quaternion();
+      let dt2 = 0;
+      CLUB.dancerTick = (delta) => {
+        dt2 += delta;
+        const a = Math.sin(dt2 * 1.9);          // دورة الإيدين
+        const b2 = Math.sin(dt2 * 1.9 + Math.PI);
+        const lift = 0.55 + 0.45 * Math.sin(dt2 * 0.95);
+        aim(bones.UpperArmL, bones.LowerArmL, -0.42, -1 + 2 * (0.5 + 0.5 * a) * lift, 0.12);
+        aim(bones.UpperArmR, bones.LowerArmR, 0.42, -1 + 2 * (0.5 + 0.5 * b2) * lift, 0.12);
+        const bendV = -0.5 - 0.7 * lift;
+        if (bones.LowerArmL) { qq2.setFromAxisAngle(AX2, bendV); bones.LowerArmL.quaternion.multiply(qq2); }
+        if (bones.LowerArmR) { qq2.setFromAxisAngle(AX2, bendV); bones.LowerArmR.quaternion.multiply(qq2); }
+        if (bones.Hips) { qq2.setFromAxisAngle(AY2, Math.sin(dt2 * 1.25) * 0.30); bones.Hips.quaternion.copy(rest.Hips).multiply(qq2); }
+        if (bones.Abdomen) { qq2.setFromAxisAngle(AZ2, Math.sin(dt2 * 1.25) * 0.10); bones.Abdomen.quaternion.copy(rest.Abdomen).multiply(qq2); }
+        const step = Math.sin(dt2 * 3.8);
+        if (bones.UpperLegL) { qq2.setFromAxisAngle(AX2, Math.max(0, step) * 0.22); bones.UpperLegL.quaternion.copy(rest.UpperLegL).multiply(qq2); }
+        if (bones.UpperLegR) { qq2.setFromAxisAngle(AX2, Math.max(0, -step) * 0.22); bones.UpperLegR.quaternion.copy(rest.UpperLegR).multiply(qq2); }
+        if (bones.LowerLegL) { qq2.setFromAxisAngle(AX2, -Math.max(0, step) * 0.30); bones.LowerLegL.quaternion.copy(rest.LowerLegL).multiply(qq2); }
+        if (bones.LowerLegR) { qq2.setFromAxisAngle(AX2, -Math.max(0, -step) * 0.30); bones.LowerLegR.quaternion.copy(rest.LowerLegR).multiply(qq2); }
+      };
     }
   } catch (e) { console.warn('dancer build failed', e && e.message); }
   const envFinal = clubEnv();
@@ -3535,6 +3576,7 @@ function clubTick(dt) {
   CLUB.t += dt;
   const t = CLUB.t;
   if (window.__inClub) {
+    if (CLUB.dancerTick) CLUB.dancerTick(dt);
     if (CLUB.dancerMixer) CLUB.dancerMixer.update(dt);
     if (CLUB.npcs) for (let i = 0; i < CLUB.npcs.length; i++) CLUB.npcs[i].tick(dt);
   }
