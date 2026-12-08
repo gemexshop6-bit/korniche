@@ -310,7 +310,7 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 window.__stage('بحمّل الخامات…');
 // مدير تحميل واحد: بيعدّ الملفات اللي خلصت فعلاً، والنسبة اللي بتظهر على الشريط جاية منه
 const LOADMGR = new THREE.LoadingManager();
-LOADMGR.onLoad = () => window.__stage('جاهزة', 1);
+// onLoad بينط كل ما الطابور يفضى، فمش بنستخدمه لتحديد النسبة — النسبة من البايتات بس
 // شريط التحميل بيقرا البايتات اللي نزلت فعلاً، مش حركة مزيكا: بنقسم اللي نزل على حجم الصفحة قبل اللعب
 let PROG_TOTAL = 0, PROG_BYTES = 0;
 try { const _m = await fetch('assets-manifest.json', { cache: 'no-store' }).then((r) => r.json()); PROG_TOTAL = _m.readyBytes || 0; } catch (e) {}
