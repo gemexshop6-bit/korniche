@@ -1221,6 +1221,26 @@ for (let k = 0; k < 7; k++) {
   building({ x: bx + w / 2, z: 56, w, h: 13 + ((k * 7) % 9), d: 16, style: k % 2 === 0 ? 1 : 0, tint: tints[(k + 3) % tints.length], shop: k + 5 });
   bx += w + 6;
 }
+// ناصية البداية: نفس مبنى الشارع الحقيقي بيتحمّل مع التحميل، مش بعد ما اللعبة تبدأ
+const preStreet = {};
+try {
+  const cityRec = await gltfLoader.loadAsync('flat/models/bldg-city.glb');
+  const preTints = [1.0, 0.93];
+  [-104, -90.8].forEach((x, i) => {
+    const o = cityRec.scene.clone(true);
+    o.scale.setScalar(10.2);
+    o.rotation.y = 0;
+    o.position.set(x, 0, 26);
+    o.updateMatrixWorld(true);
+    const bb3 = new THREE.Box3().setFromObject(o);
+    o.position.y = -bb3.min.y + 0.02;
+    o.traverse((m) => { if (m.isMesh) { m.material = m.material.clone(); m.material.color.multiplyScalar(preTints[i]); m.castShadow = true; m.receiveShadow = true; } });
+    scene.add(o);
+    preStreet[x] = o;
+  });
+} catch (e) { console.warn('preStreet', e); }
+window.__preStreet = preStreet;
+
 // صف تالت ورا الأول (عشان الفراغ اللي ورا المباني يتقفل)
 if (!IS_MOBILE) {
 bx = -112;

@@ -30,6 +30,9 @@
     const tints = [1.0, 0.93, 1.06, 0.97, 1.02, 0.9, 1.05, 0.95, 1.02, 0.9, 1.08];
     const rowBoxes = [];
     rowX.forEach((x, i) => {
+      // الناصية اللي اتبنت مع التحميل: بنسيبها، بس بناخد صندوقها عشان الشبابيك
+      const pre = window.__preStreet && window.__preStreet[x];
+      if (pre) { rowBoxes.push(new T.Box3().setFromObject(pre)); return; }
       const src = (i === 3 || i === 7) ? frame : (i === rowX.length - 1 ? paris : city);
       const o = src.clone(true);
       place(o, x, 26, 0, 10.2, tints[i % tints.length]);
