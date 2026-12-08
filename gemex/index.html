@@ -1768,6 +1768,37 @@ P.stepout = poseAim([
   { b: 'RightUpLeg', c: 'RightLeg', d: [-0.2, -0.85, 0.5] }
 ]);
 
+// رقصة الراقصة: بوزات حقيقية بالذراعين لفوق، بتتبني على نفس الريج
+P.danceA = poseAim([
+  { b: 'LeftArm', c: 'LeftForeArm', d: [-0.50, 0.95, 0.20] },
+  { b: 'LeftForeArm', c: 'LeftHand', d: [-0.30, 1, 0.30] },
+  { b: 'RightArm', c: 'RightForeArm', d: [0.90, -0.10, 0.35] },
+  { b: 'RightForeArm', c: 'RightHand', d: [0.75, 0.45, 0.45] },
+  { b: 'LeftUpLeg', c: 'LeftLeg', d: [-0.18, -0.95, 0.18] },
+  { b: 'RightUpLeg', c: 'RightLeg', d: [0.22, -0.90, 0.32] },
+  { b: 'RightLeg', c: 'RightFoot', d: [0.06, -0.90, -0.40] },
+  { b: 'Spine1', c: 'Neck', d: [0.10, 1, -0.05] }
+]);
+P.danceB = poseAim([
+  { b: 'RightArm', c: 'RightForeArm', d: [0.50, 0.95, 0.20] },
+  { b: 'RightForeArm', c: 'RightHand', d: [0.30, 1, 0.30] },
+  { b: 'LeftArm', c: 'LeftForeArm', d: [-0.90, -0.10, 0.35] },
+  { b: 'LeftForeArm', c: 'LeftHand', d: [-0.75, 0.45, 0.45] },
+  { b: 'RightUpLeg', c: 'RightLeg', d: [0.18, -0.95, 0.18] },
+  { b: 'LeftUpLeg', c: 'LeftLeg', d: [-0.22, -0.90, 0.32] },
+  { b: 'LeftLeg', c: 'LeftFoot', d: [-0.06, -0.90, -0.40] },
+  { b: 'Spine1', c: 'Neck', d: [-0.10, 1, -0.05] }
+]);
+P.danceC = poseAim([
+  { b: 'LeftArm', c: 'LeftForeArm', d: [-0.45, 1, 0.10] },
+  { b: 'RightArm', c: 'RightForeArm', d: [0.45, 1, 0.10] },
+  { b: 'LeftForeArm', c: 'LeftHand', d: [-0.25, 1, 0.30] },
+  { b: 'RightForeArm', c: 'RightHand', d: [0.25, 1, 0.30] },
+  { b: 'LeftUpLeg', c: 'LeftLeg', d: [-0.15, -0.92, 0.35] },
+  { b: 'RightUpLeg', c: 'RightLeg', d: [0.15, -0.92, 0.35] },
+  { b: 'LeftLeg', c: 'LeftFoot', d: [-0.05, -0.95, -0.30] },
+  { b: 'RightLeg', c: 'RightFoot', d: [0.05, -0.95, -0.30] }
+]);
 const restHipPos = B.Hips ? B.Hips.position.clone() : null;
 function buildClip(name, dur, frames) {
   const bonesIn = new Set();
@@ -1851,6 +1882,13 @@ regOneShot('sit', 60, [
   { t: 0, pose: P.rest, hipY: 0 },
   { t: 1.1, pose: P.sit, hipY: -0.47 },
   { t: 60, pose: P.sit, hipY: -0.47 }
+]);
+const DANCE_CLIP = buildClip('dance', 2.4, [
+  { t: 0, pose: P.danceA },
+  { t: 0.6, pose: P.danceC },
+  { t: 1.2, pose: P.danceB },
+  { t: 1.8, pose: P.danceC },
+  { t: 2.4, pose: P.danceA }
 ]);
 window.__sitReady = true;
 window.__sit = (on) => {
@@ -2088,7 +2126,8 @@ function updateCamera(dt = 0.016) {
     want = head.clone().addScaledVector(dv2, Math.max(window.__camMin || 0.25, camPull));
     want.y = Math.max(0.75, want.y);
   }
-  if (look.dragging) {
+  if (look.dragging || window.__camSnap) {
+    window.__camSnap = false;
     camPos.copy(want);
     camLook.set(px, py, pz);
   } else {
@@ -2099,6 +2138,7 @@ function updateCamera(dt = 0.016) {
   cam.lookAt(camLook);
 }
 updateCamera();
+window.__camRef = cam;
 window.__camAt = (x, y, z, tx, ty, tz) => { window.__camLock = true; cam.position.set(x, y, z); cam.lookAt(tx, ty, tz); camPos.copy(cam.position); camLook.set(tx, ty, tz); renderer.render(scene, cam); return cam.position.toArray().map(v => +v.toFixed(2)); };
 window.__camFree = () => { window.__camLock = false; };
 window.__camPull = () => +camPull.toFixed(2);
@@ -2180,13 +2220,19 @@ function update(dt) {
       player.rotation.y = turnToward(player.rotation.y, d.facing, dt, 13);
     }
   }
+  if (window.__inClub) {
+    const cb = window.__clubBounds || { x: 2000, z: 0, hw: 12.2, hd: 8.2 };
+    player.position.x = Math.max(cb.x - cb.hw, Math.min(cb.x + cb.hw, player.position.x));
+    player.position.z = Math.max(cb.z - cb.hd, Math.min(cb.z + cb.hd, player.position.z));
+  } else {
   player.position.x = Math.max(-290, Math.min(290, player.position.x));
   const zTop = (window.__zCap ? window.__zCap(player.position) : 18);
   player.position.z = Math.max(-18.5, Math.min(zTop, player.position.z));
+  }
 
   // تصادم: مفيش دخول في المباني ولا النخل
   const PR = 0.38;
-  for (let ci = 0; ci < COLLIDERS.length; ci++) {
+  if (!window.__inClub) for (let ci = 0; ci < COLLIDERS.length; ci++) {
     const c = COLLIDERS[ci];
     if (c.outer && window.__noCollide && window.__noCollide(player.position)) continue;
     const dx = player.position.x - c.x, dz = player.position.z - c.z;
@@ -2510,6 +2556,7 @@ function tick() {
   update(_dt);
   updateTraffic(_dt);
   try { gmTick(_dt); } catch (e) {}
+  try { clubTick(_dt); } catch (e) { if (!window.__clubErr) { window.__clubErr = String(e && (e.stack || e.message) || e); console.warn('club', window.__clubErr); } }
   const _tjs1 = performance.now();
   const now = _tjs1;
   if (window.__frameMs && fpsEl) {
@@ -3014,6 +3061,14 @@ window.__viewShot = (dx, dy, dz, lx, ly, lz) => {
   return { pos: [+cam.position.x.toFixed(2), +cam.position.y.toFixed(2), +cam.position.z.toFixed(2)] };
 };
 window.__viewUnfreeze = () => { window.__frozen = false; };
+window.__viewAt = (px, py, pz, tx, ty, tz) => {
+  window.__frozen = true;
+  cam.position.set(px, py, pz);
+  cam.lookAt(tx, ty, tz);
+  cam.updateMatrixWorld(true);
+  renderer.render(scene, cam);
+  return { cam: [+cam.position.x.toFixed(1), +cam.position.y.toFixed(1), +cam.position.z.toFixed(1)] };
+};
 tick();
 window.__stage('جاهزة', 1);
 setTimeout(() => window.__ovDone(), 400);
@@ -3105,8 +3160,409 @@ function gmTick(dt) {
     gmObjective('✅ خلصت «' + m.title + '» — خدت ' + m.reward + ' جنيه. (فلوسك: ' + GM.money + ')');
   }
 }
+
+// ================= CLUB GEMEX (interior) =================
+var CLUB = { x: 2000, z: 0, hw: 12.2, hd: 8.2, doorX: -40, doorZ: 8.5, saved: null, built: false, group: null, lights: [], dancer: null, dancerBones: null, t: 0 };
+window.__clubBounds = { x: CLUB.x, z: CLUB.z, hw: CLUB.hw, hd: CLUB.hd };
+
+function clubMat(color, rough, metal, emis, emisI) {
+  const m = new THREE.MeshStandardMaterial({ color, roughness: rough === undefined ? 0.8 : rough, metalness: metal || 0 });
+  if (emis) { m.emissive = new THREE.Color(emis); m.emissiveIntensity = emisI || 1; }
+  return m;
+}
+// انعكاسات محيطة بسيطة: بتخلي الكورة المراية والبار والمعادن تقرا حقيقية
+var CLUB_ENV = null;
+function clubEnv() {
+  if (CLUB_ENV !== null) return CLUB_ENV;
+  try {
+    const pm = new THREE.PMREMGenerator(renderer);
+    const c = document.createElement('canvas'); c.width = 256; c.height = 128;
+    const ctx = c.getContext('2d');
+    const gr = ctx.createLinearGradient(0, 0, 0, 128);
+    gr.addColorStop(0, '#140c22'); gr.addColorStop(0.45, '#3a1f52');
+    gr.addColorStop(0.52, '#7a2a9e'); gr.addColorStop(1, '#08050e');
+    ctx.fillStyle = gr; ctx.fillRect(0, 0, 256, 128);
+    const cols = ['#ff3ea5', '#35e0ff', '#ffb347', '#8a3bff'];
+    for (let i = 0; i < 22; i++) {
+      ctx.fillStyle = cols[i % cols.length];
+      ctx.beginPath();
+      ctx.arc((i * 37) % 256, 14 + ((i * 53) % 54), 5 + (i % 4) * 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.mapping = THREE.EquirectangularReflectionMapping;
+    CLUB_ENV = pm.fromEquirectangular(tex).texture;
+    tex.dispose(); pm.dispose();
+  } catch (e) { CLUB_ENV = undefined; }
+  return CLUB_ENV;
+}
+function buildClub() {
+  if (CLUB.built) return CLUB.group;
+  const g = new THREE.Group();
+  g.position.set(CLUB.x, 0, CLUB.z);
+  const add = (geo, mat, px, py, pz, rx, ry, rz) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(px, py, pz);
+    if (rx || ry || rz) m.rotation.set(rx || 0, ry || 0, rz || 0);
+    m.castShadow = false; m.receiveShadow = false;
+    g.add(m); return m;
+  };
+  const W = 26, D = 18, H = 6.2;
+  // floor: dark polished tiles
+  const floor = add(new THREE.BoxGeometry(W, 0.2, D), clubMat(0x6a5a84, 0.34, 0.12), 0, -0.1, 0);
+  // ceiling
+  add(new THREE.BoxGeometry(W, 0.2, D), clubMat(0x3b3149, 0.85, 0.05), 0, H, 0);
+  // walls
+  const wallM = clubMat(0x4b3a63, 0.7, 0.08);
+  const wallMeshes = [
+    add(new THREE.BoxGeometry(W, H, 0.3), wallM, 0, H / 2, -D / 2),
+    add(new THREE.BoxGeometry(W, H, 0.3), wallM, 0, H / 2, D / 2),
+    add(new THREE.BoxGeometry(0.3, H, D), wallM, -W / 2, H / 2, 0),
+    add(new THREE.BoxGeometry(0.3, H, D), wallM, W / 2, H / 2, 0)
+  ];
+  if (typeof camBlockers !== 'undefined' && camBlockers && camBlockers.push) for (const wm of wallMeshes) camBlockers.push(wm);
+  // back stage panel, lit
+  add(new THREE.BoxGeometry(11, 4.6, 0.2), clubMat(0x3a1a4d, 0.6, 0.1, 0x6a1f8f, 0.85), 0, 3.1, -D / 2 + 0.25);
+  // stage deck
+  add(new THREE.BoxGeometry(10, 0.6, 5), clubMat(0x6f5c8c, 0.4, 0.3), 0, 0.3, -D / 2 + 3.4);
+  // stage edge strip
+  add(new THREE.BoxGeometry(10, 0.06, 0.1), clubMat(0x101018, 0.4, 0.4, 0xff2f8f, 1.6), 0, 0.62, -D / 2 + 5.9);
+  // pole
+  const poleM = clubMat(0xb9c2cc, 0.25, 0.9);
+  add(new THREE.CylinderGeometry(0.045, 0.045, 5.2, 12), poleM, 0, 3.2, -D / 2 + 2.2);
+  // speakers
+  const spkM = clubMat(0x0d0d10, 0.6, 0.3);
+  add(new THREE.BoxGeometry(0.9, 1.8, 0.8), spkM, -4.2, 1.5, -D / 2 + 1.2);
+  add(new THREE.BoxGeometry(0.9, 1.8, 0.8), spkM, 4.2, 1.5, -D / 2 + 1.2);
+  // bar counter on the right
+  const barM = clubMat(0x7a5f92, 0.28, 0.3);
+  add(new THREE.BoxGeometry(0.9, 1.05, 9), barM, W / 2 - 2.2, 0.52, 1.5);
+  add(new THREE.BoxGeometry(1.1, 0.08, 9.2), clubMat(0x2b2230, 0.3, 0.35, 0x6a3f8f, 0.35), W / 2 - 2.2, 1.09, 1.5);
+  // bottle shelf behind the bar
+  add(new THREE.BoxGeometry(0.4, 2.2, 8.6), clubMat(0x241a33, 0.6, 0.1, 0x3a1f52, 0.5), W / 2 - 0.35, 1.6, 1.5);
+  const bottleCols = [0x2f7f5f, 0xa8571f, 0x8f2f3f, 0xc9a24a, 0x3f5f9f];
+  for (let i = 0; i < 14; i++) {
+    const c = bottleCols[i % bottleCols.length];
+    add(new THREE.CylinderGeometry(0.055, 0.055, 0.34, 8), clubMat(c, 0.25, 0.1, c, 0.5), W / 2 - 0.35, 1.25 + (i % 2) * 0.5, -2.6 + i * 0.6);
+  }
+  // tables and stools
+  const tblM = clubMat(0x2a2036, 0.28, 0.45);
+  const stoolM = clubMat(0x241c2e, 0.45, 0.25);
+  const spots = [[-7, 3.2], [-7, 0.4], [-3.4, 3.6], [-3.4, 0.6], [2.2, 3.6], [2.2, 0.6], [6.0, 3.4]];
+  const candleM = new THREE.MeshBasicMaterial({ color: 0xffb347 });
+  for (const [tx, tz] of spots) {
+    add(new THREE.CylinderGeometry(0.52, 0.52, 0.07, 16), tblM, tx, 0.78, tz);
+    add(new THREE.CylinderGeometry(0.05, 0.05, 0.1, 8), candleM, tx, 0.86, tz);
+    add(new THREE.CylinderGeometry(0.07, 0.09, 0.78, 8), tblM, tx, 0.39, tz);
+    for (let k = 0; k < 3; k++) {
+      const a = (k / 3) * Math.PI * 2 + tx;
+      add(new THREE.CylinderGeometry(0.19, 0.19, 0.06, 10), stoolM, tx + Math.cos(a) * 0.95, 0.46, tz + Math.sin(a) * 0.95);
+      add(new THREE.CylinderGeometry(0.045, 0.05, 0.46, 6), stoolM, tx + Math.cos(a) * 0.95, 0.23, tz + Math.sin(a) * 0.95);
+    }
+  }
+  // VIP raised area, left front corner
+  add(new THREE.BoxGeometry(7, 0.4, 5.4), clubMat(0x463a5c, 0.4, 0.15), -8.4, 0.2, 5.2);
+  add(new THREE.BoxGeometry(7, 0.5, 0.16), clubMat(0x0e0b14, 0.5, 0.2), -8.4, 0.45, 2.5);
+  const ropeM = clubMat(0x8d1f3d, 0.7, 0.05);
+  for (let i = 0; i < 4; i++) {
+    add(new THREE.CylinderGeometry(0.05, 0.05, 1.0, 8), clubMat(0xb8a35a, 0.3, 0.8), -11.6 + i * 1.9, 0.5, 2.5);
+    add(new THREE.CylinderGeometry(0.045, 0.045, 1.85, 8), ropeM, -10.65 + i * 1.9, 0.95, 2.5, 0, 0, Math.PI / 2);
+  }
+  // light strips on the ceiling
+  const stripM = clubMat(0x0a0810, 0.4, 0.2, 0x8a3bff, 1.1);
+  for (let i = 0; i < 5; i++) add(new THREE.BoxGeometry(0.24, 0.08, 13), stripM, -9 + i * 4.5, H - 0.2, 0);
+  // door frame at the near wall
+  add(new THREE.BoxGeometry(2.6, 3.2, 0.4), clubMat(0x2a2233, 0.6, 0.2), 0, 1.6, D / 2 - 0.1);
+  add(new THREE.BoxGeometry(1.9, 2.7, 0.2), clubMat(0x05040a, 0.9, 0), 0, 1.35, D / 2 - 0.02);
+  const exitM = clubMat(0x0a0810, 0.5, 0.1, 0x35e0ff, 1.2);
+  add(new THREE.BoxGeometry(1.9, 0.1, 0.12), exitM, 0, 2.72, D / 2 - 0.12);
+  // neon: unlit materials so they glow without any light cost
+  const neonPink = new THREE.MeshBasicMaterial({ color: 0xff3ea5 });
+  const neonCyan = new THREE.MeshBasicMaterial({ color: 0x35e0ff });
+  const neonAmber = new THREE.MeshBasicMaterial({ color: 0xffb347 });
+  const neon = (geo, mat, px, py, pz, rx, ry, rz) => { const m = new THREE.Mesh(geo, mat); m.position.set(px, py, pz); if (rx||ry||rz) m.rotation.set(rx||0, ry||0, rz||0); g.add(m); return m; };
+  // frame around the back panel
+  neon(new THREE.BoxGeometry(11.4, 0.12, 0.12), neonPink, 0, 5.35, -D / 2 + 0.35);
+  neon(new THREE.BoxGeometry(0.12, 4.7, 0.12), neonPink, -5.7, 3.0, -D / 2 + 0.35);
+  neon(new THREE.BoxGeometry(0.12, 4.7, 0.12), neonPink, 5.7, 3.0, -D / 2 + 0.35);
+  // three cyan bars behind the dancer, read as a club backdrop
+  for (let i = 0; i < 3; i++) neon(new THREE.BoxGeometry(0.1, 3.4, 0.1), neonCyan, -2.4 + i * 2.4, 2.6, -D / 2 + 0.42);
+  // vertical neon on the side walls to break the flat purple
+  for (let i = 0; i < 3; i++) {
+    neon(new THREE.BoxGeometry(0.09, 3.0, 0.09), neonCyan, -W / 2 + 0.25, 3.0, -4.5 + i * 4.5);
+    neon(new THREE.BoxGeometry(0.09, 3.0, 0.09), neonPink, W / 2 - 0.25, 3.0, -4.5 + i * 4.5);
+  }
+  // bar neon line and stage edge
+  neon(new THREE.BoxGeometry(0.1, 0.1, 9.2), neonAmber, W / 2 - 2.7, 1.55, 1.5);
+  neon(new THREE.BoxGeometry(10, 0.09, 0.09), neonPink, 0, 0.66, -D / 2 + 5.95);
+  // mirrored disco ball
+  const envT = clubEnv();
+  const ballMat = new THREE.MeshStandardMaterial({ color: 0xe8eef6, metalness: 1, roughness: 0.16 });
+  if (envT) { ballMat.envMap = envT; ballMat.envMapIntensity = 2.2; }
+  const ball = new THREE.Mesh(new THREE.IcosahedronGeometry(0.58, 3), ballMat);
+  ball.position.set(0, 4.6, -D / 2 + 4.6); g.add(ball); CLUB.ball = ball;
+
+  // bar lights: warm wash over the counter and a backlight behind the bottles
+  const barLight = new THREE.PointLight(0xffc27a, 52, 14, 1.4);
+  barLight.position.set(W / 2 - 2.4, 3.0, 1.5); g.add(barLight); CLUB.barLight = barLight;
+
+  // شاشة LED ورا المسرح: مربعات مضيئة بتتغير الوانها
+  const ledCells = [];
+  const ledGeo = new THREE.BoxGeometry(0.36, 0.36, 0.05);
+  for (let r = 0; r < 9; r++) {
+    for (let c2 = 0; c2 < 15; c2++) {
+      const m = new THREE.MeshBasicMaterial({ color: 0x241030 });
+      const cell = new THREE.Mesh(ledGeo, m);
+      cell.position.set(-3.85 + c2 * 0.55, 1.2 + r * 0.44, -D / 2 + 0.38);
+      g.add(cell); ledCells.push(m);
+    }
+  }
+  CLUB.led = ledCells;
+  // كابينة الدي جي قدام المسرح
+  const booth = new THREE.Group();
+  booth.position.set(-7.6, 0, -D / 2 + 5.9); booth.rotation.y = 0.22; g.add(booth);
+  const bAdd = (geo, mat, px, py, pz) => { const m = new THREE.Mesh(geo, mat); m.position.set(px, py, pz); booth.add(m); return m; };
+  bAdd(new THREE.BoxGeometry(2.6, 0.95, 0.75), clubMat(0x50406a, 0.4, 0.35), 0, 0.47, 0);
+  bAdd(new THREE.BoxGeometry(2.8, 0.08, 0.9), clubMat(0x8a76a6, 0.22, 0.5), 0, 0.98, 0);
+  const deskA = new THREE.MeshBasicMaterial({ color: 0x35e0ff });
+  const deskB = new THREE.MeshBasicMaterial({ color: 0xff3ea5 });
+  for (let i = 0; i < 5; i++) bAdd(new THREE.BoxGeometry(0.22, 0.03, 0.14), i % 2 ? deskA : deskB, -1.0 + i * 0.5, 1.04, 0);
+  neon(new THREE.BoxGeometry(2.6, 0.07, 0.07), neonPink, -7.6, 0.14, -D / 2 + 6.3);
+  // كمرات السقف: بتكسر الفراغ فوق
+  for (let i = 0; i < 5; i++) add(new THREE.BoxGeometry(0.18, 0.3, 16), clubMat(0x241c30, 0.7, 0.1), -10 + i * 5, H - 0.28, 0);
+  // شرايط نيون على الارض بتدي عمق
+  for (let i = 0; i < 4; i++) neon(new THREE.BoxGeometry(0.06, 0.02, 15), neonCyan, -7 + i * 4.6, 0.03, 0);
+  // stage wash
+  const wash = new THREE.SpotLight(0xffb8e0, 34, 16, 0.5, 0.85, 1.4);
+  wash.position.set(0, 5.9, -D / 2 + 4.2);
+  wash.target.position.set(0, 0.6, -D / 2 + 2.4);
+  g.add(wash); g.add(wash.target); CLUB.wash = wash;
+  // lights: three coloured points, no shadows (mobile has none)
+  const lightSpecs = [
+    [0xff3ea5, 60, 24, 0, 4.4, -5],
+    [0x35e0ff, 45, 22, -7, 4.2, 2],
+    [0xffb347, 45, 22, 7, 4.2, 2]
+  ];
+  for (const [col, inten, dist, lx, ly, lz] of lightSpecs) {
+    const pl = new THREE.PointLight(col, inten, dist, 1.6);
+    pl.position.set(lx, ly, lz);
+    g.add(pl); CLUB.lights.push(pl);
+  }
+  // ambient fill so nothing reads as a black hole
+  const amb = new THREE.AmbientLight(0x8d80a8, 1.45); g.add(amb);
+  const warm = new THREE.PointLight(0xffd9a0, 34, 34, 1.1); warm.position.set(0, 5.4, 2.5); g.add(warm);
+  // إضاءة على أرضية الرقص
+  const floorPink = new THREE.PointLight(0xff5fb4, 40, 18, 1.4); floorPink.position.set(-3.5, 3.4, 2.2); g.add(floorPink);
+  const floorCyan = new THREE.PointLight(0x5fd8ff, 34, 18, 1.4); floorCyan.position.set(4.5, 3.4, 3.0); g.add(floorCyan);
+
+  CLUB.lights.push(warm);
+  // زباين: كلاونات من موديلات المدنيين الجاهزة، واقفة وبتهز وسطها
+  try {
+    const fit = (h) => {
+      const b3 = new THREE.Box3(); const t3 = new THREE.Box3();
+      h.updateMatrixWorld(true);
+      h.traverse((o) => {
+        if (!o.isMesh) return;
+        if (o.isSkinnedMesh && o.computeBoundingBox) { o.computeBoundingBox(); if (o.boundingBox) { t3.copy(o.boundingBox).applyMatrix4(o.matrixWorld); b3.union(t3); return; } }
+        if (!o.geometry) return;
+        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+        t3.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); b3.union(t3);
+      });
+      return b3;
+    };
+    const npcs = [];
+    const mk = (px, pz, ry, recIdx, phase, amp) => {
+      const rec = civRecs[recIdx % civRecs.length];
+      if (!rec) return;
+      const h = cloneSkinned(rec.scene);
+      const bones = {}, rest = {};
+      const WANT = ['Hips', 'UpperLegL', 'UpperLegR', 'LowerLegL', 'LowerLegR', 'UpperArmL', 'UpperArmR', 'LowerArmL', 'LowerArmR', 'Abdomen'];
+      h.traverse((o) => { if (o.isBone && WANT.includes(o.name)) { bones[o.name] = o; rest[o.name] = o.quaternion.clone(); } });
+      let bx = fit(h);
+      const sz = new THREE.Vector3(); bx.getSize(sz);
+      const k = 1.75 / (sz.y || 1);
+      h.scale.multiplyScalar(k);
+      h.updateMatrixWorld(true);
+      bx = fit(h);
+      h.position.set(px, -bx.min.y, pz);
+      h.rotation.y = ry;
+      h.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
+      g.add(h);
+      h.updateMatrixWorld(true);
+      const aimWorld = (bone, child, dx, dy, dz) => {
+        bone.updateWorldMatrix(true, true);
+        const bp2 = new THREE.Vector3().setFromMatrixPosition(bone.matrixWorld);
+        const cp2 = new THREE.Vector3().setFromMatrixPosition(child.matrixWorld);
+        const cur = cp2.sub(bp2).normalize();
+        const want = new THREE.Vector3(dx, dy, dz).normalize();
+        const R = new THREE.Quaternion().setFromUnitVectors(cur, want);
+        const wq2 = new THREE.Quaternion(); bone.getWorldQuaternion(wq2);
+        const pq2 = new THREE.Quaternion(); bone.parent.getWorldQuaternion(pq2);
+        bone.quaternion.copy(pq2.invert().multiply(R.multiply(wq2)));
+        bone.updateMatrixWorld(true);
+      };
+      const armBones = ['UpperArmL', 'UpperArmR', 'LowerArmL', 'LowerArmR', 'UpperLegL', 'UpperLegR', 'LowerLegL', 'LowerLegR'];
+      const cap = () => { const m = {}; for (const n of armBones) if (bones[n]) m[n] = bones[n].quaternion.clone(); return m; };
+      const restore = () => { for (const n in rest) bones[n].quaternion.copy(rest[n]); };
+      const bend = (n, v) => { if (bones[n]) bones[n].quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), v)); };
+      // بوز A: إيدين نازلة
+      if (bones.UpperArmL && bones.LowerArmL) aimWorld(bones.UpperArmL, bones.LowerArmL, -0.30, -1, 0.12);
+      if (bones.UpperArmR && bones.LowerArmR) aimWorld(bones.UpperArmR, bones.LowerArmR, 0.30, -1, 0.12);
+      bend('LowerArmL', -0.30); bend('LowerArmR', -0.30);
+      const poseA = cap();
+      // بوز B: إيدين لفوق (رقص)
+      restore();
+      if (bones.UpperArmL && bones.LowerArmL) aimWorld(bones.UpperArmL, bones.LowerArmL, -0.18, 1, 0.10);
+      if (bones.UpperArmR && bones.LowerArmR) aimWorld(bones.UpperArmR, bones.LowerArmR, 0.18, 1, 0.10);
+      bend('LowerArmL', -1.15); bend('LowerArmR', -1.15);
+      const poseB = cap();
+      restore();
+      const qq = new THREE.Quaternion();
+      const AX = new THREE.Vector3(1, 0, 0), AY = new THREE.Vector3(0, 1, 0);
+      npcs.push({ tick: (dt) => {
+        const ph = (phase += dt);
+        const raise = 0.5 + 0.5 * Math.sin(ph * 1.5) * amp;
+        const upY = -1 + 2 * raise;
+        const outX = (0.34 - 0.16 * raise);
+        if (bones.UpperArmL && bones.LowerArmL) aimWorld(bones.UpperArmL, bones.LowerArmL, -outX, upY, 0.10);
+        if (bones.UpperArmR && bones.LowerArmR) aimWorld(bones.UpperArmR, bones.LowerArmR, outX, upY, 0.10);
+        const bendA2 = -0.45 - 0.85 * raise;
+        if (bones.LowerArmL) { qq.setFromAxisAngle(AX, bendA2); bones.LowerArmL.quaternion.multiply(qq); }
+        if (bones.LowerArmR) { qq.setFromAxisAngle(AX, bendA2); bones.LowerArmR.quaternion.multiply(qq); }
+        const s2 = Math.sin(ph * 3.0) * amp;
+        if (bones.Hips) { qq.setFromAxisAngle(AY, Math.sin(ph * 1.1) * 0.13); bones.Hips.quaternion.copy(rest.Hips).multiply(qq); }
+        if (bones.UpperLegL) { qq.setFromAxisAngle(AX, Math.max(0, s2) * 0.15); bones.UpperLegL.quaternion.multiply(qq); }
+        if (bones.UpperLegR) { qq.setFromAxisAngle(AX, Math.max(0, -s2) * 0.15); bones.UpperLegR.quaternion.multiply(qq); }
+      } });
+    };
+    // أرضية النادي: ناس قدام الكابل، ناس على البار، والبارمان ورا البار
+    mk(-2.6, -1.6, Math.PI, 0, 0.0, 1.0);
+    mk(1.9, -2.2, Math.PI, 1, 1.3, 1.0);
+    mk(-5.4, 1.2, Math.PI * 0.85, 2, 2.1, 0.9);
+    mk(4.4, 2.6, Math.PI * 1.1, 3, 3.4, 0.85);
+    mk(7.9, 3.6, Math.PI * 1.25, 1, 4.2, 0.8);
+    mk(-9.2, 4.6, Math.PI * 0.7, 0, 5.1, 0.75);
+    mk(11.4, -1.4, -Math.PI / 2, 2, 0.7, 0.55);   // بارمان ورا البار
+    mk(-1.1, -3.2, Math.PI, 3, 1.9, 1.0);
+    mk(1.2, -3.6, Math.PI, 0, 2.8, 1.0);
+    mk(-3.9, -2.9, Math.PI * 0.92, 1, 3.9, 0.95);
+    mk(3.3, -2.6, Math.PI * 1.08, 2, 4.7, 0.95);
+    mk(-6.6, -2.2, Math.PI * 0.8, 3, 5.6, 0.9);
+    mk(-2.2, 1.4, Math.PI, 2, 6.4, 0.9);
+    mk(0.8, 2.6, Math.PI * 0.95, 1, 7.2, 0.9);
+    mk(-4.8, 3.4, Math.PI * 1.05, 0, 8.1, 0.85);
+    mk(-7.6, -4.4, 0.22, 3, 2.4, 0.35);   // الدي جي ورا الكابينة
+    CLUB.npcs = npcs;
+  } catch (e) { console.warn('crowd build failed', e && e.message); }
+  // dancer on the stage: cloned rig from the player, driven by a real dance clip
+  try {
+    if (window.__playerRig) {
+      const d = cloneSkinned(window.__playerRig);
+      d.position.set(0, 0.6, -D / 2 + 2.6);
+      d.rotation.y = 0;
+      d.traverse((o) => {
+        if (o.isMesh || o.isSkinnedMesh) {
+          o.castShadow = false; o.receiveShadow = false;
+          if (o.material) {
+            const mm = o.material.clone();
+            mm.color = new THREE.Color(0xd8b06a);
+            if (mm.emissive) { mm.emissive = new THREE.Color(0x4a1f3a); mm.emissiveIntensity = 0.35; }
+            o.material = mm;
+          }
+        }
+      });
+      g.add(d);
+      CLUB.dancer = d;
+      const dm = new THREE.AnimationMixer(d);
+      const da = dm.clipAction(DANCE_CLIP);
+      da.setLoop(THREE.LoopRepeat, Infinity);
+      da.play();
+      CLUB.dancerMixer = dm;
+    }
+  } catch (e) { console.warn('dancer build failed', e && e.message); }
+  const envFinal = clubEnv();
+  if (envFinal) {
+    g.traverse((o) => {
+      if (!o.isMesh || !o.material) return;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      for (const mm of mats) {
+        if (mm && mm.isMeshStandardMaterial && (mm.metalness || 0) > 0.15) { mm.envMap = envFinal; mm.envMapIntensity = 0.9; mm.needsUpdate = true; }
+      }
+    });
+  }
+  scene.add(g);
+  CLUB.group = g; CLUB.built = true;
+  return g;
+}
+function clubEnter() {
+  buildClub();
+  CLUB.saved = { x: player.position.x, y: player.position.y, z: player.position.z, ry: player.rotation.y };
+  window.__inClub = true;
+  player.position.set(CLUB.x, 0.32, CLUB.z + 3.6);
+  CLUB.savedYaw = window.__lookState ? window.__lookState().yaw : 0;
+  if (window.__yaw) window.__yaw(Math.PI / 2);
+  window.__camSnap = true;
+  player.rotation.y = Math.PI;
+  CLUB.savedSun = sun.intensity; CLUB.savedHemi = hemi.intensity;
+  sun.intensity = 0.22; hemi.intensity = 0.12;
+  CLUB.savedFog = scene.fog;
+  scene.fog = new THREE.Fog(0x08060c, 14, 46);
+  window.__stage2('دخلت نادي جيمكس', 1);
+}
+function clubExit() {
+  window.__inClub = false;
+  // اطلع بره الباب على الرصيف، بعيد عن مدى الزرار عشان ما يدخلش تاني لوحده
+  player.position.set(CLUB.doorX, 0.32, CLUB.doorZ + 2.8);
+  if (window.__yaw && CLUB.savedYaw !== undefined) window.__yaw(CLUB.savedYaw);
+  window.__camSnap = true;
+  player.rotation.y = CLUB.saved ? CLUB.saved.ry : 0;
+  CLUB.doorCool = performance.now() + 1500;
+  sun.intensity = CLUB.savedSun || 3.3; hemi.intensity = CLUB.savedHemi || 0.5;
+  scene.fog = CLUB.savedFog || scene.fog;
+}
+window.__clubEnter = clubEnter; window.__clubExit = clubExit; window.__CLUB = CLUB;
+window.__stage2 = window.__stage2 || function () {};
+function clubTick(dt) {
+  if (!CLUB || CLUB.doorX === undefined) return;
+  if (!window.__inClub && CLUB.doorX !== undefined) {
+    if (performance.now() < (CLUB.doorCool || 0)) { /* لسه خارج من الباب */ }
+    else {
+      const ddx = player.position.x - CLUB.doorX, ddz = player.position.z - CLUB.doorZ;
+      if (ddx * ddx + ddz * ddz < 3.2) { clubEnter(); return; }
+    }
+  }
+  if (!CLUB.built) return;
+  CLUB.t += dt;
+  const t = CLUB.t;
+  if (window.__inClub) {
+    if (CLUB.dancerMixer) CLUB.dancerMixer.update(dt);
+    if (CLUB.npcs) for (let i = 0; i < CLUB.npcs.length; i++) CLUB.npcs[i].tick(dt);
+  }
+  if (CLUB.ball) { CLUB.ball.rotation.y = t * 0.6; }
+  if (CLUB.led) {
+    const pal = [0x241030, 0x241030, 0x2e1440, 0x3a1a4d, 0x5a1f7a, 0x35e0ff, 0xff3ea5, 0xffb347];
+    for (let i = 0; i < CLUB.led.length; i++) {
+      const k = Math.floor((t * 1.6 + i * 0.37 + Math.sin(t * 1.1 + i * 0.6) * 1.7)) % pal.length;
+      CLUB.led[i].color.setHex(pal[(k + pal.length) % pal.length]);
+    }
+  }
+  if (CLUB.wash) { CLUB.wash.intensity = 30 + Math.sin(t * 5.2) * 9; }
+  if (CLUB.lights.length) {
+    const pulse = 0.75 + Math.sin(t * 3.1) * 0.25;
+    CLUB.lights[0].intensity = 60 * pulse;
+    CLUB.lights[1].intensity = 45 * (0.7 + Math.sin(t * 2.3 + 1.6) * 0.3);
+    CLUB.lights[2].intensity = 45 * (0.7 + Math.sin(t * 2.7 + 3.1) * 0.3);
+  }
+  if (window.__inClub) {
+    if (player.position.z > CLUB.z + CLUB.hd - 0.9 && Math.abs(player.position.x - CLUB.x) < 1.4) clubExit();
+  }
+}
+window.__clubTick = clubTick;
+
 window.__gmStartFirst = () => gmStart(MISSION_1);
 window.__ready = true;
+// ابني النادي في الخلفية بعد ما اللعبة تفتح، عشان الدخول ما يعلقش
+setTimeout(() => { try { const t0 = performance.now(); buildClub(); window.__clubBuildMs = Math.round(performance.now() - t0); } catch (e) { window.__clubBuildErr = String(e && e.message); } }, 2500);
 
 </script>
 
