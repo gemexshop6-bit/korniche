@@ -5275,12 +5275,14 @@ window.__perfMerge = perfMerge;
 const RAIL_Z = 40.5, RAIL_X0 = -168, RAIL_X1 = 168, RAIL_STEP = 2.0;
 const STATIONS = [{ x: -110 }, { x: 110 }];
 const TRAM = { g: null, x: -110, dir: 1, spd: 0, wait: 3.0, riding: false, len: 20, half: 0 };
-function instancedFromModel(tpl, mats, parent) {
+function instancedFromModel(tpl, mats, parent, bake) {
   const parts = [];
+  if (bake) tpl.updateWorldMatrix(true, true);
   tpl.traverse((o) => { if (o.isMesh && o.geometry) parts.push(o); });
   const out = [];
   for (const p of parts) {
-    const im = new THREE.InstancedMesh(p.geometry, p.material, mats.length);
+    const geo = bake ? p.geometry.clone().applyMatrix4(p.matrixWorld) : p.geometry;
+    const im = new THREE.InstancedMesh(geo, p.material, mats.length);
     im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false;
     for (let i = 0; i < mats.length; i++) im.setMatrixAt(i, mats[i]);
     im.instanceMatrix.needsUpdate = true;
@@ -5302,6 +5304,8 @@ async function buildRail() {
     const grp = new THREE.Group(); grp.name = 'rail'; scene.add(grp);
     window.__zCap = () => RAIL_Z + 8.5;   // اللاعب يقدر يمشي لحد رصيف المحطة
     const bb = (o) => { o.updateWorldMatrix(true, true); return new THREE.Box3().setFromObject(o); };
+    const trkCol = { ballast: 0x6a6259, concrete: 0x8b8579, steel: 0xa9adb3, rubber: 0x24262a, dark: 0x2c3038 };
+    trackGlb.scene.traverse((o) => { if (o.isMesh && o.material) { const n = (o.material.name || '').toLowerCase(); if (trkCol[n] !== undefined) { o.material = o.material.clone(); o.material.color.setHex(trkCol[n]); } } });
     const bt = bb(trackGlb.scene), bt2 = bt.getSize(new THREE.Vector3());
     const bp = bb(platGlb.scene), bp2 = bp.getSize(new THREE.Vector3());
     const bc = bb(canGlb.scene), bc2 = bc.getSize(new THREE.Vector3());
@@ -5315,8 +5319,8 @@ async function buildRail() {
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
     q.setFromEuler(new THREE.Euler(0, Math.PI / 2, 0));
     const trackMats = [];
-    for (let x = RAIL_X0; x <= RAIL_X1; x += RAIL_STEP) { v.set(x, 0.08, RAIL_Z); m4.compose(v, q, one); trackMats.push(m4.clone()); }
-    instancedFromModel(trackGlb.scene, trackMats, grp);
+    for (let x = RAIL_X0; x <= RAIL_X1; x += RAIL_STEP) { v.set(x, 0.02, RAIL_Z); m4.compose(v, q, one); trackMats.push(m4.clone()); }
+    instancedFromModel(trackGlb.scene, trackMats, grp, true);
     // المحطات: رصيف + مظلة + صالة + دكات
     const pLen = 6.0;
     for (const st of STATIONS) {
@@ -5338,7 +5342,7 @@ async function buildRail() {
     tm.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     tg.add(tm);
     tg.rotation.y = Math.PI / 2;
-    tg.position.set(TRAM.x, 0.05, RAIL_Z);
+    tg.position.set(TRAM.x, 0.60, RAIL_Z);
     grp.add(tg);
     TRAM.g = tg; TRAM.half = Math.max(btr2.x, btr2.z) / 2;
     TRAM.len = Math.max(btr2.x, btr2.z);
