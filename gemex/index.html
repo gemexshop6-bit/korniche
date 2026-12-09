@@ -960,6 +960,10 @@ function _strut(x, y1, z1, y2, z2, t, hex) {
 }
 
 // p: { wx, wz (وش الدور الأرضي في العالم), w, h (فتحة المحل), rec (العمق), col (لون المظلة), signIdx, hi }
+// ---------- أغراض حقيقية (CC0 من Poly Haven) عند مستوى عين اللاعب ----------
+const PROP_REQ = [];
+function propReq(kind, x, y, z, ry, fit) { PROP_REQ.push({ kind, x, y, z, ry: ry || 0, fit: fit || null }); }
+
 function shopBay(p) {
   const { wx, wz, w, h, rec, col, signIdx } = p;
   const zBack = wz + rec;
@@ -1003,6 +1007,9 @@ function shopBay(p) {
     _strut(bx2, ay - 0.62, az + 0.04, ay - 0.06, az - 1.06, 0.07, 0x6d6d70);
     _strut(bx2, ay - 0.62, az + 0.04, ay - 0.30, az - 0.30, 0.055, 0x6d6d70);
   }
+  // لمبة حقيقية على الحيطة فوق اللافتة، وشيش حقيقي على محل من كل تلاتة
+  propReq('lamp', wx, h + 1.02, wz - 0.34, Math.PI, null);
+  if (signIdx % 3 !== 0) propReq('shutter', wx, (h - 0.42) / 2 + 0.16, wz + 0.02, Math.PI, { w: w - 0.12, h: h - 0.45 });
 }
 
 function flushShopBatch() {
@@ -1228,6 +1235,50 @@ const preStreet = {};
   preStreet[b.x] = building({ x: b.x, z: 26, w: b.w, h: b.h, d: 14, style: b.st, tint: tints[b.t], shop: b.shop, hi: true });
 });
 window.__preStreet = preStreet;
+
+// ---------- تركيب الأغراض الحقيقية على المحلات ----------
+function placeProps() {
+  const jobs = [
+    { kind: 'lamp', url: 'assets/models/prop_walllamp.glb' },
+    { kind: 'shutter', url: 'assets/models/prop_shutter.glb' },
+  ];
+  for (const job of jobs) {
+    const reqs = PROP_REQ.filter((r) => r.kind === job.kind);
+    if (!reqs.length) continue;
+    gltfLoader.load(job.url, (gl) => {
+      const src = gl.scene;
+      src.updateWorldMatrix(true, true);
+      const bb0 = new THREE.Box3().setFromObject(src);
+      const sz0 = bb0.getSize(new THREE.Vector3());
+      const ctr0 = bb0.getCenter(new THREE.Vector3());
+      console.log('[prop] ' + job.kind + ' raw ' + sz0.toArray().map((v) => v.toFixed(2)).join('x') + ' reqs=' + reqs.length);
+      const group = new THREE.Group();
+      for (const r of reqs) {
+        const m = src.clone(true);
+        let kx, ky, kz;
+        if (r.fit) {
+          kx = r.fit.w / Math.max(sz0.x, 0.001);
+          ky = r.fit.h / Math.max(sz0.y, 0.001);
+          kz = Math.min(kx, ky);
+        } else {
+          kx = ky = kz = 1.35 / Math.max(sz0.y, 0.001);
+        }
+        m.scale.set(kx, ky, kz);
+        m.position.set(-ctr0.x * kx, -ctr0.y * ky, -ctr0.z * kz);
+        const wrap = new THREE.Group();
+        wrap.add(m);
+        wrap.rotation.y = r.ry;
+        wrap.position.set(r.x, r.y, r.z);
+        m.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; o.frustumCulled = true; } });
+        group.add(wrap);
+      }
+      scene.add(group);
+      window.__props = window.__props || {};
+      window.__props[job.kind] = group;
+    }, undefined, (e) => { console.warn('[prop] ' + job.kind + ' failed: ' + ((e && (e.message || e.type)) || String(e))); });
+  }
+}
+placeProps();
 
 // ------------------------------------------------------------------ سوق الخضار (ناصية السوق)
 const preMarket = {};
