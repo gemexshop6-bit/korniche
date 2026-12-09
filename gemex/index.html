@@ -2546,6 +2546,17 @@ function updateCamera(dt = 0.016) {
     want = head.clone().addScaledVector(dv2, Math.max(window.__camMin || 0.25, camPull));
     want.y = Math.max(0.75, want.y);
   }
+  // لو الحيطة ورا اللاعب سحبت الكاميرا لدرجة إنها بقت في ضهره: نرفعها فوق كتفه
+  // ونزيحها على جنب، بدل ما تتحشر جوه راسه وتبان كأنها بتتصارع معاه
+  if (!stair && !driving) {
+    const sepNow = head.distanceTo(want);
+    const nearT = Math.max(0, Math.min(1, (2.6 - sepNow) / 1.9));
+    if (nearT > 0) {
+      want.y = Math.max(want.y, head.y + 0.34 + 0.98 * nearT);
+      want.x += -Math.sin(yaw) * 0.55 * nearT;
+      want.z += Math.cos(yaw) * 0.55 * nearT;
+    }
+  }
   if (look.dragging || window.__camSnap) {
     window.__camSnap = false;
     camPos.copy(want);
