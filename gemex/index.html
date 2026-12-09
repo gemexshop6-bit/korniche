@@ -2759,12 +2759,12 @@ function bindBtn(id, fn) {
   el.addEventListener('pointerdown', (e) => { e.preventDefault(); fn(); }, { passive: false });
 }
 bindBtn('jump', () => { if (carState === 'out' && jumpT < 0) playOnce('jump'); });
-bindBtn('punch', () => { if (carState === 'out') playOnce('punch'); });
+bindBtn('punch', () => { if (carState === 'out') playOnce('punch'); try { if (window.__polPunch) window.__polPunch(); } catch (e) {} });
 bindBtn('car', () => { if (window.__tryBoardTram && window.__tryBoardTram()) return; toggleCar(); });
 addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
   if (k === ' ') { if (carState === 'out' && jumpT < 0) playOnce('jump'); }
-  if (k === 'f') { if (carState === 'out') playOnce('punch'); }
+  if (k === 'f') { if (carState === 'out') playOnce('punch'); try { if (window.__polPunch) window.__polPunch(); } catch (e) {} }
   if (k === 'e') toggleCar();
 });
 
@@ -3155,6 +3155,7 @@ window.__capStep = function (n) {
   for (let i = 0; i < k; i++) {
     try { update(CAP.delta); } catch (e) {}
     try { gmTick(CAP.delta); } catch (e) {}
+    try { policeTick(CAP.delta); } catch (e) {}
     CAP.frames++;
   }
   try { if (window.__camPin) { const c = window.__camPin; cam.position.set(c.p[0], c.p[1], c.p[2]); cam.lookAt(c.l[0], c.l[1], c.l[2]); } } catch (e) {}
@@ -3177,6 +3178,7 @@ function tick() {
   try { lazyTick(); } catch (e) {}
   try { skyTick(_dt); } catch (e) { if (!window.__skyErr) { window.__skyErr = String(e && (e.stack || e.message)); console.warn('sky', window.__skyErr); } }
   try { clubTick(_dt); } catch (e) { if (!window.__clubErr) { window.__clubErr = String(e && (e.stack || e.message) || e); console.warn('club', window.__clubErr); } }
+  try { policeTick(_dt); } catch (e) { if (!window.__polErr) { window.__polErr = String(e && (e.stack || e.message) || e); console.warn('pol', window.__polErr); } }
   const _tjs1 = performance.now();
   const now = _tjs1;
   if (window.__frameMs && fpsEl) {
@@ -5638,6 +5640,201 @@ setTimeout(() => {
 // شبكة أمان: لو الواجهة ما اتبنتش (مثلاً بناء النادي وقع)، ابنها في أول لوب بعد 7 ثواني
 setTimeout(() => { if (!CLUBFRONT.built) { try { buildClubFront(); } catch (e) { window.__clubFrontErr = String(e && e.message); } } }, 7000);
 setTimeout(() => { buildRail().catch((e) => console.warn('[rail] ' + (e && e.message))); }, 3200);
+
+// ================= الشرطة: دورية مشي، مستويات مطلوب، مطاردة، قبض وغرامة =================
+var POL = { want: 0, cops: [], arrestT: 0, jail: null, awayT: 0, rec: null, carWas: 'out', hud: null, box: null, tick: 0 };
+window.__POL = POL;
+
+gltfLoader.loadAsync('assets/civilians/rigged/modular_men_Swat.glb').then((r) => { POL.rec = r; }).catch(() => {});
+
+const COP_BONES = ['Hips', 'UpperLegL', 'UpperLegR', 'LowerLegL', 'LowerLegR', 'UpperArmL', 'UpperArmR', 'LowerArmL', 'LowerArmR', 'Abdomen'];
+
+function copMake(x, z, rotY) {
+  if (!POL.rec) return null;
+  const g = cloneSkinned(POL.rec.scene);
+  const bones = {}, rest = {};
+  g.traverse((o) => { if (o.isBone && COP_BONES.includes(o.name)) { bones[o.name] = o; rest[o.name] = o.quaternion.clone(); } });
+  let box = new THREE.Box3().setFromObject(g);
+  const size = new THREE.Vector3(); box.getSize(size);
+  const k = 1.82 / (size.y || 1);
+  g.scale.multiplyScalar(k);
+  g.updateMatrixWorld(true);
+  box = new THREE.Box3().setFromObject(g);
+  g.position.set(x, 0.32 - box.min.y, z);
+  g.rotation.y = rotY;
+  g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  scene.add(g);
+  return { g, bones, rest, phase: 0 };
+}
+
+function copPose(c, dt, moving) {
+  c.phase += dt * (moving ? 8.2 : 0);
+  const s = Math.sin(c.phase), cc = Math.sin(c.phase + Math.PI);
+  const amp = moving ? 0.62 : 0.04;
+  const set = (n, ang) => { const b = c.bones[n]; if (!b) return; q.setFromAxisAngle(AXIS_X, ang); b.quaternion.copy(c.rest[n]).multiply(q); };
+  set('UpperLegL', s * amp); set('UpperLegR', cc * amp);
+  set('LowerLegL', Math.max(0, -s) * amp * 1.6); set('LowerLegR', Math.max(0, -cc) * amp * 1.6);
+  set('UpperArmL', cc * amp * 0.85); set('UpperArmR', s * amp * 0.85);
+  set('LowerArmL', -Math.max(0, cc) * amp * 0.55); set('LowerArmR', -Math.max(0, s) * amp * 0.55);
+}
+
+function polHud() {
+  if (!POL.hud) {
+    const d = document.createElement('div');
+    d.id = 'polStars';
+    d.style.cssText = 'position:fixed;left:50%;top:74px;transform:translateX(-50%);z-index:46;display:none;'
+      + 'padding:6px 14px;border-radius:12px;background:rgba(120,16,16,.86);border:1px solid rgba(255,190,190,.5);'
+      + 'color:#ffd9d9;font:700 14px/1.2 Cairo,system-ui;letter-spacing:2px;box-shadow:0 6px 16px rgba(0,0,0,.45)';
+    document.body.appendChild(d);
+    POL.hud = d;
+  }
+  const n = POL.want;
+  if (!n) { POL.hud.style.display = 'none'; return; }
+  POL.hud.textContent = 'مطلوب ' + '★'.repeat(n) + '☆'.repeat(3 - n);
+  POL.hud.style.display = 'block';
+}
+
+function polToast(msg) { try { tkToast(msg); } catch (e) {} }
+
+function polCrime(n, why) {
+  if (POL.jail) return;
+  POL.want = Math.min(3, POL.want + n);
+  POL.awayT = 0;
+  polHud();
+  if (why) polToast(why);
+  polSpawn();
+}
+
+function polClear() {
+  for (const c of POL.cops) { if (c.g.parent) c.g.parent.remove(c.g); }
+  POL.cops = [];
+  POL.arrestT = 0;
+  POL.awayT = 0;
+}
+
+function polSpawn() {
+  const P = window.__player;
+  if (!P) return;
+  const want = Math.min(3, POL.want);
+  let guard = 0;
+  while (POL.cops.length < want && guard++ < 6) {
+    const side = POL.cops.length % 2 ? 1 : -1;
+    const x = P.position.x + side * (13 + Math.random() * 5);
+    const z = Math.min(49, Math.max(12.4, P.position.z + (Math.random() * 6 - 3)));
+    const c = copMake(x, z, side > 0 ? -Math.PI / 2 : Math.PI / 2);
+    if (!c) return;
+    POL.cops.push(c);
+  }
+}
+
+const POL_FINE = 120;
+
+function polJailUI() {
+  if (!POL.box) {
+    const el = document.createElement('div');
+    el.id = 'polJail';
+    el.style.cssText = 'position:fixed;left:50%;top:46%;transform:translate(-50%,-50%);z-index:80;display:none;'
+      + 'width:min(340px,92vw);background:rgba(9,13,19,.98);border:1px solid rgba(255,255,255,.2);border-radius:20px;'
+      + 'padding:18px 16px 14px;color:#eef2f7;font:14px/1.6 Cairo,system-ui;direction:rtl;box-shadow:0 18px 44px rgba(0,0,0,.7)';
+    document.body.appendChild(el);
+    POL.box = el;
+  }
+  const j = POL.jail;
+  if (!j) { POL.box.style.display = 'none'; return; }
+  const canPay = (GM.money || 0) >= j.fine;
+  const left = Math.max(0, Math.ceil(j.serve - j.t));
+  POL.box.innerHTML = '<div style="font:800 18px Cairo,system-ui;color:#ff9b9b">اتقبض عليك</div>'
+    + '<div style="opacity:.75;margin:4px 0 12px">الشرطة مسكتك والمحضر اتكتب.</div>'
+    + (j.serving
+      ? '<div style="text-align:center;font:800 26px Cairo,system-ui;color:#f4c964;margin:10px 0">' + left + '</div>'
+        + '<div style="opacity:.8;text-align:center;margin-bottom:10px">ثانية في الحبس وبتطلع</div>'
+      : '<div style="display:flex;justify-content:space-between;margin:0 2px 8px"><span>الغرامة</span><b style="color:#f4c964">' + j.fine + ' جنيه</b></div>'
+        + '<div style="display:flex;justify-content:space-between;margin:0 2px 14px"><span>معاك</span><b>' + (GM.money || 0) + ' جنيه</b></div>'
+        + (canPay
+          ? '<button id="polPay" style="width:100%;padding:14px;border-radius:14px;border:0;background:linear-gradient(180deg,#f7d271,#e0ab35);color:#22180a;font:700 16px Cairo,system-ui">ادفع الغرامة واطلع</button>'
+          : '<div style="padding:11px;border-radius:12px;background:rgba(200,60,60,.18);color:#ffb9b9;text-align:center;margin-bottom:9px">مفيش فلوس كفاية للغرامة</div>')
+        + '<button id="polServe" style="width:100%;margin-top:9px;padding:13px;border-radius:14px;border:1px solid rgba(255,255,255,.2);background:transparent;color:#dfe7ef;font:700 15px Cairo,system-ui">اقضي ٢٠ ثانية في الحبس</button>');
+  POL.box.style.display = 'block';
+  const pb = document.getElementById('polPay'), sb = document.getElementById('polServe');
+  if (pb) pb.onclick = () => {
+    if ((GM.money || 0) < POL.jail.fine) return;
+    GM.money -= POL.jail.fine;
+    try { moneySync(); } catch (e) {}
+    polToast('دفعت الغرامة وطلعت');
+    polRelease();
+  };
+  if (sb) sb.onclick = () => { POL.jail.serving = true; POL.jail.t = 0; polJailUI(); };
+}
+
+function polArrest() {
+  POL.jail = { fine: POL_FINE * Math.max(1, POL.want), serve: 20, serving: false, t: 0 };
+  POL.arrestT = 0;
+  polJailUI();
+}
+
+function polRelease() {
+  POL.jail = null;
+  polJailUI();
+  POL.want = 0;
+  polClear();
+  polHud();
+}
+
+function policeTick(dt) {
+  const P = window.__player;
+  if (!P) return;
+  // سرقة عربية = جريمة (زي ما بيحصل في اللعبة الأصلية)
+  const cs = (typeof carState === 'string') ? carState : 'out';
+  if (POL.carWas === 'out' && (cs === 'in' || cs === 'entering') && !POL.jail) polCrime(1, 'سرقت عربية — الشرطة شافتك');
+  POL.carWas = cs;
+
+  if (POL.jail) {
+    moveX = 0; moveY = 0;              // مفيش حركة وانت مقبوض عليك
+    POL.jail.openT = (POL.jail.openT || 0) + dt;
+    if (!POL.jail.serving && POL.jail.openT > 30) { polToast('خرجت بكفالة'); polRelease(); return; }   // أمان: مفيش حد يعلق في شاشة القبض
+    if (POL.jail.serving) {
+      POL.jail.t += dt;
+      POL.tick += dt;
+      if (POL.tick > 0.25) { POL.tick = 0; polJailUI(); }
+      if (POL.jail.t >= POL.jail.serve) { polToast('طلعت من الحبس'); polRelease(); }
+    }
+    return;
+  }
+
+  if (!POL.cops.length) return;
+  let nearest = 1e9;
+  for (const c of POL.cops) {
+    const dx = P.position.x - c.g.position.x, dz = P.position.z - c.g.position.z;
+    const d = Math.hypot(dx, dz) || 0.001;
+    if (d < nearest) nearest = d;
+    const stop = 1.4;
+    if (d > stop) {
+      const step = Math.min(3.7 * dt, d - stop);
+      c.g.position.x += (dx / d) * step;
+      c.g.position.z += (dz / d) * step;
+      c.g.rotation.y = Math.atan2(dx, dz);
+      copPose(c, dt, true);
+    } else {
+      copPose(c, dt, false);
+    }
+  }
+  if (nearest < 2.1) {
+    POL.arrestT += dt;
+    if (POL.arrestT > 0.9) polArrest();
+  } else {
+    POL.arrestT = Math.max(0, POL.arrestT - dt * 0.6);
+  }
+  if (nearest > 42) {
+    POL.awayT += dt;
+    if (POL.awayT > 12) { POL.want = 0; polClear(); polHud(); polToast('الشرطة سابتك — خلصت منهم'); }
+  } else POL.awayT = 0;
+}
+
+// أدوات اختبار (مش ظاهرة للاعب)
+window.__wanted = (n) => { POL.want = 0; polClear(); polHud(); if (n) polCrime(n, ''); polHud(); return POL.want; };
+window.__polState = () => ({ want: POL.want, cops: POL.cops.length, arrestT: +POL.arrestT.toFixed(2), jail: POL.jail ? { fine: POL.jail.fine, serving: POL.jail.serving, t: +POL.jail.t.toFixed(1) } : null,
+  copPos: POL.cops.map((c) => [+c.g.position.x.toFixed(1), +c.g.position.z.toFixed(1)]) });
+window.__polPunch = () => { const P = window.__player; let hit = false; for (const c of POL.cops) { if (Math.hypot(P.position.x - c.g.position.x, P.position.z - c.g.position.z) < 2.4) hit = true; } if (hit) polCrime(1, 'ضربت شرطي'); return hit; };
 
 </script>
 
