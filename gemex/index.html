@@ -371,6 +371,22 @@ const IS_SOFTWARE_GL = /swiftshader|software|llvmpipe|lavapipe|basic render|mesa
 window.__bs && window.__bs('renderer up' + (IS_SOFTWARE_GL ? ' (software GL)' : ''));
 // وضع خفيف من الشل: بيقفل اللي مالوش لازمة في أول دقيقة
 const FORCE_LOW = !!(window.__gemexLow || (window.Shell && window.Shell.isLowQuality && window.Shell.isLowQuality()));
+// عدّاد برامج الشيدر: خطوة كل 10 برامج، وأي برنامج بياخد أكتر من 120 مللي بيتسجل لوحده
+window.__progCount = 0; window.__progMs = 0; window.__progSlow = [];
+try {
+  const _gl = renderer.getContext();
+  const _link = _gl.linkProgram.bind(_gl);
+  _gl.linkProgram = function (pr) {
+    window.__progCount++;
+    const n = window.__progCount;
+    if (n % 10 === 1 && window.__bs) window.__bs('shader program ' + n);
+    const a = performance.now();
+    _link(pr);
+    const d = performance.now() - a;
+    window.__progMs += d;
+    if (d > 120) { window.__progSlow.push([n, Math.round(d)]); if (window.__bs) window.__bs('slow program ' + n + ' ' + Math.round(d) + 'ms'); }
+  };
+} catch (e) {}
 const LOW_MEM = (typeof navigator !== 'undefined' && navigator.deviceMemory) ? navigator.deviceMemory <= 4 : false;
 window.__glInfo = () => ({ gl: GL_NAME, software: IS_SOFTWARE_GL, lowMem: LOW_MEM, mem: (navigator.deviceMemory || null), cores: navigator.hardwareConcurrency || null });
 // ---- تشخيص الجهاز: القدرات الحقيقية + خطة إنقاذ لو الرسم فشل ----
@@ -2847,6 +2863,7 @@ if (hipsBone) {
 
 // ------------------------------------------------------------------ كاميرا شخص ثالث
 const cam = new THREE.PerspectiveCamera(55, W / H, 0.1, 2000);
+
 const FOV_OUT = 55, FOV_IN = 68, FOV_STAIR = 72;
 // قص الحيطة اللي بين الكاميرا واللاعب جوه الشقة: مستوى قص بيتحرك مع الكاميرا،
 // بدل ما الكاميرا تتحشر في ظهر اللاعب (الحيط DoubleSide فمش بنشوف من وراها).
@@ -2873,6 +2890,7 @@ const look = createLookDrag(canvas, (dyaw, dpitch) => {
   if (now - lastDragRender > 16) {
     lastDragRender = now;
     renderer.render(scene, cam);
+
   }
 });
 function updateCamera(dt = 0.016) {
@@ -3643,6 +3661,19 @@ window.__capStep = function (n) {
   }
   try { if (window.__camPin) { const c = window.__camPin; cam.position.set(c.p[0], c.p[1], c.p[2]); cam.lookAt(c.l[0], c.l[1], c.l[2]); } } catch (e) {}
   try { renderer.render(scene, cam); } catch (e) {}
+  if (window.__pxPending) {
+    window.__frameN = (window.__frameN || 0) + 1;
+    if (window.__frameN >= 2) {
+      window.__pxPending = 0;
+      try {
+        const gl = renderer.getContext();
+        const px = new Uint8Array(4);
+        gl.readPixels(Math.floor(gl.drawingBufferWidth / 2), Math.floor(gl.drawingBufferHeight / 2), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        window.__pxSample = px[0] + px[1] + px[2];
+        if (window.__pxSample === 0 && safeModeStep('first frame rendered black')) { window.__firstFrameOk = false; }
+      } catch (e) {}
+    }
+  }
   return { frames: CAP.frames, delta: CAP.delta };
 };
 try { if (/[?&]cap=1/.test(location.search)) CAP.on = true; } catch (e) {}
@@ -3685,6 +3716,14 @@ function tick() {
     try { mmTick(_dt); } catch (e) {}
     if (window.__camPin) { const c = window.__camPin; cam.position.set(c.p[0], c.p[1], c.p[2]); cam.lookAt(c.l[0], c.l[1], c.l[2]); }
     renderer.render(scene, cam);
+    {
+      // خطوة لكل زيادة في عدد برامج الشيدر، عشان البوت يبان فين بيتعلّق بالظبط
+      const _pn = renderer.info.programs ? renderer.info.programs.length : 0;
+      if (_pn !== window.__pcLast) {
+        if (window.__pcLast !== undefined) window.__bs && window.__bs('programs ' + _pn);
+        window.__pcLast = _pn;
+      }
+    }
     if (window.__benchArmed) {
       const _tr1 = performance.now();
       __B.n++; __B.js += (_tjs1 - _tjs0); __B.r += (_tr1 - _tr0);
@@ -3698,12 +3737,10 @@ function tick() {
     if (!window.__firstFrameOk) {
       window.__firstFrameOk = true;
       window.__bs && window.__bs('first frame');
-      try {
-        const gl = renderer.getContext();
-        const px = new Uint8Array(4);
-        gl.readPixels(Math.floor(gl.drawingBufferWidth / 2), Math.floor(gl.drawingBufferHeight / 2), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
-        if (px[0] + px[1] + px[2] === 0 && safeModeStep('first frame rendered black')) { window.__firstFrameOk = false; }
-      } catch (e) {}
+      try { window.__progsFF = window.__progs().map((x) => x.k.slice(0, 60)); } catch (err) {}
+      // قراية البكسل لازم تحصل جوه الكادر نفسه (الـ buffer بيتفضى بعد الرسم)،
+      // فبنأجلها لكادر 2 مش كادر 1: أول كادر يطلع، واللعبة تبقى قابلة للعب قبله
+      window.__pxPending = 1;
     }
   } catch (e) {
     window.__renderError = (e && (e.stack || e.message)) || String(e);
@@ -3793,9 +3830,8 @@ function unifyFlatMaterials() {
   });
   console.log('UNIFY flat ' + n + ' meshes into ' + buckets.size + ' materials');
 }
-unifyFlatMaterials();
-collapseIdenticalChildren();
-(function optimizeScene() {
+mergePasses();
+function optimizeScene() {
   if (new URLSearchParams(location.search).get('opt') === '0') { console.log('OPTIMIZE skipped'); return; }
   const exclude = [player, myCar];
   const groups = new Map();
@@ -3835,7 +3871,15 @@ collapseIdenticalChildren();
   }
   scene.traverse((o) => { if (o.isInstancedMesh && o !== myCar) camBlockers.push(o); });
   console.log('OPTIMIZE merged ' + merged + ' into ' + made + ' left alone ' + kept);
-})();
+}
+// الدمج بيقلل عدد الرسمات، ومش لازم يحصل قبل أول كادر: بنعمله بعد ما اللعبة تفتح
+function mergePasses() {
+  try { window.__bs && window.__bs('merge begin'); } catch (e) {}
+  try { unifyFlatMaterials(); } catch (e) { console.warn('[merge] unify ' + (e && e.message)); }
+  try { collapseIdenticalChildren(); } catch (e) { console.warn('[merge] collapse ' + (e && e.message)); }
+  try { optimizeScene(); } catch (e) { console.warn('[merge] optimize ' + (e && e.message)); }
+  try { window.__bs && window.__bs('merge done'); } catch (e) {}
+}
 window.__diagCars = () => { const out = []; carInstances.slice(0,6).forEach((im) => { const m = new THREE.Matrix4(); im.getMatrixAt(0, m); const v = new THREE.Vector3().setFromMatrixPosition(m); im.geometry.computeBoundingBox(); const bb = im.geometry.boundingBox; out.push({ at: [+v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2)], minY: +bb.min.y.toFixed(2), maxY: +bb.max.y.toFixed(2), size: [+(bb.max.x-bb.min.x).toFixed(2), +(bb.max.y-bb.min.y).toFixed(2), +(bb.max.z-bb.min.z).toFixed(2)], vis: im.visible, count: im.count }); }); return { cars: out, player: [+player.position.x.toFixed(2), +player.position.y.toFixed(2), +player.position.z.toFixed(2)], myCar: [+myCar.position.x.toFixed(2), +myCar.position.y.toFixed(2), +myCar.position.z.toFixed(2)] }; };
 window.__setBase = (v) => { BASE_SPEED.walk = v; };
 window.__tp = (x, z) => { player.position.set(x, 0.3, z); };
@@ -4186,6 +4230,9 @@ window.__bench = (n) => {
 };
 window.__setPR = (v) => { renderer.setPixelRatio(v); renderer.setSize(window.innerWidth, window.innerHeight); };
 window.__info = () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles });
+window.__progs = () => (renderer.info.programs || []).map((pr) => ({ k: String(pr.cacheKey || ''), used: pr.usedTimes }));
+window.__progsFF = null;
+window.__sceneTop = () => scene.children.map((c) => ({ n: (c.name || c.type), kids: c.children.length, vis: c.visible }));
 // debug camera shot: renders one frame from a fixed offset around the player, no game update
 window.__viewShot = (dx, dy, dz, lx, ly, lz) => {
   const pl = player.position;
@@ -4207,10 +4254,12 @@ window.__viewAt = (px, py, pz, tx, ty, tz) => {
   renderer.render(scene, cam);
   return { cam: [+cam.position.x.toFixed(1), +cam.position.y.toFixed(1), +cam.position.z.toFixed(1)] };
 };
+window.__bs && window.__bs('first render');
 tick();
 window.__stage('جاهزة', 1);
 window.__bs && window.__bs('playable');
 setTimeout(() => window.__ovDone(), 400);
+
 window.__update = update;
 window.__cam = cam;
 function onResize() {
