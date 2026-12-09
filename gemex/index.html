@@ -179,7 +179,7 @@
     } catch (e4) {}
   };
   window.__ovDone = function(){ ready = true; window.__allowFull = true; var f=document.getElementById('ovfill'); if(f) f.style.width='100%'; var o = document.getElementById('ov'); if(o){ o.classList.add('intro'); } };
-  window.__ovPlay = function(story){
+  window.__ovPlayNow = function(story){
     if(window.__titleCam) window.__titleCam.on = false;
     if(window.__audio && window.__audio.stop) window.__audio.stop();
     if(window.__mmShow) window.__mmShow(true);
@@ -187,6 +187,23 @@
     if(o){ o.classList.add('done'); setTimeout(function(){ if(o && o.parentNode) o.parentNode.removeChild(o); }, 500); }
     if(story){ setTimeout(function(){ var b = document.getElementById('cineGo'); if(b){ b.click(); } }, 320); }
     else if(window.__gmStartFirst){ setTimeout(function(){ window.__gmStartFirst(); }, 700); }
+  };
+  window.__ovPlay = function(story){
+    var mem = document.getElementById('mem');
+    var seen = false;
+    try { seen = sessionStorage.getItem('gemex_mem') === '1'; } catch(e){}
+    if(!mem || seen) return window.__ovPlayNow(story);
+    try { sessionStorage.setItem('gemex_mem', '1'); } catch(e){}
+    mem.style.display = 'flex';
+    var t = setTimeout(go, 7200);
+    function go(){
+      if(mem.dataset.done) return;
+      mem.dataset.done = '1';
+      clearTimeout(t);
+      mem.style.transition = 'opacity .8s'; mem.style.opacity = '0';
+      setTimeout(function(){ mem.style.display = 'none'; mem.style.opacity = '1'; window.__ovPlayNow(story); }, 800);
+    }
+    mem.onclick = go;
   };
   if ('serviceWorker' in navigator) {
     addEventListener('load', function(){ try { navigator.serviceWorker.register('sw.js', { scope: './' }).catch(function(){}); } catch(e){} });
@@ -2994,6 +3011,47 @@ function mmDraw(){
   g.fillStyle = 'rgba(240,246,250,.9)'; g.font = '700 11px Cairo,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillText('ش', cx, ny + 0.5);
 }
+// ===== MEMORIAL WALL: text exactly as given =====
+const MEM = { line1: 'عدد الشهداء في غزة حتى 9 ديسمبر 2026:', line2: '74,822', line3: 'فلسطين حرة' };
+window.__MEM = MEM;
+function memCanvas(w, h) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d');
+  g.fillStyle = '#121214'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 9000; i++) {
+    const x = Math.random() * w, y = Math.random() * h, a = Math.random() * 0.05;
+    g.fillStyle = 'rgba(255,255,255,' + a.toFixed(3) + ')';
+    g.fillRect(x, y, 2, 2);
+  }
+  const vg = g.createRadialGradient(w / 2, h / 2, h * 0.2, w / 2, h / 2, h * 0.78);
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.55)');
+  g.fillStyle = vg; g.fillRect(0, 0, w, h);
+  g.textAlign = 'center'; g.direction = 'rtl';
+  g.fillStyle = '#cfcdc7';
+  g.font = '600 ' + Math.round(w * 0.038) + 'px Cairo, sans-serif';
+  g.fillText(MEM.line1, w / 2, h * 0.40);
+  g.fillStyle = '#f4f1ea';
+  g.font = '800 ' + Math.round(w * 0.145) + 'px Cairo, sans-serif';
+  g.fillText(MEM.line2, w / 2, h * 0.60);
+  g.fillStyle = '#e9e6df';
+  g.font = '700 ' + Math.round(w * 0.052) + 'px Cairo, sans-serif';
+  g.fillText(MEM.line3, w / 2, h * 0.76);
+  return c;
+}
+window.__memCanvas = memCanvas;
+function buildMemorialWall() {
+  try {
+    if (window.__memWall) return;
+    const tex = new THREE.CanvasTexture(memCanvas(1024, 1024));
+    tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 7.2), new THREE.MeshBasicMaterial({ map: tex }));
+    m.position.set(18, 4.2, 21.5); m.rotation.y = Math.PI;
+    scene.add(m);
+    window.__memWall = m;
+  } catch (e) { console.warn('[mem] wall ' + (e && e.message)); }
+}
+setTimeout(() => { try { buildMemorialWall(); } catch (e) {} }, 3400);
+
 window.__mmDraw = mmDraw;
 window.__mmBake = mmBake;
 window.__mmBaseURL = () => (MM.base ? MM.base.toDataURL('image/png') : null);
@@ -6110,7 +6168,8 @@ function polRelease() {
 }
 
 function policeTick(dt) {
-  // الموديول بيحمّل موديلات بـ await واللوب شغال، فـ POL/GM ممكن يكونوا لسه مش موجودين
+  // الموديول بيحمّل موديلات بـ await، واللوب بيبدأ قبل ما POL/GM يتعرّفوا،
+  // فمن غير الحراسة دي كان كل فريم بيرمي TypeError ومحدش شايفه
   if (!window.__gmReady) return;
   if (typeof POL === 'undefined' || !POL) return;
   const P = window.__player;
@@ -6358,6 +6417,12 @@ window.__polPunch = () => { const P = window.__player; let hit = false; for (con
   background:linear-gradient(to top,rgba(4,7,10,.72) 0%,rgba(4,7,10,.42) 38%,rgba(4,7,10,0) 100%)}
 @media (orientation:landscape) and (max-height:470px){ #subshade{height:104px} #gm{left:132px;right:156px;bottom:calc(12px + var(--sab))} #gmbox{font-size:14px!important;line-height:1.45!important} }
 </style>
+<div id="mem" style="display:none;position:fixed;inset:0;z-index:10000;background:#0b0b0c;flex-direction:column;align-items:center;justify-content:center;gap:2.2vmin;direction:rtl;font-family:Cairo,system-ui;padding:6vmin;text-align:center">
+  <div style="color:#cfcdc7;font:600 clamp(14px,3.6vmin,21px)/1.5 Cairo,system-ui">عدد الشهداء في غزة حتى 9 ديسمبر 2026:</div>
+  <div style="color:#f4f1ea;font:800 clamp(44px,13vmin,92px)/1 Cairo,system-ui;letter-spacing:.5px">74,822</div>
+  <div style="color:#e9e6df;font:700 clamp(20px,5.6vmin,34px)/1.3 Cairo,system-ui">فلسطين حرة</div>
+  <div style="position:absolute;bottom:3.2vmin;left:0;right:0;color:#8b8a86;font:500 12px Cairo,system-ui;opacity:.7">تخطي</div>
+</div>
 <div id="subshade"></div>
 <script type="module" src="flat.js"></script>
 <script type="module" src="street.js"></script>
