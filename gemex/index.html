@@ -6090,7 +6090,7 @@ window.__polPunch = () => { const P = window.__player; let hit = false; for (con
 #ov.menu #ovbrand .ovgem{animation:gemIn 1.05s cubic-bezier(.2,.9,.2,1) both, gemGlow 4.5s ease-in-out 1.05s infinite}
 #ov.menu #ovlogo{animation:logoIn 1.15s cubic-bezier(.2,.8,.2,1) .16s both, shine 6s linear 1.5s infinite}
 #ov.menu #ovtag{animation:tagIn .8s ease .52s both}
-@keyframes brandIn{from{opacity:0;transform:translateY(-14px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes brandIn{from{opacity:0;transform:scale(.985)}to{opacity:1;transform:none}}
 @keyframes gemIn{0%{opacity:0;transform:scale(.5) rotate(-12deg)}62%{opacity:1;transform:scale(1.09) rotate(2deg)}100%{opacity:1;transform:scale(1)}}
 @keyframes gemGlow{0%,100%{filter:drop-shadow(0 10px 30px rgba(240,180,41,.45))}50%{filter:drop-shadow(0 12px 44px rgba(255,215,120,.85))}}
 @keyframes logoIn{0%{opacity:0;letter-spacing:.42em;filter:blur(7px)}100%{opacity:1;letter-spacing:.06em;filter:blur(0)}}
@@ -6114,12 +6114,15 @@ window.__polPunch = () => { const P = window.__player; let hit = false; for (con
 .sopt{padding:8px 14px;border-radius:22px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.06);color:#dfe9f1;font:600 13px Cairo,system-ui}
 .sopt.sel{background:linear-gradient(180deg,#f8cd63,#d99a20);color:#1b1206;border-color:#ffe6a8}
 @media (orientation: landscape) and (max-height:560px){
-  #ovbrand{left:4%;right:auto;top:50%;transform:translateY(-50%);width:46%;text-align:right;padding:0}
-  #ovbrand .ovgem{width:46px;height:46px;margin:0 auto 18px}
+  #ovbrand{left:4%;right:auto;top:6%;transform:none;width:48%;text-align:right;padding:0;filter:drop-shadow(0 4px 16px rgba(0,0,0,.72))}
+  #ovbrand .ovgem{width:44px;height:44px;margin:0 auto 10px}
+  #ovtag{display:inline-block;font-size:13px;font-weight:700;color:#f4f8fb;background:rgba(6,10,14,.42);
+    border:1px solid rgba(255,255,255,.14);border-radius:20px;padding:4px 12px;margin-top:8px;
+    text-shadow:0 2px 8px rgba(0,0,0,.9);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
   #ovlogo{font-size:34px;line-height:1}
   #ovlogo span{font-size:11px;letter-spacing:.34em;margin-top:7px}
   #ovtag{font-size:12px;margin-top:8px}
-  #ovmenu{left:54%;right:4%;bottom:auto;top:50%;transform:translateY(-50%);gap:8px;align-items:stretch;padding:0}
+  #ovmenu{left:54%;right:4%;bottom:auto;top:52%;transform:translateY(-50%);gap:8px;align-items:stretch;padding:0}
   .mbtn{width:100%;padding:11px 18px;font-size:16px;border-radius:30px}
   .mbtn.sel::before{right:11px;font-size:11px}
   #ovmeta{font-size:10px;bottom:5px;padding:0 12px}
