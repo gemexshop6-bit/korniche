@@ -1995,7 +1995,9 @@ async function buildCarsNow() {
   const names = Object.keys(carPlacements);
   for (const nm of names) {
     if (!carTemplates[nm]) {
-      try { carTemplates[nm] = await T(buildCarTemplate(nm), 8000, 'car ' + nm); } catch (e) { console.warn('[cars] ' + nm + ' ' + (e && e.message)); }
+      for (let a = 0; a < 2 && !carTemplates[nm]; a++) {
+        try { carTemplates[nm] = await T(buildCarTemplate(nm), 20000, 'car ' + nm + (a ? ' retry' : '')); } catch (e) { console.warn('[cars] ' + nm + ' ' + (e && e.message)); }
+      }
     }
     if (!carTemplates[nm]) continue;
     try { _parkType(nm); buildTrafficType(nm); } catch (e) { console.warn('[cars] place ' + nm + ' ' + (e && e.message)); }
@@ -2229,12 +2231,25 @@ function buildMarina() {
 buildMarina();
 
 // ------------------------------------------------------------------ ماشيين
-const civRecs = (await T(Promise.all([
-  loadGLB('assets/civilians/rigged/modular_men_Casual.glb', 12000),
-  loadGLB('assets/civilians/rigged/modular_women_Casual.glb', 12000),
-  loadGLB('assets/civilians/rigged/modular_men_Worker.glb', 12000),
-  loadGLB('assets/civilians/rigged/modular_women_Formal.glb', 12000)
-]), 13000, 'civilians')) || [null, null, null, null];
+// الماشيين: موديلات حقيقية، بتحمّل في الخلفية بعد اللاعب. مفيش إقلاع بيستناها.
+const civRecs = [null, null, null, null];
+const CIV_FILES = [
+  'assets/civilians/rigged/modular_men_Casual.glb',
+  'assets/civilians/rigged/modular_women_Casual.glb',
+  'assets/civilians/rigged/modular_men_Worker.glb',
+  'assets/civilians/rigged/modular_women_Formal.glb'
+];
+let _civP = null;
+function civLoadAll() {
+  if (_civP) return _civP;
+  const jobs = CIV_FILES.map(async (u, i) => {
+    if (civRecs[i]) return;
+    try { const r = await loadGLB(u, 20000); if (r) { civRecs[i] = r; console.log('[civ] ' + i + ' in'); } } catch (e) { console.warn('[civ] ' + i + ' ' + (e && e.message)); }
+  });
+  _civP = Promise.all(jobs).then(() => { console.log('[civ] in ' + civRecs.filter(Boolean).length + '/4'); return civRecs; });
+  return _civP;
+}
+window.__civRecs = civRecs;
 const AXIS_X = new THREE.Vector3(1, 0, 0);
 const q = new THREE.Quaternion();
 function walker(x, z, rotY, recIdx, phase, speedAmp) {
@@ -2347,6 +2362,7 @@ const bb2 = new THREE.Box3().setFromObject(player);
 player.position.set(-68, 0.3 - bb2.min.y, -9);
 player.rotation.y = Math.PI / 2;
 scene.add(player);
+civLoadAll();   // الناس بتحمّل ورا اللاعب، مش قدامه
 window.__player = player;
 window.THREE = THREE;
 window.__renderer = renderer;
@@ -6182,9 +6198,14 @@ window.__gmStartFirst = () => gmStart(MISSION_1);
 window.__ready = true;
 // ابني النادي في الخلفية بعد ما اللعبة تفتح، عشان الدخول ما يعلقش
 setTimeout(() => {
-  try { const t0 = performance.now(); buildClub(); window.__clubBuildMs = Math.round(performance.now() - t0); } catch (e) { window.__clubBuildErr = String(e && e.message); }
-  try { const t1 = performance.now(); buildClubFront(); window.__clubFrontMs = Math.round(performance.now() - t1); } catch (e) { window.__clubFrontErr = String(e && e.message); }
-  try { perfMerge(); } catch (e) { window.__perfErr = String(e && e.message); console.warn('[perfMerge] ' + (e && e.message)); }
+  // النادي محتاج الناس: بنستناهم لحد 5 ثواني، وبعد كده النادي يتبني من غيرهم
+  const buildClubZone = () => {
+    console.log('[club] build, civs ' + civRecs.filter(Boolean).length);
+    try { const t0 = performance.now(); buildClub(); window.__clubBuildMs = Math.round(performance.now() - t0); } catch (e) { window.__clubBuildErr = String(e && e.message); }
+    try { const t1 = performance.now(); buildClubFront(); window.__clubFrontMs = Math.round(performance.now() - t1); } catch (e) { window.__clubFrontErr = String(e && e.message); }
+    try { perfMerge(); } catch (e) { window.__perfErr = String(e && e.message); console.warn('[perfMerge] ' + (e && e.message)); }
+  };
+  Promise.race([civLoadAll(), new Promise((r) => setTimeout(r, 15000))]).then(buildClubZone, buildClubZone);
 }, 2500);
 // شبكة أمان: لو الواجهة ما اتبنتش (مثلاً بناء النادي وقع)، ابنها في أول لوب بعد 7 ثواني
 setTimeout(() => { if (!CLUBFRONT.built) { try { buildClubFront(); } catch (e) { window.__clubFrontErr = String(e && e.message); } } }, 7000);
