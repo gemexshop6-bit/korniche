@@ -1242,6 +1242,7 @@ function placeProps() {
     { kind: 'lamp', url: 'assets/models/prop_walllamp.glb' },
     { kind: 'shutter', url: 'assets/models/prop_shutter.glb' },
   ];
+  // كل التكرارات بتترسم بنداء واحد: InstancedMesh لكل قطعة في الموديل، مش نسخة لكل موقع
   for (const job of jobs) {
     const reqs = PROP_REQ.filter((r) => r.kind === job.kind);
     if (!reqs.length) continue;
@@ -1252,9 +1253,10 @@ function placeProps() {
       const sz0 = bb0.getSize(new THREE.Vector3());
       const ctr0 = bb0.getCenter(new THREE.Vector3());
       console.log('[prop] ' + job.kind + ' raw ' + sz0.toArray().map((v) => v.toFixed(2)).join('x') + ' reqs=' + reqs.length);
-      const group = new THREE.Group();
+      const parts = [];
+      src.traverse((o) => { if (o.isMesh && o.geometry) parts.push(o); });
+      const mats = [];
       for (const r of reqs) {
-        const m = src.clone(true);
         let kx, ky, kz;
         if (r.fit) {
           kx = r.fit.w / Math.max(sz0.x, 0.001);
@@ -1263,18 +1265,28 @@ function placeProps() {
         } else {
           kx = ky = kz = 1.35 / Math.max(sz0.y, 0.001);
         }
-        m.scale.set(kx, ky, kz);
-        m.position.set(-ctr0.x * kx, -ctr0.y * ky, -ctr0.z * kz);
-        const wrap = new THREE.Group();
-        wrap.add(m);
-        wrap.rotation.y = r.ry;
-        wrap.position.set(r.x, r.y, r.z);
-        m.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; o.frustumCulled = true; } });
-        group.add(wrap);
+        const W = new THREE.Matrix4()
+          .makeTranslation(r.x, r.y, r.z)
+          .multiply(new THREE.Matrix4().makeRotationY(r.ry))
+          .multiply(new THREE.Matrix4().makeTranslation(-ctr0.x * kx, -ctr0.y * ky, -ctr0.z * kz))
+          .multiply(new THREE.Matrix4().makeScale(kx, ky, kz));
+        mats.push(W);
       }
-      scene.add(group);
+      const out = [];
+      for (const o of parts) {
+        const im = new THREE.InstancedMesh(o.geometry, o.material, reqs.length);
+        im.castShadow = false; im.receiveShadow = false; im.frustumCulled = false;
+        const m4 = new THREE.Matrix4();
+        for (let i = 0; i < reqs.length; i++) {
+          m4.multiplyMatrices(mats[i], o.matrixWorld);
+          im.setMatrixAt(i, m4);
+        }
+        im.instanceMatrix.needsUpdate = true;
+        scene.add(im);
+        out.push(im);
+      }
       window.__props = window.__props || {};
-      window.__props[job.kind] = group;
+      window.__props[job.kind] = out;
     }, undefined, (e) => { console.warn('[prop] ' + job.kind + ' failed: ' + ((e && (e.message || e.type)) || String(e))); });
   }
 }
