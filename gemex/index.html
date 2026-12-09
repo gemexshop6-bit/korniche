@@ -2868,56 +2868,139 @@ function titleCamStep(dt){
 }
 window.__titleCamStep = titleCamStep;
 
-/* ===== الخريطة المصغّرة: من هندسة الحي نفسه ===== */
+/* ===== الخريطة المصغّرة: لقطة حقيقية لهندسة الحي، بتتحرق مرة واحدة عند التحميل ===== */
 const mmEl = document.getElementById('mm');
 const mmCtx = mmEl ? mmEl.getContext('2d') : null;
+const MM = { X0: -310, X1: 310, Z0: -120, Z1: 340, base: null, busy: false };
 let mmAcc = 9;
+
+// بحرق الخريطة من هندسة المشهد نفسه: طبقة البحر وطبقة المباني، مرة واحدة بس
+function mmBake() {
+  if (MM.base || MM.busy || !mmCtx) return;
+  MM.busy = true;
+  try {
+    const bw = 256, bh = Math.round(bw * (MM.Z1 - MM.Z0) / (MM.X1 - MM.X0));
+    const rt = new THREE.WebGLRenderTarget(bw, bh);
+    const oc = new THREE.OrthographicCamera(MM.X0, MM.X1, -MM.Z0, -MM.Z1, 0.1, 2000);
+    oc.position.set(0, 400, 0); oc.up.set(0, 0, -1); oc.lookAt(0, 0, 0);
+    const oldT = renderer.getRenderTarget();
+    const oldOv = scene.overrideMaterial;
+    const oldBg = scene.background;
+    const oldCol = new THREE.Color(); renderer.getClearColor(oldCol);
+    const oldA = renderer.getClearAlpha();
+    const buf = new Uint8Array(bw * bh * 4);
+    scene.background = null;
+    const grab = (near, far) => {
+      oc.near = near; oc.far = far; oc.updateProjectionMatrix();
+      scene.overrideMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      renderer.setRenderTarget(rt);
+      renderer.setClearColor(0x000000, 0);
+      renderer.clear();
+      renderer.render(scene, oc);
+      renderer.readRenderTargetPixels(rt, 0, 0, bw, bh, buf);
+      return buf.slice();
+    };
+    const water = grab(400.2, 401.2);   // سطح البحر بس
+    const land  = grab(399.4, 400.2);   // الأرض والأرصفة
+    const solid = grab(100, 396);       // اللي فوق مترين: عمارات، حوائط، أبراج
+    scene.overrideMaterial = oldOv; scene.background = oldBg;
+    renderer.setRenderTarget(oldT); renderer.setClearColor(oldCol, oldA);
+    const c = document.createElement('canvas'); c.width = bw; c.height = bh;
+    const g2 = c.getContext('2d');
+    const img = g2.createImageData(bw, bh);
+    for (let y = 0; y < bh; y++) {
+      const sy = bh - 1 - y;
+      for (let x = 0; x < bw; x++) {
+        const so = (sy * bw + x) * 4, d = (y * bw + x) * 4;
+        let r = 24, gg = 31, b = 40;
+        if (water[so + 3] > 40) { r = 18; gg = 46; b = 62; }
+        if (land[so + 3] > 40) { r = 30; gg = 38; b = 48; }
+        if (solid[so + 3] > 40) { r = 92; gg = 102; b = 116; }
+        img.data[d] = r; img.data[d + 1] = gg; img.data[d + 2] = b; img.data[d + 3] = 255;
+      }
+    }
+    g2.putImageData(img, 0, 0);
+    MM.base = c;
+    try { rt.dispose(); } catch (e) {}
+    console.log('[mm] baked ' + bw + 'x' + bh);
+  } catch (e) { console.warn('[mm] bake failed ' + (e && e.message)); }
+  MM.busy = false;
+}
+
 function mmDraw(){
   if(!mmCtx) return;
-  const W = mmEl.width, H = mmEl.height, cx = W/2, cy = H/2, R = W/2 - 3;
-  const sc = W / 230;
-  const px = player.position.x, pz = player.position.z;
-  const hd = (typeof yaw === 'number') ? yaw : 0;
+  const W = mmEl.width, H = mmEl.height, cx = W/2, cy = H/2, R = W/2 - 2;
   const g = mmCtx;
+  const spanX = MM.X1 - MM.X0, spanZ = MM.Z1 - MM.Z0;
+  const k = W / spanX;                     // بكسل لكل متر
+  const dw = spanX * k, dh = spanZ * k;
+  const toS = (x, z) => {                  // العالم → الدايرة (البحر على اليمين)
+    const u = (x - MM.X0) * k - dw / 2;
+    const v = (z - MM.Z0) * k - dh / 2;
+    return [cx - v, cy + u];
+  };
   g.clearRect(0, 0, W, H);
   g.save();
   g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.clip();
-  g.fillStyle = 'rgba(9,13,18,.86)'; g.fillRect(0, 0, W, H);
-  g.fillStyle = 'rgba(104,114,130,.95)';
-  const roadHalf = 11;
-  g.fillRect(cx + (-roadHalf - px) * sc, 0, 2 * roadHalf * sc, H);
-  g.fillStyle = 'rgba(96,106,122,.8)';
-  for(const sx of SIDE_X){
-    const x = cx + (sx - px) * sc;
-    if(x < -60 || x > W + 60) continue;
-    const y0 = cy - (SIDE_Z1 - pz) * sc, y1 = cy - (SIDE_Z0 - pz) * sc;
-    g.fillRect(x - (SIDE_W / 2) * sc, y0, SIDE_W * sc, y1 - y0);
+  g.fillStyle = '#10161d'; g.fillRect(0, 0, W, H);
+  if (MM.base) {
+    g.save(); g.translate(cx, cy); g.rotate(Math.PI / 2);
+    g.imageSmoothingEnabled = true;
+    g.drawImage(MM.base, -dw / 2, -dh / 2, dw, dh);
+    g.restore();
   }
-  const ry = cy - (RAIL_Z - pz) * sc;
-  g.strokeStyle = 'rgba(240,180,41,.8)'; g.lineWidth = 2;
-  g.beginPath(); g.moveTo(cx + (RAIL_X0 - px) * sc, ry); g.lineTo(cx + (RAIL_X1 - px) * sc, ry); g.stroke();
-  for(let i = 0; i < STATIONS.length; i++){
-    const sx2 = cx + (STATIONS[i].x - px) * sc;
+  // الشوارع زي ما هي مرسومة في العالم
+  g.fillStyle = 'rgba(158,168,182,.5)';
+  const band = (xa, xb, za, zb) => {
+    const p = [toS(xa, za), toS(xb, za), toS(xb, zb), toS(xa, zb)];
+    g.beginPath(); g.moveTo(p[0][0], p[0][1]);
+    for (let i = 1; i < 4; i++) g.lineTo(p[i][0], p[i][1]);
+    g.closePath(); g.fill();
+  };
+  band(-300, 300, -4, 12);                       // الكورنيش
+  for (let i = 0; i < SIDE_X.length; i++) band(SIDE_X[i] - SIDE_W / 2, SIDE_X[i] + SIDE_W / 2, SIDE_Z0, SIDE_Z1);
+  // خط الترام والمحطات
+  const r0 = toS(RAIL_X0, RAIL_Z), r1 = toS(RAIL_X1, RAIL_Z);
+  g.strokeStyle = 'rgba(240,180,41,.85)'; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(r0[0], r0[1]); g.lineTo(r1[0], r1[1]); g.stroke();
+  for (let i = 0; i < STATIONS.length; i++) {
+    const sp = toS(STATIONS[i].x, RAIL_Z);
     const dest = (typeof TRANSIT !== 'undefined' && TRANSIT.ticket && TRANSIT.ticket.to === i);
-    g.fillStyle = dest ? '#ffd97a' : 'rgba(240,180,41,.5)';
-    const sz = dest ? 8 : 5;
-    g.fillRect(sx2 - sz / 2, ry - sz / 2, sz, sz);
-    if(dest){ g.strokeStyle = 'rgba(255,217,122,.95)'; g.lineWidth = 1.5; g.beginPath(); g.arc(sx2, ry, 12, 0, Math.PI * 2); g.stroke(); }
+    g.fillStyle = dest ? '#ffd97a' : 'rgba(240,180,41,.75)';
+    const sz = dest ? 7 : 5;
+    g.beginPath(); g.arc(sp[0], sp[1], sz / 2 + 1, 0, Math.PI * 2); g.fill();
+    if (dest) { g.strokeStyle = 'rgba(255,217,122,.95)'; g.lineWidth = 1.5; g.beginPath(); g.arc(sp[0], sp[1], 9, 0, Math.PI * 2); g.stroke(); }
+  }
+  // اللاعب
+  const pp = toS(player.position.x, player.position.z);
+  let fx = 0, fz = -1;
+  if (typeof cam !== 'undefined' && cam) {
+    fx = player.position.x - cam.position.x; fz = player.position.z - cam.position.z;
+    const L = Math.hypot(fx, fz); if (L > 0.01) { fx /= L; fz /= L; } else { fx = 0; fz = -1; }
   }
   g.save();
-  g.translate(cx, cy); g.rotate(-hd + Math.PI);
-  g.fillStyle = '#ffffff';
-  g.beginPath(); g.moveTo(0, -10); g.lineTo(6.5, 7.5); g.lineTo(0, 3.5); g.lineTo(-6.5, 7.5); g.closePath(); g.fill();
+  g.translate(pp[0], pp[1]); g.rotate(Math.atan2(-fz, -fx));
+  g.fillStyle = '#ffffff'; g.strokeStyle = 'rgba(10,14,20,.85)'; g.lineWidth = 1.2;
+  g.beginPath(); g.moveTo(0, -8.5); g.lineTo(5.5, 6.5); g.lineTo(0, 3); g.lineTo(-5.5, 6.5); g.closePath();
+  g.fill(); g.stroke();
   g.restore();
   g.restore();
   g.strokeStyle = 'rgba(240,180,41,.42)'; g.lineWidth = 2;
   g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.stroke();
-  g.fillStyle = 'rgba(240,246,250,.75)'; g.font = '700 12px Cairo,sans-serif'; g.textAlign = 'center';
-  g.fillText('ش', cx, 15);
+  // ش الشمال جوّه الحلقة
+  const ny = cy - R + 12;
+  g.fillStyle = 'rgba(9,13,18,.8)';
+  g.beginPath(); g.arc(cx, ny, 9, 0, Math.PI * 2); g.fill();
+  g.fillStyle = 'rgba(240,246,250,.9)'; g.font = '700 11px Cairo,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText('ش', cx, ny + 0.5);
 }
 window.__mmDraw = mmDraw;
-window.__mmShow = (on) => { if(mmEl) mmEl.style.display = on ? 'block' : 'none'; if(on) mmDraw(); };
+window.__mmBake = mmBake;
+window.__mmBaseURL = () => (MM.base ? MM.base.toDataURL('image/png') : null);
+window.__mmShow = (on) => { if(mmEl) mmEl.style.display = on ? 'block' : 'none'; if(on) { mmBake(); mmDraw(); } };
 function mmTick(dt){ if(!mmEl || mmEl.style.display === 'none') return; mmAcc += dt; if(mmAcc < 0.12) return; mmAcc = 0; mmDraw(); }
+setTimeout(() => { try { mmBake(); } catch (e) {} }, 9000);
+
 // لقطة نظيفة من غير واجهة: بترجّع صورة من الكانفس نفسه (مش من هارنس المتصفح)
 window.__snap = function (w, h, q, hideHud) {
   const cv = renderer.domElement;
@@ -4047,7 +4130,7 @@ function phoneEls() {
     btn = document.createElement('div');
     btn.id = 'phoneBtn';
     btn.textContent = '📱';
-    btn.style.cssText = 'position:fixed;top:140px;left:14px;z-index:60;width:46px;height:46px;border-radius:14px;'
+    btn.style.cssText = 'position:fixed;top:88px;right:10px;z-index:60;width:46px;height:46px;border-radius:14px;'
       + 'background:rgba(10,14,20,.78);border:1px solid rgba(255,255,255,.18);display:flex;align-items:center;'
       + 'justify-content:center;font-size:22px;box-shadow:0 6px 18px rgba(0,0,0,.35);user-select:none;cursor:pointer';
     btn.onclick = () => phoneToggle();
