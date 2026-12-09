@@ -1962,17 +1962,14 @@ const carPlacements = {
 };
 const CAR_COLS = [0x1b2430, 0x8d2230, 0xe9e7e2, 0x2c4a70, 0x6f6a63, 0x3f444a, 0xa8b0b6, 0x6b2f4a];
 const carInstances = [];
-// العربيات بتبني بعد أول كادر قابل للعب: مش مستنية حد يقدر يمشي
-async function buildCarsNow() {
-  await T(Promise.all(Object.keys(CAR_SPEC).map(async (nm) => { carTemplates[nm] = await buildCarTemplate(nm); })), 14000, 'cars');
-  for (const nm of Object.keys(carPlacements)) for (const pl of carPlacements[nm]) COLLIDERS.push({ x: pl[0], z: pl[1], hw: 2.35, hd: 0.98 });
-  for (const nm of Object.keys(carPlacements)) {
+// العربيات بتبني بعد أول كادر قابل للعب، وكل نوع بينزل لوحده أول ما يجهز
+function _parkType(nm) {
   const t = carTemplates[nm];
-  if (!t) continue;
-  const list = carPlacements[nm];
+  if (!t) return;
+  const list = carPlacements[nm] || [];
+  for (const pl of list) COLLIDERS.push({ x: pl[0], z: pl[1], hw: 2.35, hd: 0.98 });
   const q = new THREE.Quaternion(), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), m4 = new THREE.Matrix4();
   for (const p of t.parts) {
-    // الهيكل بس بياخد لون مختلف لكل عربية، عشان الشارع مايبقاش كله بنفس اللون
     const isPaint = p.mat && p.mat.userData && p.mat.userData.isPaint && nm !== 'taxi';
     let mat = p.mat;
     if (isPaint) {
@@ -1993,11 +1990,19 @@ async function buildCarsNow() {
     scene.add(im);
     carInstances.push(im);
   }
-  }
-  console.log('CARS templates ' + Object.keys(carTemplates).filter((k) => carTemplates[k]).join(',') + ' instanced meshes ' + carInstances.length);
-  buildTraffic();
 }
-
+async function buildCarsNow() {
+  const names = Object.keys(carPlacements);
+  for (const nm of names) {
+    if (!carTemplates[nm]) {
+      try { carTemplates[nm] = await T(buildCarTemplate(nm), 8000, 'car ' + nm); } catch (e) { console.warn('[cars] ' + nm + ' ' + (e && e.message)); }
+    }
+    if (!carTemplates[nm]) continue;
+    try { _parkType(nm); buildTrafficType(nm); } catch (e) { console.warn('[cars] place ' + nm + ' ' + (e && e.message)); }
+    console.log('[cars] ' + nm + ' in, instances ' + carInstances.length);
+    await new Promise((r) => setTimeout(r, 0));
+  }
+}
 // ------------------------------------------------------------------ عربيات ماشية
 const TRAFFIC = [
   { type: 'taxi',  z: 3.0, dir: 1,  speed: 9.5,  x: -140 },
@@ -2006,12 +2011,13 @@ const TRAFFIC = [
   { type: 'sedan', z: 5.0, dir: -1, speed: 8.5,  x: 190 }
 ];
 const trafficGroups = [];
-function buildTraffic() {
-  const byType = new Map();
-  TRAFFIC.forEach((t, i) => { if (!byType.has(t.type)) byType.set(t.type, []); byType.get(t.type).push(i); });
-  for (const [type, idxs] of byType) {
+function buildTrafficType(type) {
+  {
+    const idxs = [];
+    TRAFFIC.forEach((t, i) => { if (t.type === type) idxs.push(i); });
+    if (!idxs.length) return;
     const tpl = carTemplates[type];
-    if (!tpl) continue;
+    if (!tpl) return;
     for (const p of tpl.parts) {
       const im = new THREE.InstancedMesh(p.geom, p.mat, idxs.length);
       im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false;
