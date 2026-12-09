@@ -5147,12 +5147,98 @@ function clubTick(dt) {
 }
 window.__clubTick = clubTick;
 
+// ---------------------------------------------------------- دمج المواد والجيومتري الساكنة
+function perfMerge() {
+  if (window.__perfDone) return window.__perfDone;
+  const t0 = performance.now();
+  const dyn = new Set();
+  const markDyn = (o) => { if (o && o.isObject3D) o.traverse((n) => dyn.add(n)); };
+  try { markDyn(player); } catch (e) {}
+  try { markDyn(myCar); } catch (e) {}
+  try { for (const g of trafficGroups) markDyn(g.im); } catch (e) {}
+  try { for (const k in (window.__props || {})) for (const im of window.__props[k]) markDyn(im); } catch (e) {}
+  try { markDyn(SKY.heli); } catch (e) {}
+  const isDyn = (o) => {
+    if (dyn.has(o)) return true;
+    if (o.isInstancedMesh || o.isSkinnedMesh) return true;
+    let p = o;
+    while (p) { if (dyn.has(p) || (p.userData && p.userData.dyn)) return true; p = p.parent; }
+    return false;
+  };
+  const keepMat = new Set();
+  try { for (const r of _MATS) keepMat.add(r.m); } catch (e) {}
+  const mkey = (m) => [m.type, m.color ? m.color.getHex() : '', m.map ? m.map.uuid : '', m.emissive ? m.emissive.getHex() : '',
+    m.roughness, m.metalness, m.transparent, m.opacity, m.side, m.flatShading ? 1 : 0, m.vertexColors ? 1 : 0].join('|');
+  const seenMats = new Set(), canon = new Map();
+  scene.traverse((o) => {
+    if (!o.isMesh || !o.material || Array.isArray(o.material)) return;
+    const m = o.material;
+    seenMats.add(m);
+    if (keepMat.has(m) || (m.userData && m.userData.anim)) return;
+    const k = mkey(m);
+    const c = canon.get(k);
+    if (!c) { canon.set(k, m); return; }
+    o.material = c;
+  });
+  const matsAfter = new Set();
+  scene.traverse((o) => { if (o.isMesh && o.material && !Array.isArray(o.material)) matsAfter.add(o.material); });
+  const buckets = new Map();
+  scene.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh) return;
+    if (!o.geometry || !o.geometry.attributes || !o.geometry.attributes.position) return;
+    if (Array.isArray(o.material) || !o.material) return;
+    if (o.material.isShaderMaterial) return;
+    if (isDyn(o)) return;
+    let vis = true, p = o;
+    while (p) { if (!p.visible) { vis = false; break; } p = p.parent; }
+    if (!vis) return;
+    o.updateWorldMatrix(true, false);
+    const e = o.matrixWorld.elements;
+    const k = o.material.uuid + '|' + Math.floor(e[12] / 20) + '|' + Math.floor(e[14] / 20);
+    let b = buckets.get(k);
+    if (!b) { b = []; buckets.set(k, b); }
+    b.push(o);
+  });
+  const norm = (g) => {
+    const out = g.index ? g.toNonIndexed() : g;
+    const n = new THREE.BufferGeometry();
+    n.setAttribute('position', out.attributes.position);
+    if (out.attributes.normal) n.setAttribute('normal', out.attributes.normal); else n.computeVertexNormals();
+    if (out.attributes.uv) n.setAttribute('uv', out.attributes.uv);
+    return n;
+  };
+  let groups = 0, meshes = 0, removed = 0;
+  for (const list of buckets.values()) {
+    if (list.length < 3 || window.__noMerge) continue;
+    const mat = list[0].material;
+    const geos = [];
+    for (const m of list) {
+      const g = m.geometry.clone();
+      g.applyMatrix4(m.matrixWorld);
+      try { geos.push(norm(g)); } catch (e) {}
+    }
+    let mg = null;
+    try { mg = mergeGeometries(geos, false); } catch (e) { mg = null; }
+    if (!mg) continue;
+    const mesh = new THREE.Mesh(mg, mat);
+    mesh.castShadow = false; mesh.receiveShadow = true; mesh.frustumCulled = true; mesh.matrixAutoUpdate = false;
+    scene.add(mesh);
+    for (const m of list) { if (m.parent) m.parent.remove(m); }
+    groups++; meshes += list.length; removed += list.length - 1;
+  }
+  const res = { matsBefore: seenMats.size, matsAfter: matsAfter.size, groups, meshes, removedCalls: removed, ms: Math.round(performance.now() - t0) };
+  window.__perfDone = res;
+  console.log('[perfMerge] ' + JSON.stringify(res));
+  return res;
+}
+window.__perfMerge = perfMerge;
 window.__gmStartFirst = () => gmStart(MISSION_1);
 window.__ready = true;
 // ابني النادي في الخلفية بعد ما اللعبة تفتح، عشان الدخول ما يعلقش
 setTimeout(() => {
   try { const t0 = performance.now(); buildClub(); window.__clubBuildMs = Math.round(performance.now() - t0); } catch (e) { window.__clubBuildErr = String(e && e.message); }
   try { const t1 = performance.now(); buildClubFront(); window.__clubFrontMs = Math.round(performance.now() - t1); } catch (e) { window.__clubFrontErr = String(e && e.message); }
+  try { perfMerge(); } catch (e) { window.__perfErr = String(e && e.message); console.warn('[perfMerge] ' + (e && e.message)); }
 }, 2500);
 // شبكة أمان: لو الواجهة ما اتبنتش (مثلاً بناء النادي وقع)، ابنها في أول لوب بعد 7 ثواني
 setTimeout(() => { if (!CLUBFRONT.built) { try { buildClubFront(); } catch (e) { window.__clubFrontErr = String(e && e.message); } } }, 7000);
