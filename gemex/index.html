@@ -4112,18 +4112,22 @@ function skyHeli() {
   const disc = new THREE.Mesh(new THREE.CylinderGeometry(7.5, 7.5, 0.03, 32),
     new THREE.MeshBasicMaterial({ color: 0x2b333a, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide }));
   disc.position.set(0, 2.06, 0); primG.add(disc);
-  // أنوار ملاحية
-  const navL = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff3b30 }));
-  navL.position.set(-0.6, -0.5, 2.15); primG.add(navL);
-  const navR = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), new THREE.MeshBasicMaterial({ color: 0x2fd06a }));
-  navR.position.set(-0.6, -0.5, -2.15); primG.add(navR);
   // البانر
   const cv = skyTextCanvas('فلسطين حرة', 250, 900, 'banner');
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
   SKY.lastBannerTex = tex;
   // وشّين للبانر: وش ناحية الشارع ووش تاني، وإلا الكلام بيتقري مقلوب من ناحية
-  const banGeo = new THREE.PlaneGeometry(26, 6.5);
-  const banMat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.FrontSide, depthWrite: false });
+  const banGeo = new THREE.PlaneGeometry(26, 6.5, 24, 6);
+  { // انحناء خفيف زي القماش المشدود، مش مستطيل مسطح
+    const pa = banGeo.attributes.position;
+    for (let i = 0; i < pa.count; i++) {
+      const x = pa.getX(i), y = pa.getY(i);
+      pa.setZ(i, 0.62 * (1 - (x / 13) * (x / 13)) - 0.10 * Math.sin((y / 3.25 + 1) * Math.PI * 0.5));
+    }
+    banGeo.computeVertexNormals();
+  }
+  const banMat = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.42,
+    roughness: 0.94, metalness: 0.0, transparent: true, side: THREE.FrontSide, depthWrite: false });
   const banWrap = new THREE.Group();
   banWrap.position.set(-24, -1.4, 0);
   banWrap.rotation.order = 'YXZ';
@@ -4134,12 +4138,17 @@ function skyHeli() {
   banBack.rotation.y = 0; banBack.position.z = -0.04;
   banWrap.add(ban); banWrap.add(banBack);
   g.add(banWrap); banWrap.userData.keep = true;
-  const ropeMat = new THREE.MeshBasicMaterial({ color: 0x9aa4ae });
-  [-0.6, 0.6].forEach((rz) => {
-    const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 5.4, 6), ropeMat);
-    rope.rotation.z = Math.PI / 2;
-    rope.position.set(-8.6, 0.9, rz);
-    g.add(rope);
+  // حبل مرتخي: خط متصل بينزل في النص، مش وصلات مقطعة
+  const ropeMat = new THREE.LineBasicMaterial({ color: 0x9aa4ae, transparent: true, opacity: 0.95, fog: false });
+  [-0.62, 0.62].forEach((rz) => {
+    const pts = [];
+    for (let i = 0; i <= 16; i++) {
+      const t = i / 16;
+      const x = -5.6 + (-11.4 + 5.6) * t;
+      const y = 1.35 + (1.32 - 1.35) * t - 0.5 * Math.sin(Math.PI * t);
+      pts.push(new THREE.Vector3(x, y, rz));
+    }
+    g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), ropeMat));
   });
   // مجسم حقيقي (CC0) بدل المجسمات اللي بالكود
   gltfLoader.load('assets/models/heli.glb', (gl) => {
