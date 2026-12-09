@@ -30,10 +30,13 @@
   <img id="ovbg" src="assets/ui/title-gemex.jpg" alt="">
   <div id="ovshade"></div>
   <div id="ovbrand">
-    <img class="ovgem" src="assets/ui/gemex-mark.png" alt="Gemex">
-    <div id="ovlogo">GEMEX<span>GAME</span></div>
+    <div class="ovlogowrap">
+      <img class="ovgem" src="assets/ui/gemex-mark.png" alt="">
+      <div id="ovlogo">GEMEX</div>
+    </div>
     <div id="ovtag">عالم مفتوح — الإسكندرية</div>
   </div>
+  <div id="ovpress">اضغط للبدء</div>
   <div id="ovmenu">
     <button class="mbtn primary sel" id="mPlay">العب</button>
     <button class="mbtn" id="mStory">الفيلم</button>
@@ -175,7 +178,7 @@
       }
     } catch (e4) {}
   };
-  window.__ovDone = function(){ ready = true; window.__allowFull = true; var f=document.getElementById('ovfill'); if(f) f.style.width='100%'; var o = document.getElementById('ov'); if(o){ o.classList.add('menu'); } };
+  window.__ovDone = function(){ ready = true; window.__allowFull = true; var f=document.getElementById('ovfill'); if(f) f.style.width='100%'; var o = document.getElementById('ov'); if(o){ o.classList.add('intro'); } };
   window.__ovPlay = function(story){
     if(window.__titleCam) window.__titleCam.on = false;
     if(window.__audio && window.__audio.stop) window.__audio.stop();
@@ -234,6 +237,15 @@
         else if(e.key==='Enter'||e.key===' '){ if(arr[idx]) arr[idx].click(); }
       });
     }
+    var ovEl2 = document.getElementById('ov');
+    function openMenu(){
+      if(!ovEl2 || ovEl2.classList.contains('menu')) return;
+      ovEl2.classList.add('menu');
+      if(window.__audio && window.__audio.start) window.__audio.start();
+    }
+    window.__openMenu = openMenu;
+    if(ovEl2){ ovEl2.addEventListener('pointerdown', openMenu); ovEl2.addEventListener('touchstart', openMenu, {passive:true}); }
+    window.addEventListener('keydown', function(e){ if(e.key==='Enter'||e.key===' ') openMenu(); });
     var qBtns = [].slice.call(document.querySelectorAll('.sopt[data-q]'));
     qBtns.forEach(function(b){ b.onclick = function(){ qBtns.forEach(function(x){ x.classList.toggle('sel', x===b); }); try{ if(window.__setQuality) window.__setQuality(parseFloat(b.getAttribute('data-q'))); }catch(e){} }; });
     var cBtns = [].slice.call(document.querySelectorAll('.sopt[data-c]'));
@@ -6075,6 +6087,8 @@ window.__polPunch = () => { const P = window.__player; let hit = false; for (con
 #rotateHint .ic{width:62px;height:62px;border:3px solid #f4c964;border-radius:14px;animation:rot 1.9s ease-in-out infinite}
 @keyframes rot{0%,35%{transform:rotate(0)}70%,100%{transform:rotate(90deg)}}
 @media (orientation: portrait){ #rotateHint{display:flex} }
+
+
 /* ===== شاشة العنوان: صورة اللعبة + حركة كاميرا بطيئة ===== */
 #ovbg{animation:kb 16s ease-in-out infinite alternate;transform-origin:62% 58%;will-change:transform}
 @keyframes kb{from{transform:scale(1.04) translate3d(0,0,0)}to{transform:scale(1.17) translate3d(-2.2%,-1.6%,0)}}
@@ -6151,6 +6165,49 @@ window.__polPunch = () => { const P = window.__player; let hit = false; for (con
   #punch{right:80px;bottom:8px}
   #car{right:80px;bottom:84px}
 }
+/* ===== تركيب شاشة العنوان: الشعار بطل، القائمة رفيعة ===== */
+#ovbrand{position:absolute;left:0;right:0;top:13%;text-align:center;padding:0 12px;filter:none;width:auto}
+.ovlogowrap{position:relative;display:block;line-height:1}
+#ovlogo{position:relative;z-index:2;font-family:Tajawal,Cairo,system-ui;font-weight:900;
+  font-size:clamp(56px,23vmin,160px);line-height:.84;letter-spacing:-.02em;color:#ffd979;
+  -webkit-text-stroke:1.2px rgba(58,36,6,.55);
+  text-shadow:0 1px 0 #fff3cf,0 3px 0 #d99a20,0 6px 0 #a9711a,0 9px 0 #7a4e10,0 12px 0 #54340a,0 16px 26px rgba(0,0,0,.72),0 0 40px rgba(255,196,80,.35)}
+#ovbrand .ovgem{position:absolute;left:50%;top:50%;width:clamp(120px,28vmin,230px);height:clamp(120px,28vmin,230px);margin:0;
+  transform:translate(-50%,-68%) rotate(-8deg);z-index:1;opacity:.95;
+  filter:drop-shadow(0 10px 20px rgba(0,0,0,.55))}
+#ov #ovtag{display:inline-block;margin-top:.5em;font-family:Cairo,system-ui;font-weight:800;font-size:clamp(12px,3.1vmin,20px);
+  letter-spacing:.2em;color:#eaf3f9;background:none;border:0;padding:0;
+  text-shadow:0 2px 10px rgba(0,0,0,.95),0 0 26px rgba(0,0,0,.8)}
+#ovpress{position:absolute;left:0;right:0;bottom:15%;text-align:center;font:800 clamp(13px,3vmin,20px) Cairo,system-ui;
+  color:#fff;letter-spacing:.16em;text-shadow:0 2px 12px rgba(0,0,0,.95);opacity:0;pointer-events:none}
+#ov.intro #ovpress{opacity:1;animation:pressPulse 2.1s ease-in-out infinite}
+#ov.menu #ovpress{opacity:0;animation:none}
+@keyframes pressPulse{0%,100%{opacity:.5}50%{opacity:1}}
+#ov.intro .ovlogowrap{animation:logoLand .95s cubic-bezier(.16,.9,.2,1) both}
+#ov.intro #ovbrand .ovgem{animation:gemSpin 1.15s cubic-bezier(.2,.9,.2,1) .15s both, gemGlow 5s ease-in-out 1.4s infinite}
+#ov.menu #ovbrand .ovgem{animation:gemGlow 5s ease-in-out infinite}
+@keyframes logoLand{0%{opacity:0;transform:translateY(-28px) scale(1.16)}70%{opacity:1;transform:translateY(0) scale(.985)}100%{opacity:1;transform:none}}
+@keyframes gemSpin{0%{opacity:0;transform:translate(-50%,-68%) rotate(-62deg) scale(.4)}100%{opacity:.95;transform:translate(-50%,-68%) rotate(-8deg) scale(1)}}
+@keyframes gemGlow{0%,100%{filter:drop-shadow(0 10px 20px rgba(0,0,0,.55))}50%{filter:drop-shadow(0 10px 26px rgba(255,205,110,.8))}}
+#ov.intro #ovtag{animation:tagIn .7s ease .55s both}
+#ovmenu::before{content:"";position:absolute;left:-10%;right:-55%;top:-18px;bottom:-16px;z-index:-1;pointer-events:none;
+  background:linear-gradient(90deg,rgba(3,6,9,.78) 0%,rgba(3,6,9,.45) 55%,rgba(3,6,9,0) 100%)}
+#ovmenu{position:absolute;left:3.4%;bottom:8%;top:auto;right:auto;transform:none;display:flex;flex-direction:column;
+  gap:1px;align-items:flex-start;padding:0;opacity:0;pointer-events:none;transition:opacity .5s ease}
+#ov.menu #ovmenu{opacity:1;pointer-events:auto}
+#ovmenu .mbtn{position:relative;width:auto;padding:6px 8px 6px 26px;border:0;border-radius:0;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;
+  color:rgba(233,241,247,.7);font:700 clamp(13px,3vmin,19px) Cairo,system-ui;letter-spacing:.04em;
+  text-shadow:0 2px 10px rgba(0,0,0,.95);transition:color .18s ease,transform .18s ease}
+#ovmenu .mbtn.primary,#ovmenu .mbtn.primary:not(.sel){background:none;color:rgba(233,241,247,.7);border:0;box-shadow:none}
+#ovmenu .mbtn.sel{background:none;box-shadow:none;border:0;color:#fff;transform:translateX(-2px)}
+#ovmenu .mbtn.sel::before{content:"";position:absolute;left:3px;top:50%;width:10px;height:10px;margin-top:-5px;
+  background:linear-gradient(180deg,#fff2c8,#e0a52a);transform:rotate(45deg);
+  box-shadow:0 0 14px rgba(255,205,110,.95),0 0 3px rgba(255,255,255,.9)}
+#ovmenu .mbtn::after{content:"";position:absolute;left:26px;right:8px;bottom:1px;height:1px;
+  background:linear-gradient(90deg,rgba(240,180,41,.7),rgba(240,180,41,0));opacity:0;transition:opacity .2s ease}
+#ovmenu .mbtn.sel::after{opacity:1}
+#ovmute{left:auto;right:14px;top:auto;bottom:34px}
+#ov.intro #ovbar,#ov.menu #ovbar{opacity:0;transition:opacity .35s ease}
 </style>
 <script type="module" src="flat.js"></script>
 <script type="module" src="street.js"></script>
