@@ -3045,10 +3045,10 @@ function buildMemorialWall() {
     const tex = new THREE.CanvasTexture(memCanvas(1024, 1024));
     tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
     const m = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 7.2), new THREE.MeshBasicMaterial({ map: tex }));
-    m.position.set(18, 3.6, 21.5); m.rotation.y = Math.PI;
+    m.position.set(26, 3.74, -18.6); m.rotation.y = 0;
     scene.add(m);
     // ما ينفعش يعدّي من الحيط
-    try { COLLIDERS.push({ x: 18, z: 21.5, hw: 3.6, hd: 0.3 }); } catch (e) {}
+    try { COLLIDERS.push({ x: 26, z: -18.6, hw: 3.6, hd: 0.3 }); } catch (e) {}
     window.__memWall = m;
   } catch (e) { console.warn('[mem] wall ' + (e && e.message)); }
 }
@@ -4387,6 +4387,19 @@ function wpTick() {
   const rel = Math.atan2(f.x * dz - f.z * dx, f.x * dx + f.z * dz);
   const w = window.innerWidth, h = window.innerHeight;
   const R = Math.min(w, h) * 0.33;
+  // اللوحة التذكارية: البلّونة بتقعد على كلامها، فبنخفيها وهو قريب أو هي في الكادر
+  {
+    const MW = window.__memWall;
+    if (MW) {
+      const mwd = Math.hypot(p.position.x - MW.position.x, p.position.z - MW.position.z);
+      let hide = mwd < 30;
+      if (!hide) {
+        const v = MW.position.clone().project(cam);
+        hide = (v.z < 1 && Math.abs(v.x) < 1.15 && Math.abs(v.y) < 1.15);
+      }
+      if (hide) { wp.arrowEl.style.display = 'none'; return; }
+    }
+  }
   wp.arrowEl.style.display = 'flex';
   wp.arrowEl.style.left = (w / 2 + Math.sin(rel) * R).toFixed(1) + 'px';
   wp.arrowEl.style.top = (h / 2 - Math.cos(rel) * R).toFixed(1) + 'px';
