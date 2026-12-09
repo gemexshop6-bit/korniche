@@ -311,7 +311,6 @@
     flatDoor.rotation.y += (want2 - flatDoor.rotation.y) * Math.min(1, dt * 5);
   };
   window.__noCollide = (p) => inStair(p) || inFlat(p);
-  window.__zCap = (p) => (p.x > -72.7 && p.x < -60.4) ? 34 : 18;
   window.__flatZone = (v) => { zoneState = v; window.__camMin = v ? 0.78 : 0.25; street.visible = !v; merged.visible = v; gameObjs.forEach(o => { o.visible = !v; }); };
 
   // ===== الشقة الحقيقية: flat-two-room.glb =====
