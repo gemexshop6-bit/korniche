@@ -3045,8 +3045,10 @@ function buildMemorialWall() {
     const tex = new THREE.CanvasTexture(memCanvas(1024, 1024));
     tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
     const m = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 7.2), new THREE.MeshBasicMaterial({ map: tex }));
-    m.position.set(18, 4.2, 21.5); m.rotation.y = Math.PI;
+    m.position.set(18, 3.6, 21.5); m.rotation.y = Math.PI;
     scene.add(m);
+    // ما ينفعش يعدّي من الحيط
+    try { COLLIDERS.push({ x: 18, z: 21.5, hw: 3.6, hd: 0.3 }); } catch (e) {}
     window.__memWall = m;
   } catch (e) { console.warn('[mem] wall ' + (e && e.message)); }
 }
