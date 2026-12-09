@@ -2721,6 +2721,29 @@ window.__player = player;
 window.__camAt = (x, y, z, tx, ty, tz) => { window.__camLock = true; cam.position.set(x, y, z); cam.lookAt(tx, ty, tz); camPos.copy(cam.position); camLook.set(tx, ty, tz); renderer.render(scene, cam); return cam.position.toArray().map(v => +v.toFixed(2)); };
 window.__renderer = renderer; window.__scene = scene; window.__cam = cam;
 window.__camFree = () => { window.__camLock = false; };
+// لقطة نظيفة من غير واجهة: بترجّع صورة من الكانفس نفسه (مش من هارنس المتصفح)
+window.__snap = function (w, h, q, hideHud) {
+  const cv = renderer.domElement;
+  const oldW = cv.width, oldH = cv.height, oldAsp = cam.aspect;
+  const hid = [];
+  if (hideHud !== false) {
+    for (const el of Array.from(document.body.children)) {
+      if (el === cv || el.tagName === 'SCRIPT') continue;
+      if (el.style && el.style.display !== 'none') { hid.push([el, el.style.display]); el.style.display = 'none'; }
+    }
+  }
+  const W2 = w || oldW, H2 = h || oldH;
+  renderer.setPixelRatio(1);
+  renderer.setSize(W2, H2, false);
+  cam.aspect = W2 / H2; cam.updateProjectionMatrix();
+  renderer.render(scene, cam);
+  const url = cv.toDataURL('image/jpeg', q || 0.92);
+  for (const [el, d] of hid) el.style.display = d;
+  renderer.setSize(oldW, oldH, false);
+  cam.aspect = oldAsp; cam.updateProjectionMatrix();
+  renderer.render(scene, cam);
+  return url;
+};
 window.__camPull = () => +camPull.toFixed(2);
 window.__blk = () => camBlockers.length;
 window.__addBlk = (objs) => { for (const o of objs) camBlockers.push(o); return camBlockers.length; };
@@ -5661,14 +5684,21 @@ function copMake(x, z, rotY) {
   const g = src ? src.scene : cloneSkinned(POL.rec.scene);
   const bones = {}, rest = {};
   g.traverse((o) => { if (o.isBone && COP_BONES.includes(o.name)) { bones[o.name] = o; rest[o.name] = o.quaternion.clone(); } });
-  let box = new THREE.Box3().setFromObject(g);
-  const size = new THREE.Vector3(); box.getSize(size);
-  const k = 1.82 / (size.y || 1);
-  g.scale.multiplyScalar(k);
+  // المقاس من عضم الهيكل نفسه (الـ bbox بتاع الـ skinned mesh بيكدب)
+  g.position.set(x, 0, z); g.rotation.y = rotY;
+  g.scale.setScalar(1); g.updateMatrixWorld(true);
+  const boneSpan = () => {
+    let lo = 1e9, hi = -1e9;
+    g.traverse((o) => { if (!o.isBone) return; const p = new THREE.Vector3().setFromMatrixPosition(o.matrixWorld); if (p.y < lo) lo = p.y; if (p.y > hi) hi = p.y; });
+    return { lo, hi, h: hi - lo };
+  };
+  const sp = boneSpan();
+  const k = sp.h > 0.001 ? 1.72 / sp.h : 1;      // 1.72 عضم، يعني طول كلي حوالي 1.82
+  g.scale.setScalar(k);
   g.updateMatrixWorld(true);
-  box = new THREE.Box3().setFromObject(g);
-  g.position.set(x, 0.32 - box.min.y, z);
-  g.rotation.y = rotY;
+  const sp2 = boneSpan();
+  g.position.y = 0.32 - sp2.lo - 0.07;                   // الرجلين على الأرض
+  g.updateMatrixWorld(true);
   g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
   scene.add(g);
   return { g, bones, rest, phase: 0 };
@@ -5681,8 +5711,16 @@ function copPose(c, dt, moving) {
   const set = (n, ang) => { const b = c.bones[n]; if (!b) return; q.setFromAxisAngle(AXIS_X, ang); b.quaternion.copy(c.rest[n]).multiply(q); };
   set('UpperLegL', s * amp); set('UpperLegR', cc * amp);
   set('LowerLegL', Math.max(0, -s) * amp * 1.6); set('LowerLegR', Math.max(0, -cc) * amp * 1.6);
-  set('UpperArmL', cc * amp * 0.85); set('UpperArmR', s * amp * 0.85);
-  set('LowerArmL', -Math.max(0, cc) * amp * 0.55); set('LowerArmR', -Math.max(0, s) * amp * 0.55);
+  // الإيدين لتحت في الوضع العادي (الموديل جاي T-pose)
+  const AXZ = new THREE.Vector3(0, 0, 1);
+  const arm = (n, swing, base) => {
+    const b = c.bones[n]; if (!b) return;
+    const qz = new THREE.Quaternion().setFromAxisAngle(AXZ, base);
+    const qx = new THREE.Quaternion().setFromAxisAngle(AXIS_X, swing);
+    b.quaternion.copy(c.rest[n]).multiply(qz).multiply(qx);
+  };
+  set('UpperArmL', -1.30 + cc * amp * 0.7); set('UpperArmR', 1.30 + s * amp * 0.7);
+  set('LowerArmL', -Math.max(0, cc) * amp * 0.5 - 0.25); set('LowerArmR', -Math.max(0, s) * amp * 0.5 - 0.25);
 }
 
 function polHud() {
