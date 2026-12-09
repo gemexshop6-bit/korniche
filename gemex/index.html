@@ -5366,8 +5366,11 @@ function instancedFromModel(tpl, mats, parent, bake) {
   }
   return out;
 }
+let railBuilt = false, railBuilding = null;
 async function buildRail() {
-  try {
+  if (railBuilt) return;
+  if (railBuilding) return railBuilding;
+  railBuilding = (async () => { try {
     const [trackGlb, platGlb, canGlb, shelGlb, benchGlb, tramGlb, vendGlb] = await Promise.all([
       gltfLoader.loadAsync('assets/rail/track.glb'),
       gltfLoader.loadAsync('assets/rail/platform.glb'),
@@ -5440,7 +5443,11 @@ async function buildRail() {
     TRAM.len = Math.max(btr2.x, btr2.z);
     window.__TRAM = TRAM; window.__RAIL = { RAIL_Z, RAIL_X0, RAIL_X1, STATIONS };
     console.log('[rail] tram len ' + TRAM.len.toFixed(1) + ' stations ' + STATIONS.map(s=>s.x).join(','));
+    railBuilt = true;
   } catch (e) { console.warn('[rail] failed: ' + (e && e.message)); }
+  finally { railBuilding = null; }
+  })();
+  return railBuilding;
 }
 
 // ------------------------------------------------------------------ نظام التذاكر والركوب
