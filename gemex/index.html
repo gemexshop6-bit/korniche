@@ -2987,6 +2987,7 @@ function tick() {
   try { gmTick(_dt); } catch (e) {}
   try { wpTick(); } catch (e) { if (!window.__wpErr) { window.__wpErr = String(e && (e.message || e)); console.warn('wp', window.__wpErr); } }
   try { lazyTick(); } catch (e) {}
+  try { skyTick(_dt); } catch (e) { if (!window.__skyErr) { window.__skyErr = String(e && (e.stack || e.message)); console.warn('sky', window.__skyErr); } }
   try { clubTick(_dt); } catch (e) { if (!window.__clubErr) { window.__clubErr = String(e && (e.stack || e.message) || e); console.warn('club', window.__clubErr); } }
   const _tjs1 = performance.now();
   const now = _tjs1;
@@ -3007,6 +3008,7 @@ function tick() {
   }
   const _tr0 = performance.now();
   try {
+    if (window.__camPin) { const c = window.__camPin; cam.position.set(c.p[0], c.p[1], c.p[2]); cam.lookAt(c.l[0], c.l[1], c.l[2]); }
     renderer.render(scene, cam);
     if (window.__benchArmed) {
       const _tr1 = performance.now();
@@ -3755,6 +3757,7 @@ function gmObjective(text) {
   if (box) box.textContent = text;
 }
 function gmStart(m) {
+  try { if (window.__skyArm) window.__skyArm(); } catch (e) {}
   GM.active = m; GM.line = 0;
   gmShow(m.lines[0].who, m.lines[0].text);
 }
@@ -3993,6 +3996,216 @@ try {
 } catch (e) { console.warn('workshop', e); }
 window.__WSHOP = WSHOP;
 
+
+// ================= فلسطين حرة — هليكوبتر بلافتة + نار + لافتة في الشارع =================
+const SKY = {
+  group: new THREE.Group(), bursts: [], phase: 'idle', sign: null, heli: null,
+  heliOn: false, heliX: -320, heliNext: 0, passes: 0, lastBannerTex: null
+};
+// نص واحد بنستخدمه في اللافتة والبانر — نفس خط ولافتات الشارع، والقافية بتشكّل العربي لوحدها
+function skyTextCanvas(text, px, weight, board) {
+  const c = document.createElement('canvas');
+  c.width = 2048; c.height = 512;
+  const g = c.getContext('2d');
+  const isBan = board === 'banner';
+  if (board) {
+    g.fillStyle = isBan ? '#f4efe2' : '#122029';
+    g.fillRect(0, 0, c.width, c.height);
+    if (isBan) { g.strokeStyle = '#0e3b2c'; g.lineWidth = 14; g.strokeRect(14, 14, c.width - 28, c.height - 28); }
+  }
+  g.direction = 'rtl';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = (weight || 900) + ' ' + (px || 300) + 'px Cairo, Tajawal, Tahoma, sans-serif';
+  if (!board) {
+    g.shadowColor = 'rgba(20,34,48,0.9)'; g.shadowBlur = 26; g.shadowOffsetY = 7;
+    g.fillStyle = 'rgba(30,48,64,0.9)';
+    for (let i = 0; i < 3; i++) g.fillText(text, 1024, 262);
+    g.shadowOffsetY = 0;
+    g.shadowColor = 'rgba(255,255,255,0.98)'; g.shadowBlur = 16;
+  }
+  g.fillStyle = isBan ? '#0e3b2c' : (board ? '#ffe9a8' : '#ffffff');
+  for (let i = 0; i < 4; i++) g.fillText(text, 1024, 262);
+  g.shadowBlur = 0;
+  return c;
+}
+function skySign() {
+  if (SKY.sign) return SKY.sign;
+  const g = new THREE.Group();
+  const cv = skyTextCanvas('فلسطين حرة', 210, 900, true);
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+  const board = new THREE.Mesh(new THREE.BoxGeometry(13, 3.4, 0.3),
+    new THREE.MeshStandardMaterial({ color: 0x14202a, roughness: 0.7, metalness: 0.1 }));
+  board.position.y = 6.2; board.castShadow = true; g.add(board);
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(12.6, 3.15),
+    new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
+  face.position.set(0, 6.2, -0.17);
+  face.rotation.y = Math.PI;     // وش اللافتة ناحية الشارع، وإلا الكلام يطلع معكوس
+  g.add(face);
+  const back = face.clone(); back.position.z = 0.17; back.rotation.y = 0; g.add(back);
+  const legMat = new THREE.MeshStandardMaterial({ color: 0x3a3f45, roughness: 0.6, metalness: 0.5 });
+  [-5.4, 5.4].forEach((x) => {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.42, 4.6, 0.42), legMat);
+    leg.position.set(x, 2.3, 0); leg.castShadow = true; g.add(leg);
+  });
+  g.position.set(-74, 0, 17);
+  scene.add(g);
+  COLLIDERS.push({ x: -79.4, z: 17, r: 0.5 }, { x: -68.6, z: 17, r: 0.5 });
+  SKY.sign = g;
+  return g;
+}
+function skyHeli() {
+  if (SKY.heli) return SKY.heli;
+  const g = new THREE.Group();
+  const body = new THREE.MeshStandardMaterial({ color: 0x2a3038, roughness: 0.45, metalness: 0.55 });
+  const glass = new THREE.MeshStandardMaterial({ color: 0x8fb6c9, roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.75 });
+  const hull = new THREE.Mesh(new THREE.SphereGeometry(1.9, 18, 12), body);
+  hull.scale.set(1.5, 1.0, 1.0); hull.castShadow = true; g.add(hull);
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(1.25, 16, 10), glass);
+  nose.scale.set(1.15, 0.85, 0.9); nose.position.set(2.1, 0.1, 0); g.add(nose);
+  const boom = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.16, 6.4, 10), body);
+  boom.rotation.z = Math.PI / 2; boom.position.set(-5.0, 0.35, 0); boom.castShadow = true; g.add(boom);
+  const fin = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.5, 0.16), body);
+  fin.position.set(-7.9, 0.9, 0); g.add(fin);
+  const skidMat = new THREE.MeshStandardMaterial({ color: 0x1b1f24, roughness: 0.7, metalness: 0.3 });
+  [-1.0, 1.0].forEach((z) => {
+    const s = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 4.6, 8), skidMat);
+    s.rotation.z = Math.PI / 2; s.position.set(0.2, -2.0, z); g.add(s);
+    [-1.4, 1.4].forEach((x) => {
+      const st = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.0, 0.12), skidMat);
+      st.position.set(x, -1.5, z); g.add(st);
+    });
+  });
+  const rotorMat = new THREE.MeshStandardMaterial({ color: 0x14171b, roughness: 0.6, metalness: 0.3, transparent: true, opacity: 0.55 });
+  const rotor = new THREE.Mesh(new THREE.CylinderGeometry(6.2, 6.2, 0.06, 24), rotorMat);
+  rotor.position.set(0, 2.15, 0); g.add(rotor);
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.9, 8), body);
+  mast.position.set(0, 1.7, 0); g.add(mast);
+  const trotor = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 0.05, 16), rotorMat);
+  trotor.rotation.x = Math.PI / 2; trotor.position.set(-7.9, 0.95, 0.2); g.add(trotor);
+  // البانر اللي بتسحبه
+  const cv = skyTextCanvas('فلسطين حرة', 250, 900, 'banner');
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+  SKY.lastBannerTex = tex;
+  const ban = new THREE.Mesh(new THREE.PlaneGeometry(20, 5),
+    new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
+  ban.position.set(-19.5, -1.0, 0);
+  ban.rotation.order = 'YXZ';
+  ban.rotation.y = Math.PI;    // وش البانر ناحية الشارع، مش ضهره
+  ban.rotation.x = 0.8;        // ومائل لتحت شوية عشان يتقري من الأرض
+  g.add(ban);
+  const ropeMat = new THREE.MeshBasicMaterial({ color: 0x9aa4ae });
+  [-7.6, 7.6].forEach((bx) => {
+    const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 9.2, 6), ropeMat);
+    rope.rotation.z = Math.PI / 2; rope.position.set(-9.4, 0.4, 0); g.add(rope);
+    const drop = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.6, 6), ropeMat);
+    drop.position.set(-5.6 + bx * 0.0, 0.2, 0); drop.position.x = -5.6; drop.position.y = 1.0; g.add(drop);
+  });
+  g.visible = false;
+  scene.add(g);
+  SKY.heli = g; SKY.rotor = rotor; SKY.trotor = trotor; SKY.banner = ban;
+  return g;
+}
+function skySparkTex() {
+  if (SKY.spark) return SKY.spark;
+  const c = document.createElement('canvas'); c.width = 64; c.height = 64;
+  const g = c.getContext('2d');
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,1)');
+  gr.addColorStop(0.35, 'rgba(255,255,255,0.75)');
+  gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  SKY.spark = t;
+  return t;
+}
+function skyFirework(x, y, z, color) {
+  const n = 170;
+  const pos = new Float32Array(n * 3), vel = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const th = Math.random() * 6.2832, ph = Math.acos(2 * Math.random() - 1);
+    const sp = 9 + Math.random() * 13;
+    vel[i * 3] = Math.sin(ph) * Math.cos(th) * sp;
+    vel[i * 3 + 1] = Math.cos(ph) * sp;
+    vel[i * 3 + 2] = Math.sin(ph) * Math.sin(th) * sp;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const mat = new THREE.PointsMaterial({
+    color, size: 1.7, map: skySparkTex(), transparent: true, opacity: 1, depthWrite: false,
+    blending: THREE.AdditiveBlending, sizeAttenuation: true, fog: false, alphaTest: 0.02
+  });
+  const pts = new THREE.Points(geo, mat);
+  pts.position.set(x, y, z);
+  scene.add(pts);
+  SKY.bursts.push({ pts, vel, life: 0, max: 2.8 });
+}
+function skyArm() {
+  if (SKY.phase !== 'idle') return;
+  SKY.phase = 'run';
+  skySign();
+  SKY.heliNext = performance.now() + 2500;   // أول مرة بعد ما التحكم يرجع بشوية
+  window.__skyArmed = true;
+}
+function skyPassStart() {
+  SKY.heliOn = true; SKY.heliX = -320; SKY.passes++;
+  for (let i = 0; i < 4; i++) {
+    setTimeout(() => {
+      if (!SKY.heliOn && SKY.passes > 1) return;
+      skyFirework(-40 + Math.random() * 160, 42 + Math.random() * 14, 26 + (Math.random() * 30 - 15),
+        [0xffd27a, 0xffffff, 0x8ef0c0, 0xffb4c8][i % 4]);
+    }, 400 + i * 700);
+  }
+}
+function skyTick(dt) {
+  if (!window.__skyReady || SKY.phase === 'idle') return;
+  const now = performance.now();
+  for (let i = SKY.bursts.length - 1; i >= 0; i--) {
+    const b = SKY.bursts[i];
+    b.life += dt;
+    const p = b.pts.geometry.attributes.position.array;
+    for (let j = 0; j < p.length; j += 3) {
+      p[j] += b.vel[j] * dt;
+      p[j + 1] += b.vel[j + 1] * dt;
+      p[j + 2] += b.vel[j + 2] * dt;
+      b.vel[j + 1] -= 7.5 * dt;
+      b.vel[j] *= 0.985; b.vel[j + 2] *= 0.985;
+    }
+    b.pts.geometry.attributes.position.needsUpdate = true;
+    b.pts.material.opacity = Math.max(0, 1 - b.life / b.max);
+    if (b.life >= b.max) {
+      scene.remove(b.pts); b.pts.geometry.dispose(); b.pts.material.dispose();
+      SKY.bursts.splice(i, 1);
+    }
+  }
+  if (!SKY.heliOn) {
+    if (SKY.heliNext && now >= SKY.heliNext) { SKY.heliNext = 0; skyPassStart(); }
+    return;
+  }
+  const h = skyHeli();
+  h.visible = true;
+  SKY.heliX += 26 * dt;
+  h.position.set(SKY.heliX, 56 + Math.sin(now / 3000) * 1.2, 26);
+  if (SKY.rotor) SKY.rotor.rotation.y += dt * 26;
+  if (SKY.trotor) SKY.trotor.rotation.x += dt * 30;
+  if (SKY.banner) SKY.banner.rotation.z = Math.sin(now / 420) * 0.05;
+  if (SKY.heliX > 320) {
+    SKY.heliOn = false;
+    h.visible = false;
+    SKY.heliNext = now + 150000;    // بتعدي تاني بعد دقيقتين ونص
+  }
+}
+window.__sky = () => ({
+  phase: SKY.phase, heli: !!(SKY.heli && SKY.heli.visible), heliX: Math.round(SKY.heliX),
+  passes: SKY.passes, nextPassInMs: SKY.heliNext ? Math.max(0, Math.round(SKY.heliNext - performance.now())) : 0,
+  sign: !!SKY.sign, bursts: SKY.bursts.length,
+  bannerText: 'فلسطين حرة'
+});
+window.__skyArm = skyArm;
+window.__skyHeliNow = () => { SKY.phase = 'run'; skyPassStart(); };
+window.__skySign = skySign;
+window.__skyPlace = (x) => { SKY.phase = 'run'; SKY.heliOn = true; SKY.heliX = x; const h = skyHeli(); h.visible = true; h.position.set(x, 56, 26); };
+window.__skyReady = true;
 
 let gmTickT = 0;
 function gmTick(dt) {
