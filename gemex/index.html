@@ -5645,13 +5645,20 @@ setTimeout(() => { buildRail().catch((e) => console.warn('[rail] ' + (e && e.mes
 var POL = { want: 0, cops: [], arrestT: 0, jail: null, awayT: 0, rec: null, carWas: 'out', hud: null, box: null, tick: 0 };
 window.__POL = POL;
 
-gltfLoader.loadAsync('assets/civilians/rigged/modular_men_Swat.glb').then((r) => { POL.rec = r; }).catch(() => {});
+// بنحمّل الموديل كذا نسخة مستقلة (نسخة لكل شرطي) عشان الهيكل العظمي يبقى مستقل
+POL.pool = [];
+Promise.all([
+  gltfLoader.loadAsync('assets/civilians/rigged/modular_men_Swat.glb').catch(() => null),
+  gltfLoader.loadAsync('assets/civilians/rigged/modular_men_Swat.glb').catch(() => null),
+  gltfLoader.loadAsync('assets/civilians/rigged/modular_men_Swat.glb').catch(() => null)
+]).then((arr) => { POL.pool = arr.filter(Boolean); POL.rec = POL.pool[0] || null; }).catch(() => {});
 
 const COP_BONES = ['Hips', 'UpperLegL', 'UpperLegR', 'LowerLegL', 'LowerLegR', 'UpperArmL', 'UpperArmR', 'LowerArmL', 'LowerArmR', 'Abdomen'];
 
 function copMake(x, z, rotY) {
   if (!POL.rec) return null;
-  const g = cloneSkinned(POL.rec.scene);
+  const src = (POL.pool && POL.pool.length) ? POL.pool.shift() : null;
+  const g = src ? src.scene : cloneSkinned(POL.rec.scene);
   const bones = {}, rest = {};
   g.traverse((o) => { if (o.isBone && COP_BONES.includes(o.name)) { bones[o.name] = o; rest[o.name] = o.quaternion.clone(); } });
   let box = new THREE.Box3().setFromObject(g);
@@ -5662,7 +5669,7 @@ function copMake(x, z, rotY) {
   box = new THREE.Box3().setFromObject(g);
   g.position.set(x, 0.32 - box.min.y, z);
   g.rotation.y = rotY;
-  g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
   scene.add(g);
   return { g, bones, rest, phase: 0 };
 }
