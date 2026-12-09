@@ -2717,6 +2717,7 @@ updateCamera();
 window.__camRef = cam;
 window.__player = player;
 window.__camAt = (x, y, z, tx, ty, tz) => { window.__camLock = true; cam.position.set(x, y, z); cam.lookAt(tx, ty, tz); camPos.copy(cam.position); camLook.set(tx, ty, tz); renderer.render(scene, cam); return cam.position.toArray().map(v => +v.toFixed(2)); };
+window.__renderer = renderer; window.__scene = scene; window.__cam = cam;
 window.__camFree = () => { window.__camLock = false; };
 window.__camPull = () => +camPull.toFixed(2);
 window.__blk = () => camBlockers.length;
@@ -5452,6 +5453,8 @@ function tkToast(msg) {
 function moneySync() {
   const m = document.getElementById('phMoney');
   if (m) m.textContent = '💰 ' + (GM.money || 0);
+  const bar = document.getElementById('gmTop');
+  if (bar) { const sp = bar.querySelectorAll('span'); if (sp.length) sp[sp.length - 1].textContent = GM.money ? ('💰 ' + GM.money) : ''; }
   const top = document.getElementById('gmTop');
   if (top && GM.mode === 'line') top.innerHTML = '<span>' + (GM.who || '') + '</span><span style="opacity:.75">' + (GM.money ? ('💰 ' + GM.money) : '') + '</span>';
 }
