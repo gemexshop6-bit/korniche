@@ -1645,7 +1645,7 @@ async function buildCarTemplate(name) {
   let gltf = null;
   try { gltf = await gltfLoader.loadAsync(spec.file); } catch (e) { console.warn('car failed: ' + name); return null; }
   const root = gltf.scene;
-  const paint = carPaint(spec.paint);
+  const paint = carPaint(spec.paint); paint.userData.isPaint = true;
   root.traverse((n) => {
     if (!n.isMesh) return;
     const m0 = Array.isArray(n.material) ? n.material[0] : n.material;
@@ -1714,6 +1714,7 @@ const carPlacements = {
 };
 // كل عربية واقفة تبقى جسم صلب، مفيش مرور من جواها
 for (const nm of Object.keys(carPlacements)) for (const pl of carPlacements[nm]) COLLIDERS.push({ x: pl[0], z: pl[1], hw: 2.35, hd: 0.98 });
+const CAR_COLS = [0x1b2430, 0x8d2230, 0xe9e7e2, 0x2c4a70, 0x6f6a63, 0x3f444a, 0xa8b0b6, 0x6b2f4a];
 const carInstances = [];
 for (const nm of Object.keys(carPlacements)) {
   const t = carTemplates[nm];
@@ -1721,14 +1722,23 @@ for (const nm of Object.keys(carPlacements)) {
   const list = carPlacements[nm];
   const q = new THREE.Quaternion(), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), m4 = new THREE.Matrix4();
   for (const p of t.parts) {
-    const im = new THREE.InstancedMesh(p.geom, p.mat, list.length);
+    // الهيكل بس بياخد لون مختلف لكل عربية، عشان الشارع مايبقاش كله بنفس اللون
+    const isPaint = p.mat && p.mat.userData && p.mat.userData.isPaint && nm !== 'taxi';
+    let mat = p.mat;
+    if (isPaint) {
+      if (!t._instPaint) { t._instPaint = p.mat.clone(); t._instPaint.color.setHex(0xffffff); }
+      mat = t._instPaint;
+    }
+    const im = new THREE.InstancedMesh(p.geom, mat, list.length);
     im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false;
     list.forEach((pl, i) => {
       q.setFromEuler(new THREE.Euler(0, pl[2], 0));
       v.set(pl[0], 0.25, pl[1]);
       m4.compose(v, q, one);
       im.setMatrixAt(i, m4);
+      if (isPaint) im.setColorAt(i, new THREE.Color(CAR_COLS[Math.abs(Math.round(pl[0] * 3 + pl[1] * 7)) % CAR_COLS.length]));
     });
+    if (isPaint && im.instanceColor) im.instanceColor.needsUpdate = true;
     im.instanceMatrix.needsUpdate = true;
     scene.add(im);
     carInstances.push(im);
