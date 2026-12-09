@@ -181,6 +181,8 @@ import * as THREE from 'three';
 import { RGBELoader } from './vendor/loaders/RGBELoader.js';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
 import { DRACOLoader } from './vendor/loaders/DRACOLoader.js';
+import { KTX2Loader } from './vendor/loaders/KTX2Loader.js';
+import { MeshoptDecoder } from './vendor/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from './vendor/utils/SkeletonUtils.js';
 import * as SkeletonUtils from './vendor/utils/SkeletonUtils.js';
 import { mergeGeometries } from './vendor/utils/BufferGeometryUtils.js';
@@ -330,6 +332,8 @@ const load = (file, srgb, repeat) => {
 
 const gltfLoader = new GLTFLoader(LOADMGR);
 { const _dl = new DRACOLoader(); _dl.setDecoderPath('vendor/draco/gltf/'); gltfLoader.setDRACOLoader(_dl); }
+{ gltfLoader.setMeshoptDecoder(MeshoptDecoder); }
+{ const _k = new KTX2Loader(); _k.setTranscoderPath('vendor/basis/'); _k.detectSupport(renderer); gltfLoader.setKTX2Loader(_k); }
 window.__stage('بحمّل إضاءة السماء…');
 // كل الخامات والسماء تتحمّل مع بعض: طلبات متوازية بدل ست مجموعات ورا بعض
 const _hdrP = new Promise((res) => new RGBELoader(LOADMGR).load('assets/realistic/hdri/sky.hdr', (t) => { t.mapping = THREE.EquirectangularReflectionMapping; res(t); }, undefined, () => res(null)));
@@ -4056,45 +4060,46 @@ function skySign() {
 function skyHeli() {
   if (SKY.heli) return SKY.heli;
   const g = new THREE.Group();
+  const primG = new THREE.Group(); g.add(primG);
   const shell = new THREE.MeshStandardMaterial({ color: 0x66757f, roughness: 0.55, metalness: 0.35, emissive: 0x28323a, emissiveIntensity: 1 });
   const belly = new THREE.MeshStandardMaterial({ color: 0x9aa8b3, roughness: 0.6, metalness: 0.2, emissive: 0x333d46, emissiveIntensity: 1 });
   const dark = new THREE.MeshStandardMaterial({ color: 0x252b31, roughness: 0.7, metalness: 0.4, emissive: 0x161c21, emissiveIntensity: 1 });
   const glass = new THREE.MeshStandardMaterial({ color: 0x9fd0e8, roughness: 0.08, metalness: 0.1, emissive: 0x22414f, emissiveIntensity: 1, transparent: true, opacity: 0.88 });
   // البدن: بيضة كبيرة، وضهرها فاتح من تحت عشان تبان من الشارع
   const body = new THREE.Mesh(new THREE.SphereGeometry(2.3, 20, 14), shell);
-  body.scale.set(1.55, 1.05, 1.0); body.castShadow = true; g.add(body);
+  body.scale.set(1.55, 1.05, 1.0); body.castShadow = true; primG.add(body);
   const bel = new THREE.Mesh(new THREE.SphereGeometry(2.28, 20, 12), belly);
-  bel.scale.set(1.5, 0.6, 0.98); bel.position.y = -0.66; g.add(bel);
+  bel.scale.set(1.5, 0.6, 0.98); bel.position.y = -0.66; primG.add(bel);
   const nose = new THREE.Mesh(new THREE.SphereGeometry(1.35, 18, 12), glass);
-  nose.scale.set(1.1, 0.9, 0.92); nose.position.set(2.55, 0.15, 0); g.add(nose);
+  nose.scale.set(1.1, 0.9, 0.92); nose.position.set(2.55, 0.15, 0); primG.add(nose);
   const chin = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.5, 1.3), dark);
-  chin.position.set(2.4, -1.2, 0); g.add(chin);
+  chin.position.set(2.4, -1.2, 0); primG.add(chin);
   // ذيل: عمود طويل رفيع + دفة + روتور الذيل
   const boom = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.19, 6.8, 12), shell);
-  boom.rotation.z = Math.PI / 2; boom.position.set(-5.3, 0.45, 0); boom.castShadow = true; g.add(boom);
+  boom.rotation.z = Math.PI / 2; boom.position.set(-5.3, 0.45, 0); boom.castShadow = true; primG.add(boom);
   const fin = new THREE.Mesh(new THREE.BoxGeometry(1.15, 2.0, 0.2), shell);
-  fin.position.set(-8.6, 1.25, 0); g.add(fin);
+  fin.position.set(-8.6, 1.25, 0); primG.add(fin);
   const stab = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.14, 2.7), shell);
-  stab.position.set(-7.3, 0.45, 0); g.add(stab);
+  stab.position.set(-7.3, 0.45, 0); primG.add(stab);
   const trotor = new THREE.Group();
   const tb1 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.7, 0.3), dark);
   const tb2 = tb1.clone(); tb2.rotation.z = Math.PI / 2;
   trotor.add(tb1, tb2);
-  trotor.position.set(-8.6, 1.3, 0.42); g.add(trotor);
+  trotor.position.set(-8.6, 1.3, 0.42); primG.add(trotor);
   // كراسي الهبوط
   [-1.35, 1.35].forEach((z) => {
     const skid = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 5.4, 8), dark);
-    skid.rotation.z = Math.PI / 2; skid.position.set(0.1, -2.55, z); g.add(skid);
+    skid.rotation.z = Math.PI / 2; skid.position.set(0.1, -2.55, z); primG.add(skid);
     [-1.6, 1.6].forEach((x) => {
       const st = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 1.15, 6), dark);
-      st.position.set(x, -1.95, z); g.add(st);
+      st.position.set(x, -1.95, z); primG.add(st);
     });
   });
   // الروتور: ٤ ريش + قرص شفاف بيبان كأنه داير
   const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.42, 10), dark);
-  hub.position.set(0, 2.0, 0); g.add(hub);
+  hub.position.set(0, 2.0, 0); primG.add(hub);
   const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.9, 8), shell);
-  mast.position.set(0, 1.6, 0); g.add(mast);
+  mast.position.set(0, 1.6, 0); primG.add(mast);
   const rotor = new THREE.Group();
   for (let i = 0; i < 4; i++) {
     const bl = new THREE.Mesh(new THREE.BoxGeometry(7.4, 0.09, 0.62), dark);
@@ -4103,15 +4108,15 @@ function skyHeli() {
     arm.rotation.y = i * Math.PI / 2;
     rotor.add(arm);
   }
-  rotor.position.set(0, 2.05, 0); g.add(rotor);
+  rotor.position.set(0, 2.05, 0); primG.add(rotor);
   const disc = new THREE.Mesh(new THREE.CylinderGeometry(7.5, 7.5, 0.03, 32),
     new THREE.MeshBasicMaterial({ color: 0x2b333a, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide }));
-  disc.position.set(0, 2.06, 0); g.add(disc);
+  disc.position.set(0, 2.06, 0); primG.add(disc);
   // أنوار ملاحية
   const navL = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff3b30 }));
-  navL.position.set(-0.6, -0.5, 2.15); g.add(navL);
+  navL.position.set(-0.6, -0.5, 2.15); primG.add(navL);
   const navR = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), new THREE.MeshBasicMaterial({ color: 0x2fd06a }));
-  navR.position.set(-0.6, -0.5, -2.15); g.add(navR);
+  navR.position.set(-0.6, -0.5, -2.15); primG.add(navR);
   // البانر
   const cv = skyTextCanvas('فلسطين حرة', 250, 900, 'banner');
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
@@ -4128,14 +4133,31 @@ function skyHeli() {
   const banBack = new THREE.Mesh(banGeo, banMat);
   banBack.rotation.y = 0; banBack.position.z = -0.04;
   banWrap.add(ban); banWrap.add(banBack);
-  g.add(banWrap);
+  g.add(banWrap); banWrap.userData.keep = true;
   const ropeMat = new THREE.MeshBasicMaterial({ color: 0x9aa4ae });
   [-0.6, 0.6].forEach((rz) => {
-    const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 3.4, 6), ropeMat);
+    const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 5.4, 6), ropeMat);
     rope.rotation.z = Math.PI / 2;
-    rope.position.set(-10.1, 0.9, rz);
+    rope.position.set(-8.6, 0.9, rz);
     g.add(rope);
   });
+  // مجسم حقيقي (CC0) بدل المجسمات اللي بالكود
+  gltfLoader.load('assets/models/heli.glb', (gl) => {
+    const m = gl.scene;
+    const bb = new THREE.Box3().setFromObject(m);
+    const sz = bb.getSize(new THREE.Vector3());
+    const sc = 12 / Math.max(sz.x, sz.z, 0.001);
+    m.scale.setScalar(sc);
+    const bb2 = new THREE.Box3().setFromObject(m);
+    m.position.y -= bb2.min.y + 1.2;      // يترص على مستوى الكراسي
+    m.position.x -= (bb2.min.x + bb2.max.x) / 2;
+    m.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.frustumCulled = false; } });
+    primG.visible = false;
+    g.add(m);
+    SKY.heliModel = m;
+    SKY.rotor = m.getObjectByName('main_rotor') || SKY.rotor;
+    SKY.trotor = m.getObjectByName('tail_rotor') || SKY.trotor;
+  }, undefined, (e) => { console.warn('heli model failed: ' + ((e && (e.message || e.type)) || String(e))); });
   g.visible = false;
   scene.add(g);
   SKY.heli = g; SKY.rotor = rotor; SKY.trotor = trotor; SKY.banner = banWrap;
@@ -4273,6 +4295,7 @@ window.__skySign = skySign;
 window.__skyBurst = () => { for (let i = 0; i < 3; i++) setTimeout(() => skyFirework(-30 + i * 22, 48 + i * 5, 70, [0xffd27a, 0x7fe0a0, 0xff9ec4][i]), i * 260); };
 window.__skyPlace = (x) => { SKY.phase = 'run'; SKY.heliOn = true; SKY.heliX = x; const h = skyHeli(); h.visible = true; h.position.set(x, 70, 70); };
 window.__skyReady = true;
+window.__heliDbg = () => { const m = SKY.heliModel; if (!m) return 'no-model'; const bb = new THREE.Box3().setFromObject(m); return {min: bb.min.toArray().map(v=>+v.toFixed(2)), max: bb.max.toArray().map(v=>+v.toFixed(2)), pos: m.position.toArray().map(v=>+v.toFixed(2)), sc: +m.scale.x.toFixed(4), vis: m.visible}; };
 
 let gmTickT = 0;
 function gmTick(dt) {
