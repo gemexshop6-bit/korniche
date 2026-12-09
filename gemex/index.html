@@ -480,6 +480,7 @@ if (PROG_TOTAL > 0) {
   } catch (e) {}
 }
 // ---------------- كل تحميل له سقف زمني: مفيش حاجة توقف الإقلاع ----------------
+const RAIL_Z = 40.5, RAIL_X0 = -168, RAIL_X1 = 168, RAIL_STEP = 2.0;
 window.__bootT0 = performance.now();
 window.__bootStep = window.__bootStep || '';
 const _fbData = new Uint8Array([190, 190, 186, 255]);
@@ -5845,7 +5846,7 @@ function perfMerge() {
 window.__perfMerge = perfMerge;
 
 // ------------------------------------------------------------------ خط الترام والمحطات
-const RAIL_Z = 40.5, RAIL_X0 = -168, RAIL_X1 = 168, RAIL_STEP = 2.0;
+// (التصريح اتنقل لفوق الملف عشان مفيش TDZ قبل تعريفه)
 const STATIONS = [{ x: -110 }, { x: 110 }];
 const TRAM = { g: null, x: -110, dir: 1, spd: 0, wait: 3.0, riding: false, len: 20, half: 0 };
 function instancedFromModel(tpl, mats, parent, bake) {
