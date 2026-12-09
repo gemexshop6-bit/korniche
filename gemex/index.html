@@ -2580,6 +2580,14 @@ function updateCamera(dt = 0.016) {
     camPos.lerp(want, k);
     camLook.lerp(new THREE.Vector3(px, py, pz), Math.min(1, k * 1.6));
   }
+  // الهليكوبتر والبانر: الكاميرا ترفع نظرها عليهم وقت العدية وترجع بعدها
+  const _S = window.__SKYREF;
+  if (_S && _S.camLift > 0.001 && _S.heli && _S.heli.visible) {
+    // نصوّب على نص المسافة بين الهليكوبتر والبانر عشان الاتنين يبانوا في الكادر
+    const mid = _S.heli.position.clone().add(new THREE.Vector3(-11, -0.7, 0));
+    const aim = new THREE.Vector3().subVectors(mid, camPos).normalize().multiplyScalar(8).add(camPos);
+    camLook.lerp(aim, Math.min(1, _S.camLift));
+  }
   cam.position.copy(camPos);
   cam.lookAt(camLook);
 }
@@ -4029,7 +4037,7 @@ window.__WSHOP = WSHOP;
 
 // ================= فلسطين حرة — هليكوبتر بلافتة + نار + لافتة في الشارع =================
 const SKY = {
-  group: new THREE.Group(), bursts: [], phase: 'idle', sign: null, heli: null,
+  group: new THREE.Group(), bursts: [], phase: 'idle', sign: null, heli: null, camLift: 0,
   heliOn: false, heliX: -320, heliNext: 0, passes: 0, lastBannerTex: null
 };
 // نص واحد بنستخدمه في اللافتة والبانر — نفس خط ولافتات الشارع، والقافية بتشكّل العربي لوحدها
@@ -4278,6 +4286,8 @@ function skyPassStart() {
 }
 function skyTick(dt) {
   if (!window.__skyReady || SKY.phase === 'idle') return;
+  window.__SKYREF = SKY;
+  SKY.camLift += ((SKY.heliOn ? 1 : 0) - SKY.camLift) * Math.min(1, dt * 1.4);
   const now = performance.now();
   for (let i = SKY.bursts.length - 1; i >= 0; i--) {
     const b = SKY.bursts[i];
@@ -4316,7 +4326,7 @@ function skyTick(dt) {
   const h = skyHeli();
   h.visible = true;
   SKY.heliX += 26 * dt;
-  h.position.set(SKY.heliX, 70 + Math.sin(now / 3000) * 1.6, 70);
+  h.position.set(SKY.heliX, 38 + Math.sin(now / 3000) * 1.6, 50);
   if (SKY.rotor) SKY.rotor.rotation.y += dt * 26;
   if (SKY.trotor) SKY.trotor.rotation.z += dt * 30;
   if (SKY.mixer) SKY.mixer.update(dt);
@@ -4337,7 +4347,7 @@ window.__skyArm = skyArm;
 window.__skyHeliNow = () => { SKY.phase = 'run'; skyPassStart(); };
 window.__skySign = skySign;
 window.__skyBurst = () => { for (let i = 0; i < 3; i++) setTimeout(() => skyFirework(-30 + i * 22, 48 + i * 5, 70, [0xffd27a, 0x7fe0a0, 0xff9ec4][i]), i * 260); };
-window.__skyPlace = (x) => { SKY.phase = 'run'; SKY.heliOn = true; SKY.heliX = x; const h = skyHeli(); h.visible = true; h.position.set(x, 70, 70); };
+window.__skyPlace = (x) => { SKY.phase = 'run'; SKY.heliOn = true; SKY.heliX = x; const h = skyHeli(); h.visible = true; h.position.set(x, 38, 50); };
 window.__skyReady = true;
 window.__heliDbg = () => { const m = SKY.heliModel; if (!m) return 'no-model'; const bb = new THREE.Box3().setFromObject(m); return {min: bb.min.toArray().map(v=>+v.toFixed(2)), max: bb.max.toArray().map(v=>+v.toFixed(2)), pos: m.position.toArray().map(v=>+v.toFixed(2)), sc: +m.scale.x.toFixed(4), vis: m.visible}; };
 
