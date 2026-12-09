@@ -443,6 +443,24 @@ renderer.shadowMap.enabled = !IS_MOBILE && !IS_SOFTWARE_GL && !LOW_MEM;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 window.__stage('بحمّل الخامات…');
+// ------- عنوان سريع: الشاشة بتظهر على طول، والمدينة بتبني وراها -------
+setTimeout(() => { try { window.__ovDone(); } catch (e) {} }, 600);
+if (window.__ovPlayNow && !window.__ovPlayWrapped) {
+  const _p0 = window.__ovPlayNow;
+  window.__ovPlayWrapped = 1;
+  window.__ovPlayNow = function (story) {
+    if (window.__gmReady) return _p0(story);
+    const t0 = performance.now();
+    const tip = document.getElementById('ovtip');
+    const wait = () => {
+      const sec = ((performance.now() - t0) / 1000).toFixed(1);
+      if (tip) tip.textContent = 'بجهّز المدينة… ' + sec + ' ث';
+      if (window.__gmReady) return _p0(story);
+      setTimeout(wait, 200);
+    };
+    wait();
+  };
+}
 // مدير تحميل واحد: بيعدّ الملفات اللي خلصت فعلاً، والنسبة اللي بتظهر على الشريط جاية منه
 const LOADMGR = new THREE.LoadingManager();
 // onLoad بينط كل ما الطابور يفضى، فمش بنستخدمه لتحديد النسبة — النسبة من البايتات بس
