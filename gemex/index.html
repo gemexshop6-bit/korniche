@@ -4339,7 +4339,8 @@ function skyArm() {
 }
 function skyPassStart() {
   SKY.heliOn = true; SKY.heliX = -320; SKY.passes++;
-  for (let i = 0; i < 4; i++) {
+  // الفوانيس مالهاش لازمة في النهار: بتبان نقط خضرا في السما. بتشتغل بالليل بس
+  if (SKY.night) for (let i = 0; i < 4; i++) {
     setTimeout(() => {
       if (!SKY.heliOn && SKY.passes > 1) return;
       skyFirework(-40 + Math.random() * 160, 48 + Math.random() * 14, 70 + (Math.random() * 24 - 12),
