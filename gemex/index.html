@@ -4177,7 +4177,7 @@ function skyHeli() {
     g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), ropeMat));
   });
   // مجسم حقيقي (CC0) بدل المجسمات اللي بالكود
-  gltfLoader.load('assets/models/heli.glb', (gl) => {
+  gltfLoader.load('assets/models/heli-medium.glb', (gl) => {
     const m = gl.scene;
     const bb = new THREE.Box3().setFromObject(m);
     const sz = bb.getSize(new THREE.Vector3());
@@ -4190,8 +4190,16 @@ function skyHeli() {
     primG.visible = false;
     g.add(m);
     SKY.heliModel = m;
-    SKY.rotor = m.getObjectByName('main_rotor') || SKY.rotor;
-    SKY.trotor = m.getObjectByName('tail_rotor') || SKY.trotor;
+    // الريش بتلف بأنيميشن جاهز جوّه الموديل نفسه (rotor-spin و tail-rotor-spin)
+    if (gl.animations && gl.animations.length) {
+      const mx = new THREE.AnimationMixer(m);
+      let n = 0;
+      gl.animations.forEach((c) => {
+        if (/rotor-spin|tail-rotor-spin/i.test(c.name || '')) { mx.clipAction(c).play(); n++; }
+      });
+      if (n) { SKY.mixer = mx; SKY.rotor = null; SKY.trotor = null; }
+      console.log('[heli] clips: ' + gl.animations.map((c) => c.name).join(',') + ' playing ' + n);
+    }
   }, undefined, (e) => { console.warn('heli model failed: ' + ((e && (e.message || e.type)) || String(e))); });
   g.visible = false;
   scene.add(g);
@@ -4311,6 +4319,7 @@ function skyTick(dt) {
   h.position.set(SKY.heliX, 70 + Math.sin(now / 3000) * 1.6, 70);
   if (SKY.rotor) SKY.rotor.rotation.y += dt * 26;
   if (SKY.trotor) SKY.trotor.rotation.z += dt * 30;
+  if (SKY.mixer) SKY.mixer.update(dt);
   if (SKY.banner) SKY.banner.rotation.z = Math.sin(now / 420) * 0.05;
   if (SKY.heliX > 320) {
     SKY.heliOn = false;
