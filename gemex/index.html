@@ -2950,7 +2950,7 @@ window.__openSettings = openSettings;
   let isGL1 = false;
   try { isGL1 = !(window.WebGL2RenderingContext && renderer.getContext() instanceof WebGL2RenderingContext); } catch (e) {}
   const banner = document.getElementById('glbanner');
-  if (banner && (IS_SOFTWARE_GL || isGL1)) {
+  if (banner && isGL1) {   // الشريط الأحمر ده للمتصفحات اللي مفيهاش WebGL2 خالص، مش لكل جهاز بطيء
     banner.style.display = 'block';
     banner.textContent = IS_SOFTWARE_GL
       ? 'المتصفح ده شغّال من غير كارت رسومات. افتح اللينك في كروم وهتلاقي اللعبة أسرع بكتير.'
