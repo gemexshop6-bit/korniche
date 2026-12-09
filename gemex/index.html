@@ -4043,6 +4043,7 @@ onResize();
 
 // ---------- نظام المهام والحوار (قابل للتمديد) ----------
 const GM = { money: 120, active: null, line: 0 };   // فلوس البداية
+window.__gmReady = true;
 window.__GM = GM;
 window.__GM = GM;
 const MISSION_1 = {
@@ -5817,7 +5818,7 @@ function moneySync() {
   const bar = document.getElementById('gmtop');
   if (bar) { const sp = bar.querySelectorAll('span'); if (sp.length) sp[sp.length - 1].textContent = GM.money ? ('💰 ' + GM.money) : ''; }
   const top = bar;
-  if (top && GM.mode === 'line') top.innerHTML = '<span>' + (GM.who || '') + '</span><span style="opacity:.75">' + (GM.money ? ('💰 ' + GM.money) : '') + '</span>';
+  if (top && window.__gmReady && GM.mode === 'line') top.innerHTML = '<span>' + (GM.who || '') + '</span><span style="opacity:.75">' + (GM.money ? ('💰 ' + GM.money) : '') + '</span>';
 }
 function openMachine(from) {
   transitEls();
@@ -6109,6 +6110,9 @@ function polRelease() {
 }
 
 function policeTick(dt) {
+  // الموديول بيحمّل موديلات بـ await واللوب شغال، فـ POL/GM ممكن يكونوا لسه مش موجودين
+  if (!window.__gmReady) return;
+  if (typeof POL === 'undefined' || !POL) return;
   const P = window.__player;
   if (!P) return;
   // سرقة عربية = جريمة (زي ما بيحصل في اللعبة الأصلية)
