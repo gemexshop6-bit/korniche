@@ -26,6 +26,7 @@
 </head>
 <body>
 <div id="wrap"><canvas id="c"></canvas></div>
+<canvas id="mm" width="168" height="168"></canvas>
 <div id="ov">
   <img id="ovbg" src="assets/ui/title-gemex.jpg" alt="">
   <div id="ovshade"></div>
@@ -181,6 +182,7 @@
   window.__ovPlay = function(story){
     if(window.__titleCam) window.__titleCam.on = false;
     if(window.__audio && window.__audio.stop) window.__audio.stop();
+    if(window.__mmShow) window.__mmShow(true);
     var o = document.getElementById('ov');
     if(o){ o.classList.add('done'); setTimeout(function(){ if(o && o.parentNode) o.parentNode.removeChild(o); }, 500); }
     if(story){ setTimeout(function(){ var b = document.getElementById('cineGo'); if(b){ b.click(); } }, 320); }
@@ -2865,6 +2867,57 @@ function titleCamStep(dt){
   cam.lookAt(look);
 }
 window.__titleCamStep = titleCamStep;
+
+/* ===== الخريطة المصغّرة: من هندسة الحي نفسه ===== */
+const mmEl = document.getElementById('mm');
+const mmCtx = mmEl ? mmEl.getContext('2d') : null;
+let mmAcc = 9;
+function mmDraw(){
+  if(!mmCtx) return;
+  const W = mmEl.width, H = mmEl.height, cx = W/2, cy = H/2, R = W/2 - 3;
+  const sc = W / 230;
+  const px = player.position.x, pz = player.position.z;
+  const hd = (typeof yaw === 'number') ? yaw : 0;
+  const g = mmCtx;
+  g.clearRect(0, 0, W, H);
+  g.save();
+  g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.clip();
+  g.fillStyle = 'rgba(9,13,18,.86)'; g.fillRect(0, 0, W, H);
+  g.fillStyle = 'rgba(104,114,130,.95)';
+  const roadHalf = 11;
+  g.fillRect(cx + (-roadHalf - px) * sc, 0, 2 * roadHalf * sc, H);
+  g.fillStyle = 'rgba(96,106,122,.8)';
+  for(const sx of SIDE_X){
+    const x = cx + (sx - px) * sc;
+    if(x < -60 || x > W + 60) continue;
+    const y0 = cy - (SIDE_Z1 - pz) * sc, y1 = cy - (SIDE_Z0 - pz) * sc;
+    g.fillRect(x - (SIDE_W / 2) * sc, y0, SIDE_W * sc, y1 - y0);
+  }
+  const ry = cy - (RAIL_Z - pz) * sc;
+  g.strokeStyle = 'rgba(240,180,41,.8)'; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(cx + (RAIL_X0 - px) * sc, ry); g.lineTo(cx + (RAIL_X1 - px) * sc, ry); g.stroke();
+  for(let i = 0; i < STATIONS.length; i++){
+    const sx2 = cx + (STATIONS[i].x - px) * sc;
+    const dest = (typeof TRANSIT !== 'undefined' && TRANSIT.ticket && TRANSIT.ticket.to === i);
+    g.fillStyle = dest ? '#ffd97a' : 'rgba(240,180,41,.5)';
+    const sz = dest ? 8 : 5;
+    g.fillRect(sx2 - sz / 2, ry - sz / 2, sz, sz);
+    if(dest){ g.strokeStyle = 'rgba(255,217,122,.95)'; g.lineWidth = 1.5; g.beginPath(); g.arc(sx2, ry, 12, 0, Math.PI * 2); g.stroke(); }
+  }
+  g.save();
+  g.translate(cx, cy); g.rotate(-hd + Math.PI);
+  g.fillStyle = '#ffffff';
+  g.beginPath(); g.moveTo(0, -10); g.lineTo(6.5, 7.5); g.lineTo(0, 3.5); g.lineTo(-6.5, 7.5); g.closePath(); g.fill();
+  g.restore();
+  g.restore();
+  g.strokeStyle = 'rgba(240,180,41,.42)'; g.lineWidth = 2;
+  g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.stroke();
+  g.fillStyle = 'rgba(240,246,250,.75)'; g.font = '700 12px Cairo,sans-serif'; g.textAlign = 'center';
+  g.fillText('ش', cx, 15);
+}
+window.__mmDraw = mmDraw;
+window.__mmShow = (on) => { if(mmEl) mmEl.style.display = on ? 'block' : 'none'; if(on) mmDraw(); };
+function mmTick(dt){ if(!mmEl || mmEl.style.display === 'none') return; mmAcc += dt; if(mmAcc < 0.12) return; mmAcc = 0; mmDraw(); }
 // لقطة نظيفة من غير واجهة: بترجّع صورة من الكانفس نفسه (مش من هارنس المتصفح)
 window.__snap = function (w, h, q, hideHud) {
   const cv = renderer.domElement;
@@ -3366,6 +3419,7 @@ function tick() {
   const _tr0 = performance.now();
   try {
     if (window.__titleCam && window.__titleCam.on) { try { titleCamStep(_dt); } catch (e) {} }
+    try { mmTick(_dt); } catch (e) {}
     if (window.__camPin) { const c = window.__camPin; cam.position.set(c.p[0], c.p[1], c.p[2]); cam.lookAt(c.l[0], c.l[1], c.l[2]); }
     renderer.render(scene, cam);
     if (window.__benchArmed) {
@@ -6207,6 +6261,11 @@ window.__polPunch = () => { const P = window.__player; let hit = false; for (con
 #ovmenu .mbtn.sel::after{opacity:1}
 #ovmute{left:auto;right:14px;top:auto;bottom:34px}
 #ov.intro #ovbar,#ov.menu #ovbar{opacity:0;transition:opacity .35s ease}
+
+#mm{position:fixed;top:10px;left:10px;width:112px;height:112px;z-index:60;display:none;pointer-events:none;
+  border-radius:50%;box-shadow:0 8px 24px rgba(0,0,0,.55),0 0 0 1px rgba(240,180,41,.25) inset;
+  -webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
+@media (orientation: landscape) and (max-height:470px){ #mm{width:98px;height:98px;top:8px;left:8px} }
 </style>
 <script type="module" src="flat.js"></script>
 <script type="module" src="street.js"></script>
