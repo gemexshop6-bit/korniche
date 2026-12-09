@@ -3139,7 +3139,30 @@ function frameMeter(now) {
     if (window.__setOpen) updateSettingsInfo();
   }
 }
+// ------------------------------------------------------------------ وضع التصوير (خطوات إطار ثابتة)
+const CAP = { on: false, delta: 0.008, frames: 0 };
+window.__cap = CAP;
+window.__capOn = function (on) { CAP.on = (on === undefined) ? true : !!on; return CAP.on; };
+window.__capDelta = function (d) { if (d > 0) CAP.delta = d; return CAP.delta; };
+window.__capFrames = function () { return CAP.frames; };
+window.__capReset = function () { CAP.frames = 0; return 0; };
+// قدّم عدد إطارات محدد بخطوة ثابتة، وبعدها اقف على آخر إطار مرسوم
+window.__capStep = function (n) {
+  CAP.on = true;
+  const k = Math.max(1, (n | 0) || 1);
+  for (let i = 0; i < k; i++) {
+    try { update(CAP.delta); } catch (e) {}
+    try { gmTick(CAP.delta); } catch (e) {}
+    CAP.frames++;
+  }
+  try { if (window.__camPin) { const c = window.__camPin; cam.position.set(c.p[0], c.p[1], c.p[2]); cam.lookAt(c.l[0], c.l[1], c.l[2]); } } catch (e) {}
+  try { renderer.render(scene, cam); } catch (e) {}
+  return { frames: CAP.frames, delta: CAP.delta };
+};
+try { if (/[?&]cap=1/.test(location.search)) CAP.on = true; } catch (e) {}
+
 function tick() {
+  if (window.__cap && window.__cap.on) { requestAnimationFrame(tick); return; }
   if (window.__frozen) { requestAnimationFrame(tick); return; }
   const _now0 = performance.now();
   frameMeter(_now0);
