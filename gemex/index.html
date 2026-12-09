@@ -171,10 +171,9 @@
     try {
       var a = document.getElementById('ovchrome');
       if (a) {
-        var u = location.href;
-        if (/Android/i.test(navigator.userAgent)) {
-          a.href = 'intent://' + u.replace(/^https?:\/\//, '') + '#Intent;scheme=https;package=com.android.chrome;end';
-        } else { a.href = u; }
+        a.href = '#';
+        a.textContent = 'إعادة المحاولة';
+        a.onclick = function (ev) { if (ev) ev.preventDefault(); try { location.reload(); } catch (e5) {} return false; };
         a.style.display = 'inline-block';
       }
     } catch (e4) {}
