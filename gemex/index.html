@@ -5272,7 +5272,7 @@ function perfMerge() {
 window.__perfMerge = perfMerge;
 
 // ------------------------------------------------------------------ خط الترام والمحطات
-const RAIL_Z = 40.5, RAIL_X0 = -168, RAIL_X1 = 168, RAIL_STEP = 6.0;
+const RAIL_Z = 40.5, RAIL_X0 = -168, RAIL_X1 = 168, RAIL_STEP = 2.0;
 const STATIONS = [{ x: -110 }, { x: 110 }];
 const TRAM = { g: null, x: -110, dir: 1, spd: 0, wait: 3.0, riding: false, len: 20, half: 0 };
 function instancedFromModel(tpl, mats, parent) {
@@ -5310,12 +5310,12 @@ async function buildRail() {
     const btr = bb(tramGlb.scene), btr2 = btr.getSize(new THREE.Vector3());
     console.log('[rail] sizes track ' + bt2.toArray().map(v=>v.toFixed(1)) + ' platform ' + bp2.toArray().map(v=>v.toFixed(1)) + ' canopy ' + bc2.toArray().map(v=>v.toFixed(1)) + ' shelter ' + bs2.toArray().map(v=>v.toFixed(1)) + ' bench ' + bb2.toArray().map(v=>v.toFixed(1)) + ' tram ' + btr2.toArray().map(v=>v.toFixed(1)));
     // أرضية الخط
-    const bed = slab2(RAIL_X1 - RAIL_X0 + 24, 0.1, 13, (RAIL_X0 + RAIL_X1) / 2, 0.02, RAIL_Z, surfMat(SET_ASPH, RAIL_X1 - RAIL_X0, 13, 5, 0xd8d8d8));
+    const bed = slab2(RAIL_X1 - RAIL_X0 + 24, 0.1, 13, (RAIL_X0 + RAIL_X1) / 2, -0.02, RAIL_Z, surfMat(SET_ASPH, RAIL_X1 - RAIL_X0, 13, 5, 0xd8d8d8));
     // القضبان: موديلات حقيقية مكرّرة على طول الخط
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
     q.setFromEuler(new THREE.Euler(0, Math.PI / 2, 0));
     const trackMats = [];
-    for (let x = RAIL_X0; x <= RAIL_X1; x += RAIL_STEP) { v.set(x, 0, RAIL_Z); m4.compose(v, q, one); trackMats.push(m4.clone()); }
+    for (let x = RAIL_X0; x <= RAIL_X1; x += RAIL_STEP) { v.set(x, 0.08, RAIL_Z); m4.compose(v, q, one); trackMats.push(m4.clone()); }
     instancedFromModel(trackGlb.scene, trackMats, grp);
     // المحطات: رصيف + مظلة + صالة + دكات
     const pLen = 6.0;
