@@ -6101,6 +6101,7 @@ window.__polPunch = () => { const P = window.__player; let hit = false; for (con
 .mbtn{position:relative;transition:transform .18s ease,box-shadow .25s ease,background .25s ease,border-color .25s ease,color .2s ease}
 .mbtn.sel{background:linear-gradient(180deg,rgba(248,205,99,.96),rgba(217,154,32,.93));color:#1b1206;border-color:#ffe6a8;box-shadow:0 12px 30px rgba(217,154,32,.45);transform:scale(1.035)}
 .mbtn.sel::before{content:"▶";position:absolute;right:15px;top:50%;transform:translateY(-50%);font-size:12px;opacity:.85}
+.mbtn.primary:not(.sel){background:rgba(9,13,17,.62);color:#fff;border-color:rgba(255,255,255,.34);box-shadow:0 10px 26px rgba(0,0,0,.35)}
 #ovmeta{position:absolute;left:0;right:0;bottom:9px;display:flex;justify-content:space-between;padding:0 18px;font:600 11px Cairo,system-ui;color:#a7bac8;opacity:.85;z-index:7;pointer-events:none}
 #ovpct{color:#ffd97a;font-weight:800}
 #setpanel{position:absolute;inset:0;z-index:20;display:none;flex-direction:column;padding:16px 22px;background:linear-gradient(180deg,rgba(6,10,14,.97),rgba(6,10,14,.99))}
@@ -6114,7 +6115,7 @@ window.__polPunch = () => { const P = window.__player; let hit = false; for (con
 .sopt.sel{background:linear-gradient(180deg,#f8cd63,#d99a20);color:#1b1206;border-color:#ffe6a8}
 @media (orientation: landscape) and (max-height:560px){
   #ovbrand{left:4%;right:auto;top:50%;transform:translateY(-50%);width:46%;text-align:right;padding:0}
-  #ovbrand .ovgem{width:54px;height:54px;margin:0 auto 12px}
+  #ovbrand .ovgem{width:46px;height:46px;margin:0 auto 18px}
   #ovlogo{font-size:34px;line-height:1}
   #ovlogo span{font-size:11px;letter-spacing:.34em;margin-top:7px}
   #ovtag{font-size:12px;margin-top:8px}
