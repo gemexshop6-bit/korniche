@@ -143,7 +143,8 @@
 (function(){
   var stageEl = null, errEl = null, ovEl = null, ready = false;
   if (/[?&]debug=1/.test(location.search)) document.documentElement.classList.add('dbg');
-  window.__stage = function(t, frac){
+  const _stage0 = window.__stage;
+  window.__stage = function(t, frac){ window.__bootStep = t; if (_stage0) return _stage0(t, frac);
     if(!stageEl){stageEl=document.getElementById('ovstage');errEl=document.getElementById('overr');ovEl=document.getElementById('ov');}
     if(stageEl) stageEl.textContent = t;
     var fill=document.getElementById('ovfill'), lbl=document.getElementById('ovlbl');
@@ -447,7 +448,11 @@ const LOADMGR = new THREE.LoadingManager();
 // onLoad بينط كل ما الطابور يفضى، فمش بنستخدمه لتحديد النسبة — النسبة من البايتات بس
 // شريط التحميل بيقرا البايتات اللي نزلت فعلاً، مش حركة مزيكا: بنقسم اللي نزل على حجم الصفحة قبل اللعب
 let PROG_TOTAL = 0, PROG_BYTES = 0;
-try { const _m = await fetch('assets-manifest.json', { cache: 'no-store' }).then((r) => r.json()); PROG_TOTAL = _m.readyBytes || 0; } catch (e) {}
+try {
+  const _ac = new AbortController(); const _tm = setTimeout(() => _ac.abort(), 2500);
+  const _m = await fetch('assets-manifest.json', { cache: 'no-store', signal: _ac.signal }).then((r) => r.json());
+  clearTimeout(_tm); PROG_TOTAL = _m.readyBytes || 0;
+} catch (e) { console.warn('[boot] manifest ' + (e && e.message)); }
 if (PROG_TOTAL > 0) {
   try {
     new PerformanceObserver((list) => {
@@ -457,6 +462,28 @@ if (PROG_TOTAL > 0) {
     }).observe({ type: 'resource', buffered: true });
   } catch (e) {}
 }
+// ---------------- كل تحميل له سقف زمني: مفيش حاجة توقف الإقلاع ----------------
+window.__bootT0 = performance.now();
+window.__bootStep = window.__bootStep || '';
+const _fbData = new Uint8Array([190, 190, 186, 255]);
+const _fbTex = () => { const t = new THREE.DataTexture(_fbData, 1, 1); t.needsUpdate = true; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
+const T = (p, ms, label) => new Promise((res) => {
+  let fin = false;
+  const tm = setTimeout(() => { if (fin) return; fin = true; console.warn('[boot] timeout ' + label); res(null); }, ms);
+  Promise.resolve(p).then((v) => { if (fin) return; fin = true; clearTimeout(tm); res(v); },
+    (e) => { if (fin) return; fin = true; clearTimeout(tm); console.warn('[boot] fail ' + label + ' ' + (e && e.message)); res(null); });
+});
+const loadGLB = (url, ms) => T(gltfLoader.loadAsync(url), ms || 8000, url.split('/').pop());
+// ساعة الإقلاع: السطر بيقول هو واقف على إيه وكام ثانية، مش شريط ساكت
+setInterval(() => {
+  try {
+    if (window.__gmReady) return;
+    const tip = document.getElementById('ovtip');
+    if (!tip) return;
+    const sec = ((performance.now() - window.__bootT0) / 1000).toFixed(1);
+    tip.textContent = (window.__bootStep || 'بدء') + ' — ' + sec + ' ث';
+  } catch (e) {}
+}, 250);
 const TEX = 'assets/realistic/tex/';
 const loader = new THREE.TextureLoader(LOADMGR);
 // كاش للخامات: نفس الملف بيتطلب أكتر من مرة بتكرار مختلف، فبننزّله مرة واحدة ونعمل نسخة
@@ -466,12 +493,16 @@ const load = (file, srgb, repeat) => {
   const mk = (t) => { if (!t) return null; const c = t.clone(); c.needsUpdate = true; if (repeat) c.repeat.set(repeat[0], repeat[1]); return c; };
   if (_texCache.has(key)) return _texCache.get(key).then(mk);
   const pr = new Promise((res) => {
+    let fin = false;
+    const done = (t) => { if (fin) return; fin = true; res(t || _fbTex()); };
+    const tm = setTimeout(() => { if (fin) return; fin = true; console.warn('[boot] tex timeout ' + file); res(_fbTex()); }, 6000);
     loader.load(TEX + file, (t) => {
+      clearTimeout(tm);
       if (srgb) t.colorSpace = THREE.SRGBColorSpace;
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
       t.anisotropy = 8;
-      res(t);
-    }, undefined, () => res(null));
+      done(t);
+    }, undefined, () => { clearTimeout(tm); console.warn('[boot] tex fail ' + file); done(null); });
   });
   _texCache.set(key, pr);
   return pr.then(mk);
@@ -492,8 +523,9 @@ const _texP = Promise.all([
   load('ground_color.jpg', true, [120, 2]), load('ground_normal.jpg', null, [120, 2]), load('ground_rough.jpg', null, [120, 2]),
   load('concrete_color.jpg', true, [4, 2]), load('concrete_normal.jpg', null, [4, 2]),
 ]);
-const hdr = await _hdrP;
-const [_t0, _t1, _t2, _t3, _t4, _t5, _t6, _t7, _t8, _t9, _t10, _t11, _t12, _t13, _t14, _t15, _t16] = await _texP;
+const hdr = await T(_hdrP, 4000, 'sky.hdr');
+const _texArr = (await T(_texP, 7000, 'textures')) || new Array(17).fill(null);
+const [_t0, _t1, _t2, _t3, _t4, _t5, _t6, _t7, _t8, _t9, _t10, _t11, _t12, _t13, _t14, _t15, _t16] = _texArr;
 const fac1c = _t0, fac1n = _t1, fac1r = _t2, fac2c = _t3, fac2n = _t4, fac2r = _t5;
 const aspc = _t6, aspn = _t7, aspr = _t8, pavc = _t9, pavn = _t10, pavr = _t11;
 const pavc2 = _t12, pavn2 = _t13, pavr2 = _t14, conc = _t15, conn = _t16;
@@ -1697,10 +1729,10 @@ try { buildPlot(); } catch (e) { console.warn('[plot] ' + (e && e.message)); }
 flushShopBatch();
 
 // ------------------------------------------------------------------ نخل (مجسمات جاهزة)
-const palmRecs = await Promise.all([
-  gltfLoader.loadAsync('assets/props-real/palm3.glb').catch(() => null),
-  gltfLoader.loadAsync('assets/props-real/palm4.glb').catch(() => null)
-]);
+const palmRecs = (await T(Promise.all([
+  loadGLB('assets/props-real/palm3.glb', 7000),
+  loadGLB('assets/props-real/palm4.glb', 7000)
+]), 8000, 'palms')) || [null, null];
 for (const rec of palmRecs) {
   if (!rec) continue;
   rec.scene.traverse((o) => {
@@ -1902,7 +1934,7 @@ async function buildCarTemplate(name) {
 window.__stage('بحمّل العربيات…');
 const carTemplates = {};
 // كل العربيات تتحمّل مع بعض
-await Promise.all(Object.keys(CAR_SPEC).map(async (nm) => { carTemplates[nm] = await buildCarTemplate(nm); }));
+await T(Promise.all(Object.keys(CAR_SPEC).map(async (nm) => { carTemplates[nm] = await buildCarTemplate(nm); })), 14000, 'cars');
 const carPlacements = {
   sedan: [[-64, 0.8, Math.PI / 2], [48, 0.8, Math.PI / 2], [96, 0.8, Math.PI / 2],
           [-142, 0.8, Math.PI / 2], [140, 0.8, Math.PI / 2], [224, 0.8, Math.PI / 2], [-236, 0.8, Math.PI / 2]],
@@ -2169,12 +2201,12 @@ function buildMarina() {
 buildMarina();
 
 // ------------------------------------------------------------------ ماشيين
-const civRecs = await Promise.all([
-  gltfLoader.loadAsync('assets/civilians/rigged/modular_men_Casual.glb').catch(() => null),
-  gltfLoader.loadAsync('assets/civilians/rigged/modular_women_Casual.glb').catch(() => null),
-  gltfLoader.loadAsync('assets/civilians/rigged/modular_men_Worker.glb').catch(() => null),
-  gltfLoader.loadAsync('assets/civilians/rigged/modular_women_Formal.glb').catch(() => null)
-]);
+const civRecs = (await T(Promise.all([
+  loadGLB('assets/civilians/rigged/modular_men_Casual.glb', 12000),
+  loadGLB('assets/civilians/rigged/modular_women_Casual.glb', 12000),
+  loadGLB('assets/civilians/rigged/modular_men_Worker.glb', 12000),
+  loadGLB('assets/civilians/rigged/modular_women_Formal.glb', 12000)
+]), 13000, 'civilians')) || [null, null, null, null];
 const AXIS_X = new THREE.Vector3(1, 0, 0);
 const q = new THREE.Quaternion();
 function walker(x, z, rotY, recIdx, phase, speedAmp) {
@@ -3081,7 +3113,12 @@ window.__mmBake = mmBake;
 window.__mmBaseURL = () => (MM.base ? MM.base.toDataURL('image/png') : null);
 window.__mmShow = (on) => { if(mmEl) mmEl.style.display = on ? 'block' : 'none'; if(on) { mmBake(); mmDraw(); } };
 function mmTick(dt){ if(!mmEl || mmEl.style.display === 'none') return; mmAcc += dt; if(mmAcc < 0.12) return; mmAcc = 0; mmDraw(); }
-setTimeout(() => { try { mmBake(); } catch (e) {} }, 9000);
+const _mmBakeIdle = () => {
+  if (!window.__gmReady) return setTimeout(_mmBakeIdle, 600);
+  const run = () => { try { mmBake(); } catch (e) {} };
+  if (window.requestIdleCallback) requestIdleCallback(run, { timeout: 5000 }); else setTimeout(run, 1500);
+};
+setTimeout(_mmBakeIdle, 800);
 
 // لقطة نظيفة من غير واجهة: بترجّع صورة من الكانفس نفسه (مش من هارنس المتصفح)
 window.__snap = function (w, h, q, hideHud) {
