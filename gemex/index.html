@@ -481,6 +481,8 @@ if (PROG_TOTAL > 0) {
 }
 // ---------------- كل تحميل له سقف زمني: مفيش حاجة توقف الإقلاع ----------------
 const RAIL_Z = 40.5, RAIL_X0 = -168, RAIL_X1 = 168, RAIL_STEP = 2.0;
+const STATIONS = [{ x: -110 }, { x: 110 }];
+const TRANSIT = { ticket: null, receipts: [], prompt: null, panel: null, toast: null, doors: false, machines: [] };
 window.__bootT0 = performance.now();
 window.__bootStep = window.__bootStep || '';
 const _fbData = new Uint8Array([190, 190, 186, 255]);
@@ -1951,8 +1953,6 @@ async function buildCarTemplate(name) {
 }
 window.__stage('بحمّل العربيات…');
 const carTemplates = {};
-// كل العربيات تتحمّل مع بعض
-await T(Promise.all(Object.keys(CAR_SPEC).map(async (nm) => { carTemplates[nm] = await buildCarTemplate(nm); })), 14000, 'cars');
 const carPlacements = {
   sedan: [[-64, 0.8, Math.PI / 2], [48, 0.8, Math.PI / 2], [96, 0.8, Math.PI / 2],
           [-142, 0.8, Math.PI / 2], [140, 0.8, Math.PI / 2], [224, 0.8, Math.PI / 2], [-236, 0.8, Math.PI / 2]],
@@ -1960,11 +1960,13 @@ const carPlacements = {
   minibus: [[6, 0.8, Math.PI / 2], [262, 0.8, Math.PI / 2]],
   taxi: [[-14, 7.2, -Math.PI / 2], [70, 7.2, -Math.PI / 2], [-186, 7.2, -Math.PI / 2]]
 };
-// كل عربية واقفة تبقى جسم صلب، مفيش مرور من جواها
-for (const nm of Object.keys(carPlacements)) for (const pl of carPlacements[nm]) COLLIDERS.push({ x: pl[0], z: pl[1], hw: 2.35, hd: 0.98 });
 const CAR_COLS = [0x1b2430, 0x8d2230, 0xe9e7e2, 0x2c4a70, 0x6f6a63, 0x3f444a, 0xa8b0b6, 0x6b2f4a];
 const carInstances = [];
-for (const nm of Object.keys(carPlacements)) {
+// العربيات بتبني بعد أول كادر قابل للعب: مش مستنية حد يقدر يمشي
+async function buildCarsNow() {
+  await T(Promise.all(Object.keys(CAR_SPEC).map(async (nm) => { carTemplates[nm] = await buildCarTemplate(nm); })), 14000, 'cars');
+  for (const nm of Object.keys(carPlacements)) for (const pl of carPlacements[nm]) COLLIDERS.push({ x: pl[0], z: pl[1], hw: 2.35, hd: 0.98 });
+  for (const nm of Object.keys(carPlacements)) {
   const t = carTemplates[nm];
   if (!t) continue;
   const list = carPlacements[nm];
@@ -1991,8 +1993,10 @@ for (const nm of Object.keys(carPlacements)) {
     scene.add(im);
     carInstances.push(im);
   }
+  }
+  console.log('CARS templates ' + Object.keys(carTemplates).filter((k) => carTemplates[k]).join(',') + ' instanced meshes ' + carInstances.length);
+  buildTraffic();
 }
-console.log('CARS templates ' + Object.keys(carTemplates).filter((k) => carTemplates[k]).join(',') + ' instanced meshes ' + carInstances.length);
 
 // ------------------------------------------------------------------ عربيات ماشية
 const TRAFFIC = [
@@ -2002,7 +2006,7 @@ const TRAFFIC = [
   { type: 'sedan', z: 5.0, dir: -1, speed: 8.5,  x: 190 }
 ];
 const trafficGroups = [];
-{
+function buildTraffic() {
   const byType = new Map();
   TRAFFIC.forEach((t, i) => { if (!byType.has(t.type)) byType.set(t.type, []); byType.get(t.type).push(i); });
   for (const [type, idxs] of byType) {
@@ -3132,7 +3136,7 @@ window.__mmBaseURL = () => (MM.base ? MM.base.toDataURL('image/png') : null);
 window.__mmShow = (on) => { if(mmEl) mmEl.style.display = on ? 'block' : 'none'; if(on) { mmBake(); mmDraw(); } };
 function mmTick(dt){ if(!mmEl || mmEl.style.display === 'none') return; mmAcc += dt; if(mmAcc < 0.12) return; mmAcc = 0; mmDraw(); }
 const _mmBakeIdle = () => {
-  if (!window.__gmReady) return setTimeout(_mmBakeIdle, 600);
+  if (!window.__gmReady || !window.__moduleDone) return setTimeout(_mmBakeIdle, 400);
   const run = () => { try { mmBake(); } catch (e) {} };
   if (window.requestIdleCallback) requestIdleCallback(run, { timeout: 5000 }); else setTimeout(run, 1500);
 };
@@ -4181,6 +4185,11 @@ onResize();
 // ---------- نظام المهام والحوار (قابل للتمديد) ----------
 const GM = { money: 120, active: null, line: 0 };   // فلوس البداية
 window.__gmReady = true;
+const _carsWhenReady = () => {
+  if (!window.__moduleDone) return setTimeout(_carsWhenReady, 120);
+  try { buildCarsNow().catch((e) => console.warn('[cars] ' + (e && e.message))); } catch (e) { console.warn('[cars] ' + (e && e.message)); }
+};
+setTimeout(_carsWhenReady, 150);
 window.__GM = GM;
 window.__GM = GM;
 const MISSION_1 = {
@@ -5827,7 +5836,7 @@ window.__perfMerge = perfMerge;
 
 // ------------------------------------------------------------------ خط الترام والمحطات
 // (التصريح اتنقل لفوق الملف عشان مفيش TDZ قبل تعريفه)
-const STATIONS = [{ x: -110 }, { x: 110 }];
+// (اتنقل لفوق الملف مع ثوابت الخط عشان مفيش TDZ)
 const TRAM = { g: null, x: -110, dir: 1, spd: 0, wait: 3.0, riding: false, len: 20, half: 0 };
 function instancedFromModel(tpl, mats, parent, bake) {
   const parts = [];
@@ -5989,7 +5998,7 @@ async function buildRail() {
 // ------------------------------------------------------------------ نظام التذاكر والركوب
 const FARE = 5;
 const STATION_NAME = ['محطة غرب الكورنيش', 'محطة شرق الكورنيش'];
-const TRANSIT = { ticket: null, receipts: [], prompt: null, panel: null, toast: null, doors: false, machines: [] };
+// (اتنقل لفوق الملف مع ثوابت الخط عشان مفيش TDZ)
 function stName(i) { return STATION_NAME[i] || ('محطة ' + (i + 1)); }
 function nearMachineIdx() {
   for (let i = 0; i < TRANSIT.machines.length; i++) {
@@ -6396,6 +6405,7 @@ window.__polState = () => ({ want: POL.want, cops: POL.cops.length, arrestT: +PO
   copPos: POL.cops.map((c) => [+c.g.position.x.toFixed(1), +c.g.position.z.toFixed(1)]) });
 window.__polPunch = () => { const P = window.__player; let hit = false; for (const c of POL.cops) { if (Math.hypot(P.position.x - c.g.position.x, P.position.z - c.g.position.z) < 2.4) hit = true; } if (hit) polCrime(1, 'ضربت شرطي'); return hit; };
 
+window.__moduleDone = true;
 </script>
 
 <div id="joy"><div id="knob"></div></div>
