@@ -4179,6 +4179,26 @@ onResize();
 
 // ---------- نظام المهام والحوار (قابل للتمديد) ----------
 const GM = { money: 120, active: null, line: 0 };   // فلوس البداية
+// توحيد الخامات: كل ماتيريال عادية تاخد نفس خانات الخرائط، فالبرنامج واحد بدل عشرات
+try {
+  const _N = (r, g, b) => { const t = new THREE.DataTexture(new Uint8Array([r, g, b, 255]), 1, 1); t.needsUpdate = true; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
+  const _WHITE = _N(255, 255, 255), _FLATN = _N(128, 128, 255), _R1 = _N(255, 255, 255);
+  const _seen = new Set();
+  scene.traverse((o) => {
+    if (!o.isMesh && !o.isSkinnedMesh && !o.isInstancedMesh) return;
+    const l = Array.isArray(o.material) ? o.material : [o.material];
+    for (const m of l) {
+      if (!m || !m.isMeshStandardMaterial || _seen.has(m.uuid)) continue;
+      _seen.add(m.uuid);
+      if (!m.map) m.map = _WHITE;
+      if (!m.normalMap) m.normalMap = _FLATN;
+      if (!m.roughnessMap) m.roughnessMap = _R1;
+      m.needsUpdate = true;
+    }
+  });
+  window.__matUnified = _seen.size;
+  console.warn('[perf] unified ' + _seen.size + ' materials');
+} catch (e) { console.warn('[perf] unify ' + (e && e.message)); }
 window.__gmReady = true;
 window.__GM = GM;
 window.__GM = GM;
