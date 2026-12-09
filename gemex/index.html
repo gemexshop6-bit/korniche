@@ -2357,11 +2357,26 @@ myCar.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = t
 scene.add(myCar);
 window.__car = myCar;
 
+// العربية مش بتعدي من المباني: بنجرّب المكان الجديد الأول، ولو مسدود بنمشي على محور واحد
+function carBlocked(x, z) {
+  const R = 1.15;
+  for (let i = 0; i < COLLIDERS.length; i++) {
+    const c = COLLIDERS[i];
+    const dx = x - c.x, dz = z - c.z;
+    if (c.r) { const rr = c.r + R; if (dx * dx + dz * dz < rr * rr) return true; }
+    else if (Math.abs(dx) < c.hw + R && Math.abs(dz) < c.hd + R) return true;
+  }
+  return false;
+}
+window.__carBlocked = carBlocked;
 function driveCar(dt, mag, ix, iz) {
   const fwd = mag > 0.08 ? -iz : 0;
   const sp = fwd * 8 * dt;
-  myCar.position.x += Math.sin(myCar.rotation.y) * sp;
-  myCar.position.z += Math.cos(myCar.rotation.y) * sp;
+  const nx = myCar.position.x + Math.sin(myCar.rotation.y) * sp;
+  const nz = myCar.position.z + Math.cos(myCar.rotation.y) * sp;
+  if (!carBlocked(nx, nz)) { myCar.position.x = nx; myCar.position.z = nz; }
+  else if (!carBlocked(nx, myCar.position.z)) { myCar.position.x = nx; }
+  else if (!carBlocked(myCar.position.x, nz)) { myCar.position.z = nz; }
   if (Math.abs(fwd) > 0.1) myCar.rotation.y -= ix * dt * 1.5;
   player.position.copy(myCar.position);
   player.rotation.y = myCar.rotation.y;
