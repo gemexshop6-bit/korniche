@@ -140,11 +140,23 @@
 .mbtn:active{transform:translateY(1px)}
 </style>
 <script>
+/* خطوات الإقلاع: كل خطوة بتطبع سطر [boot] step وبتتبعت للشل، عشان لو الموبايل علّق نعرف وقف فين */
+window.__bootSteps = [];
+window.__bs = function (s) {
+  try {
+    var t = Math.round(performance.now());
+    window.__bootLast = s;
+    window.__bootSteps.push([t, s]);
+    if (window.Shell && typeof window.Shell.step === 'function') { try { window.Shell.step(s); } catch (e) {} }
+    console.log('[boot] step: ' + s + ' @' + t);
+  } catch (e) {}
+};
+window.__bs('html parsed');
 (function(){
   var stageEl = null, errEl = null, ovEl = null, ready = false;
   if (/[?&]debug=1/.test(location.search)) document.documentElement.classList.add('dbg');
   const _stage0 = window.__stage;
-  window.__stage = function(t, frac){ window.__bootStep = t; if (_stage0) return _stage0(t, frac);
+  window.__stage = function(t, frac){ window.__bootStep = t; try { if (window.__bs) window.__bs('stage: ' + t); } catch (e) {} if (_stage0) return _stage0(t, frac);
     if(!stageEl){stageEl=document.getElementById('ovstage');errEl=document.getElementById('overr');ovEl=document.getElementById('ov');}
     if(stageEl) stageEl.textContent = t;
     var fill=document.getElementById('ovfill'), lbl=document.getElementById('ovlbl');
@@ -335,6 +347,7 @@ import * as SkeletonUtils from './vendor/utils/SkeletonUtils.js';
 import { mergeGeometries } from './vendor/utils/BufferGeometryUtils.js';
 import { createStick, createLookDrag, moveDir, turnToward, stickVector, JOY_DEAD, createSoleProbe } from './controls.js';
 
+window.__bs && window.__bs('modules loaded');
 const canvas = document.getElementById('c');
 let W = window.innerWidth, H = window.innerHeight;
 canvas.style.width = '100%'; canvas.style.height = '100%';
@@ -355,6 +368,9 @@ try {
   if (dbg) GL_NAME = String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '');
 } catch (e) {}
 const IS_SOFTWARE_GL = /swiftshader|software|llvmpipe|lavapipe|basic render|mesa offscreen/i.test(GL_NAME);
+window.__bs && window.__bs('renderer up' + (IS_SOFTWARE_GL ? ' (software GL)' : ''));
+// وضع خفيف من الشل: بيقفل اللي مالوش لازمة في أول دقيقة
+const FORCE_LOW = !!(window.__gemexLow || (window.Shell && window.Shell.isLowQuality && window.Shell.isLowQuality()));
 const LOW_MEM = (typeof navigator !== 'undefined' && navigator.deviceMemory) ? navigator.deviceMemory <= 4 : false;
 window.__glInfo = () => ({ gl: GL_NAME, software: IS_SOFTWARE_GL, lowMem: LOW_MEM, mem: (navigator.deviceMemory || null), cores: navigator.hardwareConcurrency || null });
 // ---- تشخيص الجهاز: القدرات الحقيقية + خطة إنقاذ لو الرسم فشل ----
@@ -433,12 +449,12 @@ canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); window.
 const PR_CAP = IS_MOBILE ? 1.25 : 2;
 const PR_MIN = 0.75;
 let prNow = Math.min(window.devicePixelRatio || 1, IS_MOBILE ? 1.0 : PR_CAP);
-if (IS_SOFTWARE_GL || LOW_MEM) prNow = Math.min(prNow, 0.75);
+if (IS_SOFTWARE_GL || LOW_MEM || FORCE_LOW) prNow = Math.min(prNow, 0.75);
 renderer.setPixelRatio(prNow);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.92;
-renderer.shadowMap.enabled = !IS_MOBILE && !IS_SOFTWARE_GL && !LOW_MEM;
+renderer.shadowMap.enabled = !IS_MOBILE && !IS_SOFTWARE_GL && !LOW_MEM && !FORCE_LOW;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 window.__stage('بحمّل الخامات…');
@@ -1992,6 +2008,7 @@ function _parkType(nm) {
   }
 }
 async function buildCarsNow() {
+  window.__bs && window.__bs('cars build');
   const names = Object.keys(carPlacements);
   for (const nm of names) {
     if (!carTemplates[nm]) {
@@ -3159,7 +3176,7 @@ window.__mmShow = (on) => { if(mmEl) mmEl.style.display = on ? 'block' : 'none';
 function mmTick(dt){ if(!mmEl || mmEl.style.display === 'none') return; mmAcc += dt; if(mmAcc < 0.12) return; mmAcc = 0; mmDraw(); }
 const _mmBakeIdle = () => {
   if (!window.__gmReady || !window.__moduleDone) return setTimeout(_mmBakeIdle, 400);
-  const run = () => { try { mmBake(); } catch (e) {} };
+  const run = () => { window.__bs && window.__bs('minimap bake'); try { mmBake(); } catch (e) {} };
   if (window.requestIdleCallback) requestIdleCallback(run, { timeout: 5000 }); else setTimeout(run, 1500);
 };
 setTimeout(_mmBakeIdle, 800);
@@ -3680,6 +3697,7 @@ function tick() {
     }
     if (!window.__firstFrameOk) {
       window.__firstFrameOk = true;
+      window.__bs && window.__bs('first frame');
       try {
         const gl = renderer.getContext();
         const px = new Uint8Array(4);
@@ -4191,6 +4209,7 @@ window.__viewAt = (px, py, pz, tx, ty, tz) => {
 };
 tick();
 window.__stage('جاهزة', 1);
+window.__bs && window.__bs('playable');
 setTimeout(() => window.__ovDone(), 400);
 window.__update = update;
 window.__cam = cam;
@@ -6200,6 +6219,7 @@ window.__ready = true;
 setTimeout(() => {
   // النادي محتاج الناس: بنستناهم لحد 5 ثواني، وبعد كده النادي يتبني من غيرهم
   const buildClubZone = () => {
+    window.__bs && window.__bs('club build');
     console.log('[club] build, civs ' + civRecs.filter(Boolean).length);
     try { const t0 = performance.now(); buildClub(); window.__clubBuildMs = Math.round(performance.now() - t0); } catch (e) { window.__clubBuildErr = String(e && e.message); }
     try { const t1 = performance.now(); buildClubFront(); window.__clubFrontMs = Math.round(performance.now() - t1); } catch (e) { window.__clubFrontErr = String(e && e.message); }
