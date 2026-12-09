@@ -4438,7 +4438,7 @@ function gmTick(dt) {
 }
 
 // ================= CLUB GEMEX (interior) =================
-var CLUB = { x: 2000, z: 0, hw: 12.2, hd: 8.2, doorX: -40, doorZ: 8.5, saved: null, built: false, group: null, lights: [], dancer: null, dancerBones: null, t: 0 };
+var CLUB = { x: 2000, z: 0, hw: 12.2, hd: 8.2, doorX: -46, doorZ: 18.4, saved: null, built: false, group: null, lights: [], dancer: null, dancerBones: null, t: 0 };
 window.__clubBounds = { x: CLUB.x, z: CLUB.z, hw: CLUB.hw, hd: CLUB.hd };
 
 function clubMat(color, rough, metal, emis, emisI) {
@@ -4898,18 +4898,29 @@ var CLUBFRONT = { built: false };
 function buildClubFront() {
   if (CLUBFRONT.built) return;
   const g = new THREE.Group();
-  g.position.set(CLUB.doorX, 0, CLUB.doorZ + 1.2);
-  // الواجهة القديمة كانت واقفة في نص الطريق: مفيش رسم لحد ما تتبني في خط العمارات
-  g.visible = false;
+  g.position.set(CLUB.doorX, 0, CLUB.doorZ + 0.5);
+  // عمارة النادي نفسها: كتلة ورا الواجهة عشان المدخل يبقى جزء من مبنى على خط المحلات
+  try {
+    const bw = 13.0, bh = 11.0, bd = 14.0;
+    const mass = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), facadeMaterial(2, bw, bh, 0x8d7590));
+    mass.position.set(0, bh / 2, 1.45 + bd / 2 - 0.2);
+    mass.castShadow = true; mass.receiveShadow = true;
+    g.add(mass);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.7, 0.35, bd + 0.7), baseMaterial(0x6f5a74));
+    roof.position.set(0, bh + 0.17, 1.45 + bd / 2 - 0.2);
+    g.add(roof);
+    COLLIDERS.push({ x: CLUB.doorX, z: CLUB.doorZ + 0.5 + 1.45 + bd / 2 - 0.2, hw: bw / 2, hd: bd / 2 });
+  } catch (e) { console.warn('[club] mass failed: ' + (e && e.message)); }
   const dark = new THREE.MeshBasicMaterial({ color: 0x140f1f });
   const frameM = new THREE.MeshBasicMaterial({ color: 0x6a5a8c });
   const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; };
   // عمودين + عتبة
-  add(new THREE.BoxGeometry(0.45, 3.4, 0.45), frameM, -2.4, 1.7, -0.9);
-  add(new THREE.BoxGeometry(0.45, 3.4, 0.45), frameM, 2.4, 1.7, -0.9);
-  add(new THREE.BoxGeometry(5.6, 0.55, 0.5), frameM, 0, 3.55, -0.9);
+  add(new THREE.BoxGeometry(0.45, 3.4, 0.45), frameM, -2.4, 1.7, -1.95);
+  add(new THREE.BoxGeometry(0.45, 3.4, 0.45), frameM, 2.4, 1.7, -1.95);
+  add(new THREE.BoxGeometry(5.6, 0.55, 0.5), frameM, 0, 3.55, -1.95);
   // خلفية داكنة مقفولة، الباب نيون في نصها
-  const wallM2 = new THREE.MeshBasicMaterial({ color: 0x4b3f66 });
+  let wallM2;
+  try { wallM2 = facadeMaterial(2, 4.5, 6.0, 0x6d5578); } catch (e) { wallM2 = new THREE.MeshBasicMaterial({ color: 0x4b3f66 }); }
   // الحيطة مقسومة: فتحة باب حقيقية في النص، مش لوحة سودة
   add(new THREE.BoxGeometry(4.5, 6.0, 0.4), wallM2, -3.75, 3.0, -1.45);
   add(new THREE.BoxGeometry(4.5, 6.0, 0.4), wallM2, 3.75, 3.0, -1.45);
@@ -4935,44 +4946,57 @@ function buildClubFront() {
   add(new THREE.BoxGeometry(2.4, 1.05, 0.55), lobCounter, 0, 0.52, -3.6);
   add(new THREE.BoxGeometry(2.5, 0.10, 0.65), lobNeon2, 0, 1.08, -3.6);
   const lobGlow = new THREE.PointLight(0xff5aa8, 22, 7, 1.6); lobGlow.position.set(0, 2.2, -3.2); g.add(lobGlow);
+  add(new THREE.BoxGeometry(2.9, 2.2, 0.06), new THREE.MeshBasicMaterial({ color: 0x3a1c34 }), 0, 1.5, -4.05);
   // شبابيك مضاءة على الواجهة
   const winM = new THREE.MeshBasicMaterial({ color: 0xffc98a });
   for (const [wx, wy] of [[-4.6, 4.3], [-3.2, 4.3], [3.2, 4.3], [4.6, 4.3], [-4.6, 2.2], [4.6, 2.2]]) {
-    add(new THREE.BoxGeometry(0.9, 1.1, 0.06), winM, wx, wy, -1.22);
+    add(new THREE.BoxGeometry(0.9, 1.1, 0.06), winM, wx, wy, -1.96);
   }
   // إطار شبابيك + كرسي الحيطة، عشان الواجهة ما تبقاش لوح بنفسجي فاضي
   const winFrame = new THREE.MeshBasicMaterial({ color: 0x2b2140 });
   for (const [wx, wy] of [[-4.6, 4.3], [-3.2, 4.3], [3.2, 4.3], [4.6, 4.3], [-4.6, 2.2], [4.6, 2.2]]) {
-    add(new THREE.BoxGeometry(1.14, 1.34, 0.05), winFrame, wx, wy, -1.25);
+    add(new THREE.BoxGeometry(1.14, 1.34, 0.05), winFrame, wx, wy, -1.90);
   }
-  add(new THREE.BoxGeometry(12, 0.5, 0.12), new THREE.MeshBasicMaterial({ color: 0x241a33 }), 0, 0.25, -1.22);
-  add(new THREE.BoxGeometry(12, 0.16, 0.12), new THREE.MeshBasicMaterial({ color: 0x35264a }), 0, 3.02, -1.22);
+  add(new THREE.BoxGeometry(12, 0.5, 0.12), new THREE.MeshBasicMaterial({ color: 0x241a33 }), 0, 0.25, -1.85);
+  add(new THREE.BoxGeometry(12, 0.16, 0.12), new THREE.MeshBasicMaterial({ color: 0x35264a }), 0, 3.02, -1.85);
   const neonPink2 = new THREE.MeshBasicMaterial({ color: 0xc9568a });
   const neonCyan2 = new THREE.MeshBasicMaterial({ color: 0x35e0ff });
   const neonBox = (w, h, mat, x, y, z) => add(new THREE.BoxGeometry(w, h, 0.09), mat, x, y, z);
-  neonBox(2.0, 0.08, neonPink2, 0, 2.72, -1.02);
-  neonBox(2.0, 0.08, neonPink2, 0, 0.06, -1.02);
-  neonBox(0.08, 2.74, neonPink2, -1.0, 1.39, -1.02);
-  neonBox(0.08, 2.74, neonPink2, 1.0, 1.39, -1.02);
+  neonBox(2.0, 0.08, neonPink2, 0, 2.72, -1.92);
+  neonBox(2.0, 0.08, neonPink2, 0, 0.06, -1.92);
+  neonBox(0.08, 2.74, neonPink2, -1.0, 1.39, -1.92);
+  neonBox(0.08, 2.74, neonPink2, 1.0, 1.39, -1.92);
   // لافتة العلامة فوق البوابة
   try {
     // لافتة كبيرة مقروءة فوق البوابة: اللوك-أب على لوح غامق
     const board = new THREE.Mesh(new THREE.BoxGeometry(3.9, 1.45, 0.14), new THREE.MeshBasicMaterial({ color: 0x150e21 }));
-    board.position.set(0, 4.45, -1.0); g.add(board);
-    const tex = new THREE.TextureLoader().load('assets/ui/gemex-lockup.png');
+    board.position.set(0, 4.45, -1.95); g.add(board);
+    // لافتة مرسومة على كانفس: مضمونة تبان، مش مستنية صورة تحمّل
+    const sc = document.createElement('canvas'); sc.width = 512; sc.height = 170;
+    const sx2 = sc.getContext('2d');
+    sx2.clearRect(0, 0, 512, 170);
+    sx2.font = '800 104px system-ui, sans-serif';
+    sx2.textAlign = 'center'; sx2.textBaseline = 'middle';
+    sx2.fillStyle = '#ffd97a';
+    sx2.fillText('GEMEX', 256, 78);
+    sx2.font = '600 26px system-ui, sans-serif';
+    sx2.fillStyle = '#c9568a';
+    sx2.fillText('NIGHT  CLUB', 256, 140);
+    const tex = new THREE.CanvasTexture(sc);
+    tex.colorSpace = THREE.SRGBColorSpace;
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 1.2), new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
-    sign.position.set(0, 4.45, -0.90); g.add(sign);
+    sign.position.set(0, 4.45, -2.08); sign.rotation.y = Math.PI; g.add(sign);
     const bar = new THREE.Mesh(new THREE.BoxGeometry(3.9, 0.10, 0.12), neonCyan2);
-    bar.position.set(0, 3.70, -0.95); g.add(bar);
+    bar.position.set(0, 3.70, -1.99); g.add(bar);
   } catch (e) {}
   // حبال VIP على الجنبين
   const goldM = new THREE.MeshStandardMaterial({ color: 0xb8a35a, roughness: 0.3, metalness: 0.85 });
   const ropeM2 = new THREE.MeshStandardMaterial({ color: 0x8d1f3d, roughness: 0.7 });
   for (const sx of [-4.6, -2.9, 2.9, 4.6]) {
-    add(new THREE.CylinderGeometry(0.05, 0.05, 1.0, 8), goldM, sx, 0.5, 0.9);
+    add(new THREE.CylinderGeometry(0.05, 0.05, 1.0, 8), goldM, sx, 0.5, -2.35);
   }
   for (const [cx2, w2] of [[-3.75, 1.7], [3.75, 1.7]]) {
-    const rope = add(new THREE.CylinderGeometry(0.045, 0.045, w2, 8), ropeM2, cx2, 0.95, 0.9);
+    const rope = add(new THREE.CylinderGeometry(0.045, 0.045, w2, 8), ropeM2, cx2, 0.95, -2.35);
     rope.rotation.z = Math.PI / 2;
   }
   // إضاءة على المدخل
