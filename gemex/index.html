@@ -5368,13 +5368,14 @@ function instancedFromModel(tpl, mats, parent, bake) {
 }
 async function buildRail() {
   try {
-    const [trackGlb, platGlb, canGlb, shelGlb, benchGlb, tramGlb] = await Promise.all([
+    const [trackGlb, platGlb, canGlb, shelGlb, benchGlb, tramGlb, vendGlb] = await Promise.all([
       gltfLoader.loadAsync('assets/rail/track.glb'),
       gltfLoader.loadAsync('assets/rail/platform.glb'),
       gltfLoader.loadAsync('assets/rail/canopy.glb'),
       gltfLoader.loadAsync('assets/rail/shelter.glb'),
       gltfLoader.loadAsync('assets/rail/bench.glb'),
-      gltfLoader.loadAsync('assets/rail/tram_ks.glb')
+      gltfLoader.loadAsync('assets/rail/tram_ks.glb'),
+      gltfLoader.loadAsync('assets/rail/ticket_machine.glb').catch(() => null)
     ]);
     const grp = new THREE.Group(); grp.name = 'rail'; scene.add(grp);
     if (!window.__zCap) window.__zCap = () => RAIL_Z + 8.5;   // اللاعب يقدر يمشي لحد رصيف المحطة
@@ -5410,6 +5411,21 @@ async function buildRail() {
       const shel = shelGlb.scene.clone(true); shel.position.set(-9, 0.05, 0); sgrp.add(shel);
       const bmA = benchGlb.scene.clone(true); bmA.position.set(4, 0.05, 0.6); sgrp.add(bmA);
       const bmB = benchGlb.scene.clone(true); bmB.position.set(10, 0.05, 0.6); sgrp.add(bmB);
+      // ماكينة التذاكر: موديل حقيقي بملمس، على حرف الرصيف ناحية القضبان
+      if (vendGlb) {
+        const vm = vendGlb.scene.clone(true);
+        vm.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+        const vb = bb(vm), vs = vb.getSize(new THREE.Vector3());
+        const sc = 1.85 / Math.max(0.001, vs.y);
+        vm.scale.setScalar(sc);
+        vm.position.set(1.4, -vb.min.y * sc + 0.06, -1.3);
+        vm.rotation.y = Math.PI;
+        sgrp.add(vm);
+        const mw = { x: st.x + 1.4, z: RAIL_Z + 4.6 - 1.3 };
+        COLLIDERS.push({ x: mw.x, z: mw.z, hw: 0.55, hd: 0.45 });
+        TRANSIT.machines.push(mw);
+        console.log('[rail] machine ' + mw.x.toFixed(1) + ',' + mw.z.toFixed(1) + ' h ' + (vs.y * sc).toFixed(2) + ' tex ' + (() => { let n = 0; vm.traverse(o => { if (o.isMesh && o.material && o.material.map) n++; }); return n; })());
+      }
     }
     // الترام
     const tg = new THREE.Group();
@@ -5430,8 +5446,15 @@ async function buildRail() {
 // ------------------------------------------------------------------ نظام التذاكر والركوب
 const FARE = 5;
 const STATION_NAME = ['محطة غرب الكورنيش', 'محطة شرق الكورنيش'];
-const TRANSIT = { ticket: null, receipts: [], prompt: null, panel: null, toast: null, doors: false };
+const TRANSIT = { ticket: null, receipts: [], prompt: null, panel: null, toast: null, doors: false, machines: [] };
 function stName(i) { return STATION_NAME[i] || ('محطة ' + (i + 1)); }
+function nearMachineIdx() {
+  for (let i = 0; i < TRANSIT.machines.length; i++) {
+    const m = TRANSIT.machines[i];
+    if (Math.hypot(player.position.x - m.x, player.position.z - m.z) < 3.4) return i;
+  }
+  return -1;
+}
 function nearStationIdx() {
   for (let i = 0; i < STATIONS.length; i++) {
     if (Math.hypot(player.position.x - STATIONS[i].x, player.position.z - (RAIL_Z + 4.6)) < 8.5) return i;
@@ -5464,7 +5487,7 @@ function transitEls() {
     + 'box-shadow:0 8px 20px rgba(0,0,0,.45)';
   document.body.appendChild(toast);
   TRANSIT.prompt = p; TRANSIT.panel = panel; TRANSIT.toast = toast;
-  p.onclick = () => { const i = nearStationIdx(); if (i >= 0) openMachine(i); };
+  p.onclick = () => { const i = nearMachineIdx(); if (i >= 0) openMachine(i); else { const j = nearStationIdx(); if (j >= 0) openMachine(j); } };
 }
 function tkToast(msg) {
   transitEls();
@@ -5552,7 +5575,8 @@ function transitTick(dt) {
   }
   if (TRAM.riding && TRANSIT.ticket && TRANSIT.doors && st === TRANSIT.ticket.to) exitTram(st);
   transitEls();
-  const i = nearStationIdx();
+  const mi = nearMachineIdx();
+  const i = mi >= 0 ? mi : nearStationIdx();
   const p = TRANSIT.prompt;
   if (i >= 0 && !TRANSIT.ticket && p.style.display === 'none' && TRANSIT.panel.style.display === 'none') {
     p.textContent = '🎫 اضغط واشتري تذكرة من الماكينة';
