@@ -4049,7 +4049,7 @@ const MISSION_1 = {
   id: 'ride-before-dawn',
   title: 'مشوار قبل الفجر',
   lines: [
-    { who: 'يوسف', text: 'الو… معاك يوسف. أنا واقف على ناصية السوق ومحتاج حد يوصلني المرسى قبل الفجر.' },
+    { who: 'يوسف', text: 'ألو، يوسف معاك. أنا عند السوق ومحتاج توصّلني المرسى قبل الفجر.' },
     { who: 'أنت', text: 'طيب أنا جاي، استنى مكانك.' },
     { who: 'يوسف', text: 'خد بالك، في ناس مش طايقة المرسى اليومين دول. امشي في النور.' }
   ],
@@ -4228,9 +4228,9 @@ function gmBox() {
   if (el) return el;
   el = document.createElement('div');
   el.id = 'gm';
-  el.style.cssText = 'position:fixed;left:12px;right:12px;bottom:186px;z-index:24;display:none;flex-direction:column;gap:8px;font-family:Cairo,system-ui;direction:rtl';
-  el.innerHTML = '<div id="gmtop" style="display:flex;justify-content:space-between;align-items:center;font:700 13px Cairo;color:#f4c964"></div>'
-    + '<div id="gmbox" style="background:rgba(6,10,14,.86);border:1px solid rgba(255,255,255,.16);border-radius:16px;padding:13px 15px;color:#eef4f8;font:400 15px/1.65 Cairo"></div>';
+  el.style.cssText = 'position:fixed;left:140px;right:164px;bottom:16px;z-index:24;display:none;flex-direction:column;gap:3px;font-family:Cairo,system-ui;direction:rtl;pointer-events:auto';
+  el.innerHTML = '<div id="gmtop" style="display:flex;justify-content:space-between;align-items:center;font:600 12px Cairo;color:#ffd97a;text-shadow:0 1px 3px rgba(0,0,0,.95),0 0 12px rgba(0,0,0,.75)"></div>'
+    + '<div id="gmbox" style="color:#fff;font:500 15px/1.5 Cairo;text-shadow:0 1px 2px rgba(0,0,0,.95),0 2px 8px rgba(0,0,0,.85),0 0 20px rgba(0,0,0,.6)"></div>';
   document.body.appendChild(el);
   return el;
 }
@@ -6349,7 +6349,11 @@ window.__polPunch = () => { const P = window.__player; let hit = false; for (con
   border-radius:50%;box-shadow:0 8px 24px rgba(0,0,0,.55),0 0 0 1px rgba(240,180,41,.25) inset;
   -webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
 @media (orientation: landscape) and (max-height:470px){ #mm{width:112px;height:112px;top:8px;left:8px} }
+#subshade{position:fixed;left:0;right:0;bottom:0;height:132px;z-index:23;pointer-events:none;
+  background:linear-gradient(to top,rgba(4,7,10,.72) 0%,rgba(4,7,10,.42) 38%,rgba(4,7,10,0) 100%)}
+@media (orientation:landscape) and (max-height:470px){ #subshade{height:104px} #gm{left:132px;right:156px;bottom:12px} #gmbox{font-size:14px!important;line-height:1.45!important} }
 </style>
+<div id="subshade"></div>
 <script type="module" src="flat.js"></script>
 <script type="module" src="street.js"></script>
 <script type="module" src="world/cinematic/cinematic.js"></script>
