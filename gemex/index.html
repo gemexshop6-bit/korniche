@@ -4898,6 +4898,8 @@ function buildClubFront() {
   if (CLUBFRONT.built) return;
   const g = new THREE.Group();
   g.position.set(CLUB.doorX, 0, CLUB.doorZ + 1.2);
+  // الواجهة القديمة كانت واقفة في نص الطريق: مفيش رسم لحد ما تتبني في خط العمارات
+  g.visible = false;
   const dark = new THREE.MeshBasicMaterial({ color: 0x140f1f });
   const frameM = new THREE.MeshBasicMaterial({ color: 0x6a5a8c });
   const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; };
