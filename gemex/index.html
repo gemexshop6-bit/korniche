@@ -4056,53 +4056,89 @@ function skySign() {
 function skyHeli() {
   if (SKY.heli) return SKY.heli;
   const g = new THREE.Group();
-  const body = new THREE.MeshStandardMaterial({ color: 0x2a3038, roughness: 0.45, metalness: 0.55 });
-  const glass = new THREE.MeshStandardMaterial({ color: 0x8fb6c9, roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.75 });
-  const hull = new THREE.Mesh(new THREE.SphereGeometry(1.9, 18, 12), body);
-  hull.scale.set(1.5, 1.0, 1.0); hull.castShadow = true; g.add(hull);
-  const nose = new THREE.Mesh(new THREE.SphereGeometry(1.25, 16, 10), glass);
-  nose.scale.set(1.15, 0.85, 0.9); nose.position.set(2.1, 0.1, 0); g.add(nose);
-  const boom = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.16, 6.4, 10), body);
-  boom.rotation.z = Math.PI / 2; boom.position.set(-5.0, 0.35, 0); boom.castShadow = true; g.add(boom);
-  const fin = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.5, 0.16), body);
-  fin.position.set(-7.9, 0.9, 0); g.add(fin);
-  const skidMat = new THREE.MeshStandardMaterial({ color: 0x1b1f24, roughness: 0.7, metalness: 0.3 });
-  [-1.0, 1.0].forEach((z) => {
-    const s = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 4.6, 8), skidMat);
-    s.rotation.z = Math.PI / 2; s.position.set(0.2, -2.0, z); g.add(s);
-    [-1.4, 1.4].forEach((x) => {
-      const st = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.0, 0.12), skidMat);
-      st.position.set(x, -1.5, z); g.add(st);
+  const shell = new THREE.MeshStandardMaterial({ color: 0x66757f, roughness: 0.55, metalness: 0.35, emissive: 0x28323a, emissiveIntensity: 1 });
+  const belly = new THREE.MeshStandardMaterial({ color: 0x9aa8b3, roughness: 0.6, metalness: 0.2, emissive: 0x333d46, emissiveIntensity: 1 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x252b31, roughness: 0.7, metalness: 0.4, emissive: 0x161c21, emissiveIntensity: 1 });
+  const glass = new THREE.MeshStandardMaterial({ color: 0x9fd0e8, roughness: 0.08, metalness: 0.1, emissive: 0x22414f, emissiveIntensity: 1, transparent: true, opacity: 0.88 });
+  // البدن: بيضة كبيرة، وضهرها فاتح من تحت عشان تبان من الشارع
+  const body = new THREE.Mesh(new THREE.SphereGeometry(2.3, 20, 14), shell);
+  body.scale.set(1.55, 1.05, 1.0); body.castShadow = true; g.add(body);
+  const bel = new THREE.Mesh(new THREE.SphereGeometry(2.28, 20, 12), belly);
+  bel.scale.set(1.5, 0.6, 0.98); bel.position.y = -0.66; g.add(bel);
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(1.35, 18, 12), glass);
+  nose.scale.set(1.1, 0.9, 0.92); nose.position.set(2.55, 0.15, 0); g.add(nose);
+  const chin = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.5, 1.3), dark);
+  chin.position.set(2.4, -1.2, 0); g.add(chin);
+  // ذيل: عمود طويل رفيع + دفة + روتور الذيل
+  const boom = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.19, 6.8, 12), shell);
+  boom.rotation.z = Math.PI / 2; boom.position.set(-5.3, 0.45, 0); boom.castShadow = true; g.add(boom);
+  const fin = new THREE.Mesh(new THREE.BoxGeometry(1.15, 2.0, 0.2), shell);
+  fin.position.set(-8.6, 1.25, 0); g.add(fin);
+  const stab = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.14, 2.7), shell);
+  stab.position.set(-7.3, 0.45, 0); g.add(stab);
+  const trotor = new THREE.Group();
+  const tb1 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.7, 0.3), dark);
+  const tb2 = tb1.clone(); tb2.rotation.z = Math.PI / 2;
+  trotor.add(tb1, tb2);
+  trotor.position.set(-8.6, 1.3, 0.42); g.add(trotor);
+  // كراسي الهبوط
+  [-1.35, 1.35].forEach((z) => {
+    const skid = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 5.4, 8), dark);
+    skid.rotation.z = Math.PI / 2; skid.position.set(0.1, -2.55, z); g.add(skid);
+    [-1.6, 1.6].forEach((x) => {
+      const st = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 1.15, 6), dark);
+      st.position.set(x, -1.95, z); g.add(st);
     });
   });
-  const rotorMat = new THREE.MeshStandardMaterial({ color: 0x14171b, roughness: 0.6, metalness: 0.3, transparent: true, opacity: 0.55 });
-  const rotor = new THREE.Mesh(new THREE.CylinderGeometry(6.2, 6.2, 0.06, 24), rotorMat);
-  rotor.position.set(0, 2.15, 0); g.add(rotor);
-  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.9, 8), body);
-  mast.position.set(0, 1.7, 0); g.add(mast);
-  const trotor = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 0.05, 16), rotorMat);
-  trotor.rotation.x = Math.PI / 2; trotor.position.set(-7.9, 0.95, 0.2); g.add(trotor);
-  // البانر اللي بتسحبه
+  // الروتور: ٤ ريش + قرص شفاف بيبان كأنه داير
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.42, 10), dark);
+  hub.position.set(0, 2.0, 0); g.add(hub);
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.9, 8), shell);
+  mast.position.set(0, 1.6, 0); g.add(mast);
+  const rotor = new THREE.Group();
+  for (let i = 0; i < 4; i++) {
+    const bl = new THREE.Mesh(new THREE.BoxGeometry(7.4, 0.09, 0.62), dark);
+    bl.position.set(0, 0, 0);
+    const arm = new THREE.Group(); arm.add(bl); bl.position.x = 3.7;
+    arm.rotation.y = i * Math.PI / 2;
+    rotor.add(arm);
+  }
+  rotor.position.set(0, 2.05, 0); g.add(rotor);
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(7.5, 7.5, 0.03, 32),
+    new THREE.MeshBasicMaterial({ color: 0x2b333a, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide }));
+  disc.position.set(0, 2.06, 0); g.add(disc);
+  // أنوار ملاحية
+  const navL = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff3b30 }));
+  navL.position.set(-0.6, -0.5, 2.15); g.add(navL);
+  const navR = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), new THREE.MeshBasicMaterial({ color: 0x2fd06a }));
+  navR.position.set(-0.6, -0.5, -2.15); g.add(navR);
+  // البانر
   const cv = skyTextCanvas('فلسطين حرة', 250, 900, 'banner');
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
   SKY.lastBannerTex = tex;
-  const ban = new THREE.Mesh(new THREE.PlaneGeometry(20, 5),
-    new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
-  ban.position.set(-19.5, -1.0, 0);
-  ban.rotation.order = 'YXZ';
-  ban.rotation.y = Math.PI;    // وش البانر ناحية الشارع، مش ضهره
-  ban.rotation.x = 0.8;        // ومائل لتحت شوية عشان يتقري من الأرض
-  g.add(ban);
+  // وشّين للبانر: وش ناحية الشارع ووش تاني، وإلا الكلام بيتقري مقلوب من ناحية
+  const banGeo = new THREE.PlaneGeometry(24, 6);
+  const banMat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.FrontSide, depthWrite: false });
+  const banWrap = new THREE.Group();
+  banWrap.position.set(-23.5, -1.4, 0);
+  banWrap.rotation.order = 'YXZ';
+  banWrap.rotation.x = 0.8;
+  const ban = new THREE.Mesh(banGeo, banMat);
+  ban.rotation.y = Math.PI; ban.position.z = 0.04;
+  const banBack = new THREE.Mesh(banGeo, banMat);
+  banBack.rotation.y = 0; banBack.position.z = -0.04;
+  banWrap.add(ban); banWrap.add(banBack);
+  g.add(banWrap);
   const ropeMat = new THREE.MeshBasicMaterial({ color: 0x9aa4ae });
-  [-7.6, 7.6].forEach((bx) => {
-    const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 9.2, 6), ropeMat);
-    rope.rotation.z = Math.PI / 2; rope.position.set(-9.4, 0.4, 0); g.add(rope);
-    const drop = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.6, 6), ropeMat);
-    drop.position.set(-5.6 + bx * 0.0, 0.2, 0); drop.position.x = -5.6; drop.position.y = 1.0; g.add(drop);
+  [-0.6, 0.6].forEach((rz) => {
+    const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 3.4, 6), ropeMat);
+    rope.rotation.z = Math.PI / 2;
+    rope.position.set(-10.1, 0.9, rz);
+    g.add(rope);
   });
   g.visible = false;
   scene.add(g);
-  SKY.heli = g; SKY.rotor = rotor; SKY.trotor = trotor; SKY.banner = ban;
+  SKY.heli = g; SKY.rotor = rotor; SKY.trotor = trotor; SKY.banner = banWrap;
   return g;
 }
 function skySparkTex() {
@@ -4120,25 +4156,43 @@ function skySparkTex() {
   return t;
 }
 function skyFirework(x, y, z, color) {
-  const n = 170;
-  const pos = new Float32Array(n * 3), vel = new Float32Array(n * 3);
+  const n = 190;
+  const base = new THREE.Color(color);
+  const pos = new Float32Array(n * 3), vel = new Float32Array(n * 3), col = new Float32Array(n * 3);
+  const tpos = new Float32Array(n * 6), tcol = new Float32Array(n * 6);
   for (let i = 0; i < n; i++) {
     const th = Math.random() * 6.2832, ph = Math.acos(2 * Math.random() - 1);
-    const sp = 9 + Math.random() * 13;
+    const sp = 13 + Math.random() * 16;
     vel[i * 3] = Math.sin(ph) * Math.cos(th) * sp;
     vel[i * 3 + 1] = Math.cos(ph) * sp;
     vel[i * 3 + 2] = Math.sin(ph) * Math.sin(th) * sp;
+    const c = base.clone().offsetHSL((Math.random() - 0.5) * 0.07, 0, (Math.random() - 0.5) * 0.15);
+    col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+    tcol[i * 6] = c.r; tcol[i * 6 + 1] = c.g; tcol[i * 6 + 2] = c.b;
+    tcol[i * 6 + 3] = c.r * 0.25; tcol[i * 6 + 4] = c.g * 0.25; tcol[i * 6 + 5] = c.b * 0.25;
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const mat = new THREE.PointsMaterial({
-    color, size: 1.7, map: skySparkTex(), transparent: true, opacity: 1, depthWrite: false,
-    blending: THREE.AdditiveBlending, sizeAttenuation: true, fog: false, alphaTest: 0.02
-  });
-  const pts = new THREE.Points(geo, mat);
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const pts = new THREE.Points(geo, new THREE.PointsMaterial({
+    size: 1.9, map: skySparkTex(), vertexColors: true, transparent: true, opacity: 1,
+    depthWrite: false, blending: THREE.NormalBlending, sizeAttenuation: true, fog: false, alphaTest: 0.02
+  }));
   pts.position.set(x, y, z);
-  scene.add(pts);
-  SKY.bursts.push({ pts, vel, life: 0, max: 2.8 });
+  const tgeo = new THREE.BufferGeometry();
+  tgeo.setAttribute('position', new THREE.BufferAttribute(tpos, 3));
+  tgeo.setAttribute('color', new THREE.BufferAttribute(tcol, 3));
+  const lines = new THREE.LineSegments(tgeo, new THREE.LineBasicMaterial({
+    vertexColors: true, transparent: true, opacity: 0.85, depthWrite: false, fog: false
+  }));
+  lines.position.set(x, y, z);
+  const flash = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: skySparkTex(), color, transparent: true, opacity: 1,
+    blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+  }));
+  flash.position.set(x, y, z); flash.scale.setScalar(9);
+  scene.add(pts); scene.add(lines); scene.add(flash);
+  SKY.bursts.push({ pts, lines, flash, vel, pos, tpos, n, life: 0, max: 3.6 });
 }
 function skyArm() {
   if (SKY.phase !== 'idle') return;
@@ -4163,18 +4217,29 @@ function skyTick(dt) {
   for (let i = SKY.bursts.length - 1; i >= 0; i--) {
     const b = SKY.bursts[i];
     b.life += dt;
-    const p = b.pts.geometry.attributes.position.array;
-    for (let j = 0; j < p.length; j += 3) {
-      p[j] += b.vel[j] * dt;
-      p[j + 1] += b.vel[j + 1] * dt;
-      p[j + 2] += b.vel[j + 2] * dt;
-      b.vel[j + 1] -= 7.5 * dt;
-      b.vel[j] *= 0.985; b.vel[j + 2] *= 0.985;
+    const k = Math.min(1, b.life / b.max);
+    const p = b.pos, tp = b.tpos;
+    for (let j = 0; j < b.n; j++) {
+      const j3 = j * 3, j6 = j * 6;
+      b.vel[j3] *= (1 - 1.15 * dt); b.vel[j3 + 1] *= (1 - 1.15 * dt); b.vel[j3 + 2] *= (1 - 1.15 * dt);
+      b.vel[j3 + 1] -= 9.2 * dt;
+      p[j3] += b.vel[j3] * dt; p[j3 + 1] += b.vel[j3 + 1] * dt; p[j3 + 2] += b.vel[j3 + 2] * dt;
+      tp[j6] = p[j3]; tp[j6 + 1] = p[j3 + 1]; tp[j6 + 2] = p[j3 + 2];
+      tp[j6 + 3] = p[j3] - b.vel[j3] * 0.13; tp[j6 + 4] = p[j3 + 1] - b.vel[j3 + 1] * 0.13; tp[j6 + 5] = p[j3 + 2] - b.vel[j3 + 2] * 0.13;
     }
     b.pts.geometry.attributes.position.needsUpdate = true;
-    b.pts.material.opacity = Math.max(0, 1 - b.life / b.max);
+    b.lines.geometry.attributes.position.needsUpdate = true;
+    const al = Math.max(0, 1 - k * k);
+    b.pts.material.opacity = al;
+    b.lines.material.opacity = 0.7 * al;
+    const fk = Math.min(1, b.life / 0.3);
+    b.flash.material.opacity = Math.max(0, 1 - fk);
+    b.flash.scale.setScalar(9 + fk * 26);
     if (b.life >= b.max) {
-      scene.remove(b.pts); b.pts.geometry.dispose(); b.pts.material.dispose();
+      scene.remove(b.pts); scene.remove(b.lines); scene.remove(b.flash);
+      b.pts.geometry.dispose(); b.pts.material.dispose();
+      b.lines.geometry.dispose(); b.lines.material.dispose();
+      b.flash.material.dispose();
       SKY.bursts.splice(i, 1);
     }
   }
@@ -4187,7 +4252,7 @@ function skyTick(dt) {
   SKY.heliX += 26 * dt;
   h.position.set(SKY.heliX, 56 + Math.sin(now / 3000) * 1.2, 26);
   if (SKY.rotor) SKY.rotor.rotation.y += dt * 26;
-  if (SKY.trotor) SKY.trotor.rotation.x += dt * 30;
+  if (SKY.trotor) SKY.trotor.rotation.z += dt * 30;
   if (SKY.banner) SKY.banner.rotation.z = Math.sin(now / 420) * 0.05;
   if (SKY.heliX > 320) {
     SKY.heliOn = false;
@@ -4204,6 +4269,7 @@ window.__sky = () => ({
 window.__skyArm = skyArm;
 window.__skyHeliNow = () => { SKY.phase = 'run'; skyPassStart(); };
 window.__skySign = skySign;
+window.__skyBurst = () => { for (let i = 0; i < 3; i++) setTimeout(() => skyFirework(-30 + i * 22, 44 + i * 5, 26, [0xffd27a, 0x7fe0a0, 0xff9ec4][i]), i * 260); };
 window.__skyPlace = (x) => { SKY.phase = 'run'; SKY.heliOn = true; SKY.heliX = x; const h = skyHeli(); h.visible = true; h.position.set(x, 56, 26); };
 window.__skyReady = true;
 
