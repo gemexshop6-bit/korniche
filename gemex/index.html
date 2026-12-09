@@ -5453,9 +5453,9 @@ function tkToast(msg) {
 function moneySync() {
   const m = document.getElementById('phMoney');
   if (m) m.textContent = '💰 ' + (GM.money || 0);
-  const bar = document.getElementById('gmTop');
+  const bar = document.getElementById('gmtop');
   if (bar) { const sp = bar.querySelectorAll('span'); if (sp.length) sp[sp.length - 1].textContent = GM.money ? ('💰 ' + GM.money) : ''; }
-  const top = document.getElementById('gmTop');
+  const top = bar;
   if (top && GM.mode === 'line') top.innerHTML = '<span>' + (GM.who || '') + '</span><span style="opacity:.75">' + (GM.money ? ('💰 ' + GM.money) : '') + '</span>';
 }
 function openMachine(from) {
