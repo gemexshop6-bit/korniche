@@ -27,7 +27,7 @@
 <body>
 <div id="wrap"><canvas id="c"></canvas></div>
 <div id="ov">
-  <img id="ovbg" src="assets/ui/hero-gemex.jpg" alt="">
+  <img id="ovbg" src="assets/ui/title-gemex.jpg" alt="">
   <div id="ovshade"></div>
   <div id="ovbrand">
     <img class="ovgem" src="assets/ui/gemex-mark.png" alt="Gemex">
@@ -35,10 +35,22 @@
     <div id="ovtag">عالم مفتوح — الإسكندرية</div>
   </div>
   <div id="ovmenu">
-    <button class="mbtn primary" id="mPlay">▶ العب</button>
+    <button class="mbtn primary sel" id="mPlay">العب</button>
     <button class="mbtn" id="mStory">الفيلم</button>
     <button class="mbtn" id="mChars">الشخصيات</button>
+    <button class="mbtn" id="mSettings">الإعدادات</button>
   </div>
+  <div id="setpanel">
+    <div id="sethead"><span>الإعدادات</span><button id="setClose">إغلاق</button></div>
+    <div class="setrow"><div class="setlbl">الجرافيك</div><div class="setopts">
+      <button class="sopt" data-q="1.25">عالي</button><button class="sopt sel" data-q="0.9">متوسط</button><button class="sopt" data-q="0.6">منخفض</button>
+    </div></div>
+    <div class="setrow"><div class="setlbl">حجم التحكم</div><div class="setopts">
+      <button class="sopt sel" data-c="1">عادي</button><button class="sopt" data-c="1.22">كبير</button>
+    </div></div>
+  </div>
+  <button id="ovmute" aria-label="الصوت">🔊</button>
+  <div id="ovmeta"><span id="ovbuild">BUILD 0.9.3</span><span id="ovcred">جيمكس · فريق التطوير</span></div>
   <div id="chars">
     <div id="charshead"><span>شخصيات جيمكس</span><button id="charsClose">إغلاق</button></div>
     <div id="charslist">
@@ -74,7 +86,7 @@
     <div id="ovstage">بحمّل…</div>
     <pre id="overr"></pre>
   </div>
-  <div id="ovbar"><div id="ovtrack"><div id="ovfill"></div></div><div id="ovlbl">بحمّل المدينة…</div><div id="ovtip">نصيحة: اسحب بإصبعك للف الكاميرا</div></div>
+  <div id="ovbar"><div id="ovtrack"><div id="ovfill"></div></div><div id="ovlbl">بحمّل المدينة… <span id="ovpct">0%</span></div><div id="ovtip">نصيحة: اسحب بإصبعك للف الكاميرا</div></div>
   <div style="display:none">
     <a id="ovchrome" href="#" style="display:none;margin-top:14px;padding:12px 18px;background:#2f6f8f;color:#fff;border-radius:10px;text-decoration:none;font-weight:700">افتح اللينك في كروم</a>
   </div>
@@ -138,6 +150,8 @@
       window.__fracMax = Math.min(cap, Math.max(window.__fracMax || 0, frac));
       fill.style.width = Math.max(2, Math.min(100, window.__fracMax * 100)) + '%';
     }
+    var pctEl = document.getElementById('ovpct');
+    if(pctEl && typeof frac === 'number') pctEl.textContent = Math.round(Math.min(1, Math.max(0, frac)) * 100) + '%';
     if(lbl && t) lbl.textContent = t;
   };
   var failed = false;
@@ -163,6 +177,8 @@
   };
   window.__ovDone = function(){ ready = true; window.__allowFull = true; var f=document.getElementById('ovfill'); if(f) f.style.width='100%'; var o = document.getElementById('ov'); if(o){ o.classList.add('menu'); } };
   window.__ovPlay = function(story){
+    if(window.__titleCam) window.__titleCam.on = false;
+    if(window.__audio && window.__audio.stop) window.__audio.stop();
     var o = document.getElementById('ov');
     if(o){ o.classList.add('done'); setTimeout(function(){ if(o && o.parentNode) o.parentNode.removeChild(o); }, 500); }
     if(story){ setTimeout(function(){ var b = document.getElementById('cineGo'); if(b){ b.click(); } }, 320); }
@@ -196,6 +212,81 @@
     var mc = document.getElementById('mChars'), o2 = document.getElementById('ov'), cc = document.getElementById('charsClose');
     if(mc) mc.onclick = function(){ if(o2) o2.classList.add('chars'); };
     if(cc) cc.onclick = function(){ if(o2) o2.classList.remove('chars'); };
+    var ms2 = document.getElementById('mSettings'), sp = document.getElementById('setpanel'), sc = document.getElementById('setClose');
+    if(ms2) ms2.onclick = function(){ if(sp) sp.classList.add('on'); };
+    if(sc) sc.onclick = function(){ if(sp) sp.classList.remove('on'); };
+    var menu = document.getElementById('ovmenu');
+    function setSel(el){ if(!menu) return; var bs = menu.querySelectorAll('.mbtn'); for(var i=0;i<bs.length;i++) bs[i].classList.toggle('sel', bs[i]===el); }
+    if(menu){
+      var bs = menu.querySelectorAll('.mbtn');
+      for(var i=0;i<bs.length;i++){ (function(b){
+        b.addEventListener('touchstart', function(){ setSel(b); }, {passive:true});
+        b.addEventListener('pointerdown', function(){ setSel(b); });
+        b.addEventListener('pointerenter', function(){ setSel(b); });
+        b.addEventListener('focus', function(){ setSel(b); });
+      })(bs[i]); }
+      document.addEventListener('keydown', function(e){
+        if(!document.getElementById('ov')) return;
+        var arr = [].slice.call(menu.querySelectorAll('.mbtn'));
+        var idx = -1; for(var i=0;i<arr.length;i++) if(arr[i].classList.contains('sel')) idx = i;
+        if(e.key==='ArrowDown'||e.key==='ArrowRight'){ setSel(arr[(idx+1+arr.length)%arr.length]); }
+        else if(e.key==='ArrowUp'||e.key==='ArrowLeft'){ setSel(arr[(idx-1+arr.length)%arr.length]); }
+        else if(e.key==='Enter'||e.key===' '){ if(arr[idx]) arr[idx].click(); }
+      });
+    }
+    var qBtns = [].slice.call(document.querySelectorAll('.sopt[data-q]'));
+    qBtns.forEach(function(b){ b.onclick = function(){ qBtns.forEach(function(x){ x.classList.toggle('sel', x===b); }); try{ if(window.__setQuality) window.__setQuality(parseFloat(b.getAttribute('data-q'))); }catch(e){} }; });
+    var cBtns = [].slice.call(document.querySelectorAll('.sopt[data-c]'));
+    cBtns.forEach(function(b){ b.onclick = function(){ cBtns.forEach(function(x){ x.classList.toggle('sel', x===b); });
+      var k = parseFloat(b.getAttribute('data-c'));
+      var joy = document.getElementById('joy'); if(joy) joy.style.transform = 'scale('+k+')';
+      ['run','jump','punch','car'].forEach(function(id){ var e=document.getElementById(id); if(e) e.style.transform='scale('+k+')'; });
+    }; });
+  })();
+  (function(){
+    var ac=null, master=null, muted=false, started=false, step=0, nextT=0, timer=null, dead=false;
+    var MUTE=document.getElementById('ovmute');
+    function setBtn(){ if(MUTE){ MUTE.textContent = muted ? '🔇' : '🔊'; MUTE.classList.toggle('off', muted); } }
+    function kick(t){ var o=ac.createOscillator(), g=ac.createGain();
+      o.frequency.setValueAtTime(118,t); o.frequency.exponentialRampToValueAtTime(44,t+0.18);
+      g.gain.setValueAtTime(0.85,t); g.gain.exponentialRampToValueAtTime(0.001,t+0.24);
+      o.connect(g); g.connect(master); o.start(t); o.stop(t+0.26); }
+    function hat(t){ var n=Math.floor(ac.sampleRate*0.05), b=ac.createBuffer(1,n,ac.sampleRate), d=b.getChannelData(0);
+      for(var i=0;i<n;i++) d[i]=(Math.random()*2-1)*0.7;
+      var s=ac.createBufferSource(); s.buffer=b; var f=ac.createBiquadFilter(); f.type='highpass'; f.frequency.value=6500;
+      var g=ac.createGain(); g.gain.setValueAtTime(0.1,t); g.gain.exponentialRampToValueAtTime(0.001,t+0.05);
+      s.connect(f); f.connect(g); g.connect(master); s.start(t); s.stop(t+0.06); }
+    function tone(t,freq,dur,type,gain){ var o=ac.createOscillator(), g=ac.createGain();
+      o.type=type; o.frequency.setValueAtTime(freq,t);
+      g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(gain,t+0.012); g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+      o.connect(g); g.connect(master); o.start(t); o.stop(t+dur+0.03); }
+    var bass=[0,0,3,0,5,3,7,5];
+    function sched(){
+      if(!ac || dead) return;
+      while(nextT < ac.currentTime + 0.3){
+        var s8 = step % 8;
+        if(s8%2===0) kick(nextT);
+        if(s8%2===1) hat(nextT);
+        tone(nextT, 55*Math.pow(2, bass[s8]/12), 0.17, 'sawtooth', 0.13);
+        if(s8===0 || s8===4) tone(nextT, 220, 0.26, 'triangle', 0.07);
+        nextT += 0.1875; step++;
+      }
+    }
+    function start(){ if(started || dead) return; started=true;
+      try{ var C=window.AudioContext||window.webkitAudioContext; if(!C){ dead=true; return; }
+        ac=new C(); master=ac.createGain(); master.gain.value = muted?0:0.5; master.connect(ac.destination);
+        nextT=ac.currentTime+0.12; timer=setInterval(sched, 70); sched();
+        if(ac.state==='suspended') ac.resume();
+      }catch(e){ dead=true; }
+    }
+    function setMuted(m){ muted=!!m; if(master) master.gain.value = muted?0:0.5; setBtn(); try{ localStorage.setItem('gemex.mute', muted?'1':'0'); }catch(e){} }
+    function stop(){ try{ clearInterval(timer); if(master){ master.gain.linearRampToValueAtTime(0, (ac?ac.currentTime:0)+0.35); } setTimeout(function(){ try{ if(ac) ac.suspend(); }catch(e){} }, 450); }catch(e){} }
+    try{ muted = localStorage.getItem('gemex.mute')==='1'; }catch(e){}
+    setBtn();
+    if(MUTE){ MUTE.onclick = function(ev){ ev.stopPropagation(); start(); setMuted(!muted); }; }
+    document.addEventListener('pointerdown', function(){ start(); });
+    window.addEventListener('keydown', function(){ start(); });
+    window.__audio = { start:start, stop:stop, mute:setMuted, isMuted:function(){ return muted; } };
   })();
   window.addEventListener('error', function(e){ window.__fail((e && e.message ? e.message : 'error') + (e && e.filename ? ('\n' + e.filename + ':' + e.lineno) : '')); });
   window.addEventListener('unhandledrejection', function(e){ var r = e && e.reason; window.__fail((r && (r.stack || r.message)) ? (r.stack || r.message) : String(r)); });
@@ -2747,6 +2838,22 @@ window.__player = player;
 window.__camAt = (x, y, z, tx, ty, tz) => { window.__camLock = true; cam.position.set(x, y, z); cam.lookAt(tx, ty, tz); camPos.copy(cam.position); camLook.set(tx, ty, tz); renderer.render(scene, cam); return cam.position.toArray().map(v => +v.toFixed(2)); };
 window.__renderer = renderer; window.__scene = scene; window.__cam = cam;
 window.__camFree = () => { window.__camLock = false; };
+window.__titleCam = { on: true, t: 0, baseP: null, baseL: null };
+function titleCamStep(dt){
+  const T = window.__titleCam;
+  if(!T.baseP){ T.baseP = cam.position.clone(); T.baseL = camLook.clone(); }
+  T.t += dt;
+  const fwd = T.baseL.clone().sub(T.baseP); fwd.y = 0;
+  if(fwd.lengthSq() < 1e-4) fwd.set(0, 0, -1);
+  fwd.normalize();
+  const right = new THREE.Vector3(-fwd.z, 0, fwd.x);
+  const d = T.t * 2.4, sw = Math.sin(T.t * 0.22) * 1.8, lift = Math.sin(T.t * 0.31) * 0.22;
+  cam.position.copy(T.baseP).addScaledVector(fwd, d).addScaledVector(right, sw);
+  cam.position.y += lift;
+  const look = T.baseL.clone().addScaledVector(fwd, d).addScaledVector(right, sw * 0.55);
+  cam.lookAt(look);
+}
+window.__titleCamStep = titleCamStep;
 // لقطة نظيفة من غير واجهة: بترجّع صورة من الكانفس نفسه (مش من هارنس المتصفح)
 window.__snap = function (w, h, q, hideHud) {
   const cv = renderer.domElement;
@@ -3247,6 +3354,7 @@ function tick() {
   }
   const _tr0 = performance.now();
   try {
+    if (window.__titleCam && window.__titleCam.on) { try { titleCamStep(_dt); } catch (e) {} }
     if (window.__camPin) { const c = window.__camPin; cam.position.set(c.p[0], c.p[1], c.p[2]); cam.lookAt(c.l[0], c.l[1], c.l[2]); }
     renderer.render(scene, cam);
     if (window.__benchArmed) {
@@ -3739,6 +3847,7 @@ window.__perfToggle = (what, on) => {
   return { env: !!scene.environment, fog: !!scene.fog };
 };
 window.__prNow = () => prNow;
+window.__setQuality = (q) => { prNow = Math.max(PR_MIN, Math.min(PR_CAP, q)); renderer.setPixelRatio(prNow); renderer.setSize(window.innerWidth, window.innerHeight); return prNow; };
 window.__bench = (n) => {
   n = n || 30;
   const t0 = performance.now();
@@ -5966,6 +6075,64 @@ window.__polPunch = () => { const P = window.__player; let hit = false; for (con
 #rotateHint .ic{width:62px;height:62px;border:3px solid #f4c964;border-radius:14px;animation:rot 1.9s ease-in-out infinite}
 @keyframes rot{0%,35%{transform:rotate(0)}70%,100%{transform:rotate(90deg)}}
 @media (orientation: portrait){ #rotateHint{display:flex} }
+/* ===== شاشة العنوان: صورة اللعبة + حركة كاميرا بطيئة ===== */
+#ovbg{animation:kb 16s ease-in-out infinite alternate;transform-origin:62% 58%;will-change:transform}
+@keyframes kb{from{transform:scale(1.04) translate3d(0,0,0)}to{transform:scale(1.17) translate3d(-2.2%,-1.6%,0)}}
+#ovmute{position:absolute;top:12px;left:14px;z-index:12;display:flex;align-items:center;gap:8px;
+  padding:8px 14px;border-radius:24px;border:1px solid rgba(255,255,255,.28);background:rgba(6,10,14,.62);
+  color:#eaf3f9;font:700 15px Cairo,system-ui;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+#ovmute.off{color:#ff9d9d;border-color:rgba(255,120,120,.5)}
+@media (orientation: landscape) and (max-height:470px){ #ovmute{top:8px;left:10px;padding:6px 11px;font-size:13px} }
+
+/* ===== شاشة العنوان: اللعبة نفسها هي الخلفية ===== */
+#ovshade{background:linear-gradient(180deg,rgba(4,7,10,.62) 0%,rgba(4,7,10,.06) 20%,rgba(4,7,10,.04) 44%,rgba(4,7,10,.6) 72%,rgba(4,7,10,.93) 90%,#04070a 100%),radial-gradient(130% 100% at 50% 42%,rgba(0,0,0,0) 36%,rgba(0,0,0,.6) 100%)}
+#ov.menu #ovbrand{animation:brandIn .85s cubic-bezier(.2,.8,.2,1) both}
+#ov.menu #ovbrand .ovgem{animation:gemIn 1.05s cubic-bezier(.2,.9,.2,1) both, gemGlow 4.5s ease-in-out 1.05s infinite}
+#ov.menu #ovlogo{animation:logoIn 1.15s cubic-bezier(.2,.8,.2,1) .16s both, shine 6s linear 1.5s infinite}
+#ov.menu #ovtag{animation:tagIn .8s ease .52s both}
+@keyframes brandIn{from{opacity:0;transform:translateY(-14px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes gemIn{0%{opacity:0;transform:scale(.5) rotate(-12deg)}62%{opacity:1;transform:scale(1.09) rotate(2deg)}100%{opacity:1;transform:scale(1)}}
+@keyframes gemGlow{0%,100%{filter:drop-shadow(0 10px 30px rgba(240,180,41,.45))}50%{filter:drop-shadow(0 12px 44px rgba(255,215,120,.85))}}
+@keyframes logoIn{0%{opacity:0;letter-spacing:.42em;filter:blur(7px)}100%{opacity:1;letter-spacing:.06em;filter:blur(0)}}
+@keyframes tagIn{from{opacity:0;transform:translateY(6px)}to{opacity:.92;transform:none}}
+@keyframes shine{0%{background-position:130% 0}100%{background-position:-70% 0}}
+#ovlogo{background:linear-gradient(100deg,#d99a20 0%,#fff3cf 34%,#f4c964 58%,#d99a20 100%);background-size:230% 100%;-webkit-background-clip:text;background-clip:text;color:transparent}
+#ovlogo span{-webkit-text-fill-color:#eaf3f9;color:#eaf3f9}
+.mbtn{position:relative;transition:transform .18s ease,box-shadow .25s ease,background .25s ease,border-color .25s ease,color .2s ease}
+.mbtn.sel{background:linear-gradient(180deg,rgba(248,205,99,.96),rgba(217,154,32,.93));color:#1b1206;border-color:#ffe6a8;box-shadow:0 12px 30px rgba(217,154,32,.45);transform:scale(1.035)}
+.mbtn.sel::before{content:"▶";position:absolute;right:15px;top:50%;transform:translateY(-50%);font-size:12px;opacity:.85}
+#ovmeta{position:absolute;left:0;right:0;bottom:9px;display:flex;justify-content:space-between;padding:0 18px;font:600 11px Cairo,system-ui;color:#a7bac8;opacity:.85;z-index:7;pointer-events:none}
+#ovpct{color:#ffd97a;font-weight:800}
+#setpanel{position:absolute;inset:0;z-index:20;display:none;flex-direction:column;padding:16px 22px;background:linear-gradient(180deg,rgba(6,10,14,.97),rgba(6,10,14,.99))}
+#setpanel.on{display:flex}
+#sethead{display:flex;justify-content:space-between;align-items:center;font:800 18px Cairo,system-ui;color:#f4c964}
+#setClose{padding:8px 16px;border-radius:30px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:#fff;font:600 14px Cairo,system-ui}
+.setrow{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:14px;padding:11px 14px;border-radius:16px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09)}
+.setlbl{font:700 15px Cairo,system-ui;color:#e8f1f7}
+.setopts{display:flex;gap:8px}
+.sopt{padding:8px 14px;border-radius:22px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.06);color:#dfe9f1;font:600 13px Cairo,system-ui}
+.sopt.sel{background:linear-gradient(180deg,#f8cd63,#d99a20);color:#1b1206;border-color:#ffe6a8}
+@media (orientation: landscape) and (max-height:560px){
+  #ovbrand{left:4%;right:auto;top:50%;transform:translateY(-50%);width:46%;text-align:right;padding:0}
+  #ovbrand .ovgem{width:54px;height:54px;margin:0 auto 12px}
+  #ovlogo{font-size:34px;line-height:1}
+  #ovlogo span{font-size:11px;letter-spacing:.34em;margin-top:7px}
+  #ovtag{font-size:12px;margin-top:8px}
+  #ovmenu{left:54%;right:4%;bottom:auto;top:50%;transform:translateY(-50%);gap:8px;align-items:stretch;padding:0}
+  .mbtn{width:100%;padding:11px 18px;font-size:16px;border-radius:30px}
+  .mbtn.sel::before{right:11px;font-size:11px}
+  #ovmeta{font-size:10px;bottom:5px;padding:0 12px}
+}
+
+@media (orientation: landscape) and (max-height:470px){
+  #ovbrand{top:2%}
+  #ovbrand .ovgem{width:42px;height:42px;margin:0 auto 4px}
+  #ovlogo{font-size:23px;line-height:1}
+  #ovlogo span{font-size:10px;letter-spacing:.34em;margin-top:6px}
+  #ovtag{font-size:11px;margin-top:5px}
+  #ovmenu{bottom:5%;gap:7px}
+  .mbtn{padding:10px 20px;font-size:15px;width:min(260px,74vw)}
+}
 @media (orientation: landscape) and (max-height:620px){
   #ovbrand{top:4%}
   #ovbrand .ovgem{width:60px;height:60px;margin:0 auto 6px}
