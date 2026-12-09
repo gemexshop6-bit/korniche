@@ -2707,7 +2707,7 @@ function bindBtn(id, fn) {
 }
 bindBtn('jump', () => { if (carState === 'out' && jumpT < 0) playOnce('jump'); });
 bindBtn('punch', () => { if (carState === 'out') playOnce('punch'); });
-bindBtn('car', () => toggleCar());
+bindBtn('car', () => { if (window.__tryBoardTram && window.__tryBoardTram()) return; toggleCar(); });
 addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
   if (k === ' ') { if (carState === 'out' && jumpT < 0) playOnce('jump'); }
@@ -2720,6 +2720,7 @@ const clock = new THREE.Clock();
 let speed = 0;
 window.__spd = () => speed;
 function update(dt) {
+  try { tramTick(dt); } catch (e) {}
   let ix = moveX, iz = moveY;
   if (keys['w'] || keys['arrowup']) iz -= 1;
   if (keys['s'] || keys['arrowdown']) iz += 1;
@@ -5269,6 +5270,113 @@ function perfMerge() {
   return res;
 }
 window.__perfMerge = perfMerge;
+
+// ------------------------------------------------------------------ خط الترام والمحطات
+const RAIL_Z = 40.5, RAIL_X0 = -168, RAIL_X1 = 168, RAIL_STEP = 6.0;
+const STATIONS = [{ x: -110 }, { x: 110 }];
+const TRAM = { g: null, x: -110, dir: 1, spd: 0, wait: 3.0, riding: false, len: 20, half: 0 };
+function instancedFromModel(tpl, mats, parent) {
+  const parts = [];
+  tpl.traverse((o) => { if (o.isMesh && o.geometry) parts.push(o); });
+  const out = [];
+  for (const p of parts) {
+    const im = new THREE.InstancedMesh(p.geometry, p.material, mats.length);
+    im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false;
+    for (let i = 0; i < mats.length; i++) im.setMatrixAt(i, mats[i]);
+    im.instanceMatrix.needsUpdate = true;
+    parent.add(im);
+    out.push(im);
+  }
+  return out;
+}
+async function buildRail() {
+  try {
+    const [trackGlb, platGlb, canGlb, shelGlb, benchGlb, tramGlb] = await Promise.all([
+      gltfLoader.loadAsync('assets/rail/track.glb'),
+      gltfLoader.loadAsync('assets/rail/platform.glb'),
+      gltfLoader.loadAsync('assets/rail/canopy.glb'),
+      gltfLoader.loadAsync('assets/rail/shelter.glb'),
+      gltfLoader.loadAsync('assets/rail/bench.glb'),
+      gltfLoader.loadAsync('assets/rail/tram.glb')
+    ]);
+    const grp = new THREE.Group(); grp.name = 'rail'; scene.add(grp);
+    window.__zCap = () => RAIL_Z + 8.5;   // اللاعب يقدر يمشي لحد رصيف المحطة
+    const bb = (o) => { o.updateWorldMatrix(true, true); return new THREE.Box3().setFromObject(o); };
+    const bt = bb(trackGlb.scene), bt2 = bt.getSize(new THREE.Vector3());
+    const bp = bb(platGlb.scene), bp2 = bp.getSize(new THREE.Vector3());
+    const bc = bb(canGlb.scene), bc2 = bc.getSize(new THREE.Vector3());
+    const bs = bb(shelGlb.scene), bs2 = bs.getSize(new THREE.Vector3());
+    const bbch = bb(benchGlb.scene), bb2 = bbch.getSize(new THREE.Vector3());
+    const btr = bb(tramGlb.scene), btr2 = btr.getSize(new THREE.Vector3());
+    console.log('[rail] sizes track ' + bt2.toArray().map(v=>v.toFixed(1)) + ' platform ' + bp2.toArray().map(v=>v.toFixed(1)) + ' canopy ' + bc2.toArray().map(v=>v.toFixed(1)) + ' shelter ' + bs2.toArray().map(v=>v.toFixed(1)) + ' bench ' + bb2.toArray().map(v=>v.toFixed(1)) + ' tram ' + btr2.toArray().map(v=>v.toFixed(1)));
+    // أرضية الخط
+    const bed = slab2(RAIL_X1 - RAIL_X0 + 24, 0.1, 13, (RAIL_X0 + RAIL_X1) / 2, 0.02, RAIL_Z, surfMat(SET_ASPH, RAIL_X1 - RAIL_X0, 13, 5, 0xd8d8d8));
+    // القضبان: موديلات حقيقية مكرّرة على طول الخط
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
+    q.setFromEuler(new THREE.Euler(0, Math.PI / 2, 0));
+    const trackMats = [];
+    for (let x = RAIL_X0; x <= RAIL_X1; x += RAIL_STEP) { v.set(x, 0, RAIL_Z); m4.compose(v, q, one); trackMats.push(m4.clone()); }
+    instancedFromModel(trackGlb.scene, trackMats, grp);
+    // المحطات: رصيف + مظلة + صالة + دكات
+    const pLen = 6.0;
+    for (const st of STATIONS) {
+      const sgrp = new THREE.Group(); sgrp.position.set(st.x, 0, RAIL_Z + 4.6); grp.add(sgrp);
+      const pm = [];
+      for (let i = -2; i <= 2; i++) { v.set(i * 6.2, -1.55, 0); m4.compose(v, new THREE.Quaternion(), one); pm.push(m4.clone()); }
+      instancedFromModel(platGlb.scene, pm, sgrp);
+      const cm = [];
+      const qc = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 2, 0));
+      for (let i = -1; i <= 1; i++) { v.set(i * 11, 0.05, 0); m4.compose(v, qc, one); cm.push(m4.clone()); }
+      instancedFromModel(canGlb.scene, cm, sgrp);
+      const shel = shelGlb.scene.clone(true); shel.position.set(-9, 0.05, 0); sgrp.add(shel);
+      const bmA = benchGlb.scene.clone(true); bmA.position.set(4, 0.05, 0.6); sgrp.add(bmA);
+      const bmB = benchGlb.scene.clone(true); bmB.position.set(10, 0.05, 0.6); sgrp.add(bmB);
+    }
+    // الترام
+    const tg = new THREE.Group();
+    const tm = tramGlb.scene;
+    tm.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    tg.add(tm);
+    tg.rotation.y = Math.PI / 2;
+    tg.position.set(TRAM.x, 0.05, RAIL_Z);
+    grp.add(tg);
+    TRAM.g = tg; TRAM.half = Math.max(btr2.x, btr2.z) / 2;
+    TRAM.len = Math.max(btr2.x, btr2.z);
+    window.__TRAM = TRAM; window.__RAIL = { RAIL_Z, RAIL_X0, RAIL_X1, STATIONS };
+    console.log('[rail] tram len ' + TRAM.len.toFixed(1) + ' stations ' + STATIONS.map(s=>s.x).join(','));
+  } catch (e) { console.warn('[rail] failed: ' + (e && e.message)); }
+}
+function tramTick(dt) {
+  if (!TRAM.g) return;
+  if (TRAM.wait > 0) { TRAM.wait -= dt; }
+  else {
+    TRAM.spd = Math.min(TRAM.spd + dt * 3.2, 13);
+    TRAM.x += TRAM.dir * TRAM.spd * dt;
+    const end = TRAM.dir > 0 ? RAIL_X1 - 6 : RAIL_X0 + 6;
+    if ((TRAM.dir > 0 && TRAM.x > end) || (TRAM.dir < 0 && TRAM.x < end)) { TRAM.x = end; TRAM.dir *= -1; TRAM.spd = 0; TRAM.wait = 4; }
+    for (const st of STATIONS) {
+      if (Math.abs(TRAM.x - st.x) < 2.0 && TRAM.spd > 4) { TRAM.x = st.x; TRAM.spd = 0; TRAM.wait = 5; break; }
+    }
+  }
+  TRAM.g.position.x = TRAM.x;
+  if (TRAM.riding) { player.position.set(TRAM.x, 0.9, RAIL_Z); }
+}
+window.__buildRail = buildRail;
+window.__tryBoardTram = function () {
+  if (!TRAM.g) return false;
+  if (TRAM.riding) {
+    if (TRAM.spd > 1.5) return true;
+    TRAM.riding = false; player.visible = true;
+    player.position.set(TRAM.x, 0.35, RAIL_Z + 3.4);
+    return true;
+  }
+  if (typeof carState !== 'undefined' && carState !== 'out') return false;
+  const d = Math.hypot(player.position.x - TRAM.x, player.position.z - RAIL_Z);
+  window.__tramDbg = { px: +player.position.x.toFixed(1), pz: +player.position.z.toFixed(1), tx: +TRAM.x.toFixed(1), d: +d.toFixed(1), cs: (typeof carState!=="undefined"?carState:"?") };
+  if (d < 12) { TRAM.riding = true; player.visible = false; player.position.set(TRAM.x, 0.9, RAIL_Z); return true; }
+  return false;
+};
+
 window.__gmStartFirst = () => gmStart(MISSION_1);
 window.__ready = true;
 // ابني النادي في الخلفية بعد ما اللعبة تفتح، عشان الدخول ما يعلقش
@@ -5279,6 +5387,7 @@ setTimeout(() => {
 }, 2500);
 // شبكة أمان: لو الواجهة ما اتبنتش (مثلاً بناء النادي وقع)، ابنها في أول لوب بعد 7 ثواني
 setTimeout(() => { if (!CLUBFRONT.built) { try { buildClubFront(); } catch (e) { window.__clubFrontErr = String(e && e.message); } } }, 7000);
+setTimeout(() => { buildRail().catch((e) => console.warn('[rail] ' + (e && e.message))); }, 3200);
 
 </script>
 
