@@ -5299,7 +5299,7 @@ async function buildRail() {
       gltfLoader.loadAsync('assets/rail/canopy.glb'),
       gltfLoader.loadAsync('assets/rail/shelter.glb'),
       gltfLoader.loadAsync('assets/rail/bench.glb'),
-      gltfLoader.loadAsync('assets/rail/tram.glb')
+      gltfLoader.loadAsync('assets/rail/tram_ks.glb')
     ]);
     const grp = new THREE.Group(); grp.name = 'rail'; scene.add(grp);
     window.__zCap = () => RAIL_Z + 8.5;   // اللاعب يقدر يمشي لحد رصيف المحطة
@@ -5342,8 +5342,9 @@ async function buildRail() {
     tm.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     tg.add(tm);
     tg.rotation.y = Math.PI / 2;
-    tg.position.set(TRAM.x, 0.60, RAIL_Z);
+    tg.position.set(TRAM.x, 0.33, RAIL_Z);
     grp.add(tg);
+    console.log('[rail] ks tram min ' + btr.min.y.toFixed(2) + ' max ' + btr.max.y.toFixed(2) + ' tex ' + (() => { let n = 0; tm.traverse(o => { if (o.isMesh && o.material && o.material.map) n++; }); return n; })());
     TRAM.g = tg; TRAM.half = Math.max(btr2.x, btr2.z) / 2;
     TRAM.len = Math.max(btr2.x, btr2.z);
     window.__TRAM = TRAM; window.__RAIL = { RAIL_Z, RAIL_X0, RAIL_X1, STATIONS };
