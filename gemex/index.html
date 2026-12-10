@@ -4539,6 +4539,9 @@ function batchStaticMeshes(cell) {
     if (!o.geometry || !o.geometry.attributes || !o.geometry.attributes.position) return;
     if (!o.material || Array.isArray(o.material)) return;
     if (o.userData.__batched || !o.parent) return;
+    const gi = o.geometry.index;
+    const gtr = gi ? gi.count / 3 : (o.geometry.attributes.position.count / 3);
+    if (gtr > 400) return;
     o.updateWorldMatrix(true, false);
     const v = new THREE.Vector3().setFromMatrixPosition(o.matrixWorld);
     const key = o.material.uuid + '|' + o.parent.uuid + '|' + Math.floor(v.x / CELL) + '|' + Math.floor(v.z / CELL);
@@ -4720,7 +4723,7 @@ window.__splitCityCells = splitCityCells;
 const _CELLS_ON = /[?&]cells=1/.test(location.search);
 const _CELL_FAR = parseFloat((location.search.match(/[?&]far=([\d.]+)/) || [])[1] || '0');
 const _cellMeshes = [];
-const _BATCH_ON = /[?&]batch=1/.test(location.search);
+const _BATCH_ON = !/[?&]batch=0/.test(location.search);
 if (_BATCH_ON) { [12000, 30000, 50000, 70000, 90000].forEach((d) => setTimeout(() => { try { batchStaticMeshes(1e9); } catch (e) { console.warn('batch', e && e.message); } }, d)); }
 const _CROWD_ON = !/[?&]crowd=0/.test(location.search);
 if (_CROWD_ON) {
