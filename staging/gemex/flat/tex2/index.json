@@ -1,0 +1,134 @@
+{
+ "PaintedPlaster017": {
+  "tile": 2.0,
+  "rough": "PaintedPlaster017/PaintedPlaster017_Roughness_1k.jpg",
+  "nor": "PaintedPlaster017/PaintedPlaster017_NormalGL_1k.jpg",
+  "diff": "PaintedPlaster017/PaintedPlaster017_Color_1k.jpg"
+ },
+ "beige_wall_001": {
+  "tile": 3.0,
+  "nor": "beige_wall_001/beige_wall_001_nor_gl_1k.jpg",
+  "diff": "beige_wall_001/beige_wall_001_diff_1k.jpg",
+  "rough": "beige_wall_001/beige_wall_001_rough_1k.jpg"
+ },
+ "clay_plaster": {
+  "tile": 2.0,
+  "rough": "clay_plaster/clay_plaster_rough_1k.jpg",
+  "nor": "clay_plaster/clay_plaster_nor_gl_1k.jpg",
+  "diff": "clay_plaster/clay_plaster_diff_1k.jpg"
+ },
+ "concrete_floor_painted": {
+  "tile": 2.0,
+  "rough": "concrete_floor_painted/concrete_floor_painted_rough_1k.jpg",
+  "diff": "concrete_floor_painted/concrete_floor_painted_diff_1k.jpg",
+  "nor": "concrete_floor_painted/concrete_floor_painted_nor_gl_1k.jpg"
+ },
+ "concrete_wall_001": {
+  "tile": 1.5,
+  "nor": "concrete_wall_001/concrete_wall_001_nor_gl_1k.jpg",
+  "rough": "concrete_wall_001/concrete_wall_001_rough_1k.jpg",
+  "diff": "concrete_wall_001/concrete_wall_001_diff_1k.jpg"
+ },
+ "dark_wooden_planks": {
+  "tile": 2.0,
+  "rough": "dark_wooden_planks/dark_wooden_planks_rough_1k.jpg",
+  "diff": "dark_wooden_planks/dark_wooden_planks_diff_1k.jpg",
+  "nor": "dark_wooden_planks/dark_wooden_planks_nor_gl_1k.jpg"
+ },
+ "grey_plaster_02": {
+  "tile": 1.0,
+  "nor": "grey_plaster_02/grey_plaster_02_nor_gl_1k.jpg",
+  "diff": "grey_plaster_02/grey_plaster_02_diff_1k.jpg",
+  "rough": "grey_plaster_02/grey_plaster_02_rough_1k.jpg"
+ },
+ "herringbone_parquet": {
+  "tile": 3.4,
+  "diff": "herringbone_parquet/herringbone_parquet_diff_1k.jpg",
+  "nor": "herringbone_parquet/herringbone_parquet_nor_gl_1k.jpg",
+  "rough": "herringbone_parquet/herringbone_parquet_rough_1k.jpg"
+ },
+ "rectangular_parquet": {
+  "tile": 2.25,
+  "diff": "rectangular_parquet/rectangular_parquet_diff_1k.jpg",
+  "rough": "rectangular_parquet/rectangular_parquet_rough_1k.jpg",
+  "nor": "rectangular_parquet/rectangular_parquet_nor_gl_1k.jpg"
+ },
+ "wooden_floor_01": {
+  "tile": 1.99,
+  "diff": "wooden_floor_01/wooden_floor_01_diff_1k.jpg",
+  "rough": "wooden_floor_01/wooden_floor_01_rough_1k.jpg",
+  "nor": "wooden_floor_01/wooden_floor_01_nor_gl_1k.jpg"
+ },
+ "Tiles141": {
+  "tile": 2.0,
+  "rough": "Tiles141/Tiles141_Roughness_1k.jpg",
+  "nor": "Tiles141/Tiles141_NormalGL_1k.jpg",
+  "diff": "Tiles141/Tiles141_Color_1k.jpg"
+ },
+ "Tiles143": {
+  "tile": 2.0,
+  "nor": "Tiles143/Tiles143_NormalGL_1k.jpg",
+  "diff": "Tiles143/Tiles143_Color_1k.jpg",
+  "rough": "Tiles143/Tiles143_Roughness_1k.jpg"
+ },
+ "brown_floor_tiles": {
+  "tile": 1.7,
+  "rough": "brown_floor_tiles/brown_floor_tiles_rough_1k.jpg",
+  "diff": "brown_floor_tiles/brown_floor_tiles_diff_1k.jpg",
+  "nor": "brown_floor_tiles/brown_floor_tiles_nor_gl_1k.jpg"
+ },
+ "granite_tile": {
+  "tile": 2.3,
+  "rough": "granite_tile/granite_tile_rough_1k.jpg",
+  "diff": "granite_tile/granite_tile_diff_1k.jpg",
+  "nor": "granite_tile/granite_tile_nor_gl_1k.jpg"
+ },
+ "interior_tiles": {
+  "tile": 1.9,
+  "rough": "interior_tiles/interior_tiles_rough_1k.jpg",
+  "diff": "interior_tiles/interior_tiles_diff_1k.jpg",
+  "nor": "interior_tiles/interior_tiles_nor_gl_1k.jpg"
+ },
+ "terracotta_floor_tiles": {
+  "tile": 2.08,
+  "nor": "terracotta_floor_tiles/terracotta_floor_tiles_nor_gl_1k.jpg",
+  "diff": "terracotta_floor_tiles/terracotta_floor_tiles_diff_1k.jpg",
+  "rough": "terracotta_floor_tiles/terracotta_floor_tiles_rough_1k.jpg"
+ },
+ "terrazzo_tiles": {
+  "tile": 2.0,
+  "nor": "terrazzo_tiles/terrazzo_tiles_nor_gl_1k.jpg",
+  "rough": "terrazzo_tiles/terrazzo_tiles_rough_1k.jpg",
+  "diff": "terrazzo_tiles/terrazzo_tiles_diff_1k.jpg"
+ },
+ "Carpet016": {
+  "tile": 1.7,
+  "rough": "Carpet016/Carpet016_Roughness_1k.jpg",
+  "nor": "Carpet016/Carpet016_NormalGL_1k.jpg",
+  "diff": "Carpet016/Carpet016_Color_1k.jpg"
+ },
+ "Marble012": {
+  "tile": 1.5,
+  "rough": "Marble012/Marble012_Roughness_1k.jpg",
+  "diff": "Marble012/Marble012_Color_1k.jpg",
+  "nor": "Marble012/Marble012_NormalGL_1k.jpg"
+ },
+ "caban": {
+  "tile": 0.27,
+  "nor": "caban/caban_nor_gl_1k.jpg",
+  "rough": "caban/caban_rough_1k.jpg",
+  "diff": "caban/caban_diff_1k.jpg"
+ },
+ "floral_jacquard": {
+  "tile": 0.32,
+  "rough": "floral_jacquard/floral_jacquard_rough_1k.jpg",
+  "diff": "floral_jacquard/floral_jacquard_diff_1k.jpg",
+  "nor": "floral_jacquard/floral_jacquard_nor_gl_1k.jpg"
+ },
+ "marble_01": {
+  "tile": 1.5,
+  "nor": "marble_01/marble_01_nor_gl_1k.jpg",
+  "rough": "marble_01/marble_01_rough_1k.jpg",
+  "diff": "marble_01/marble_01_diff_1k.jpg"
+ }
+}
