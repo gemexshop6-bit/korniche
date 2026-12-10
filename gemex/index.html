@@ -4496,10 +4496,58 @@ function splitCityCells() {
   console.log('CELLS split into ' + made + ' cell meshes far=' + _CELL_FAR);
   return made;
 }
+function chunkInstanced(span) {
+  const SPAN = span || 55;
+  const list = [];
+  scene.traverse((o) => {
+    if (!o.isInstancedMesh || o.count < 30 || o.frustumCulled !== false) return;
+    if (o.userData.__chunked) return;
+    list.push(o);
+  });
+  let made = 0;
+  const mat = new THREE.Matrix4(), v = new THREE.Vector3();
+  for (const im of list) {
+    im.updateMatrixWorld(true);
+    const buckets = new Map();
+    for (let i = 0; i < im.count; i++) {
+      im.getMatrixAt(i, mat);
+      v.setFromMatrixPosition(mat).applyMatrix4(im.matrixWorld);
+      const key = Math.floor(v.x / SPAN) + '|' + Math.floor(v.z / SPAN);
+      let arr = buckets.get(key);
+      if (!arr) { arr = []; buckets.set(key, arr); }
+      arr.push(i);
+    }
+    im.userData.__chunked = 1;
+    if (buckets.size < 2) { im.frustumCulled = true; continue; }
+    for (const [key, idx] of buckets) {
+      const ch = new THREE.InstancedMesh(im.geometry, im.material, idx.length);
+      for (let k = 0; k < idx.length; k++) { im.getMatrixAt(idx[k], mat); ch.setMatrixAt(k, mat); }
+      ch.instanceMatrix.needsUpdate = true;
+      ch.position.copy(im.position); ch.quaternion.copy(im.quaternion); ch.scale.copy(im.scale);
+      ch.castShadow = im.castShadow; ch.receiveShadow = im.receiveShadow;
+      ch.frustumCulled = true;
+      ch.name = (im.name || 'inst') + '_k' + key;
+      ch.userData.__chunked = 1;
+      if (im.parent) im.parent.add(ch);
+      made++;
+    }
+    im.visible = false;
+    if (im.parent) im.parent.remove(im);
+  }
+  window.__chunksMade = (window.__chunksMade || 0) + made;
+  if (made) console.log('CHUNK instanced into ' + made + ' chunks');
+  return made;
+}
+window.__chunkInstanced = chunkInstanced;
 window.__splitCityCells = splitCityCells;
 const _CELLS_ON = /[?&]cells=1/.test(location.search);
 const _CELL_FAR = parseFloat((location.search.match(/[?&]far=([\d.]+)/) || [])[1] || '0');
 const _cellMeshes = [];
+const _RAIL_ON = /[?&]rail=1/.test(location.search);
+if (_RAIL_ON) {
+  const _railRun = (n) => { try { chunkInstanced(55); } catch (e) { console.warn('chunk', e && e.message); } if (n > 0) setTimeout(() => _railRun(n - 1), 4000); };
+  setTimeout(() => _railRun(6), 3000);
+}
 const _cellsWhenReady = () => {
   if (!_CELLS_ON) return;
   if (!window.__moduleDone) return setTimeout(_cellsWhenReady, 250);
