@@ -4832,6 +4832,19 @@ window.__runOptimizeOnce = runOptimizeOnce;
   };
   setTimeout(wait, 800);
 })();
+// الدربزين: ١٦٩ عمود في InstancedMesh واحد بيتحرقوا كلهم من أي كاميرا، لأن
+// three.js بيقصّ الـ InstancedMesh كله بصندوق واحد. التقسيم بيخلي الفروستم
+// يرمي اللي ورا الكاميرا: ٣١٦ نداء → ١٨٣ و١٫٢٢ مليون مثلث → ٨٢١ ألف،
+// من غير أي تغيير في الجيومتري. ?rail=0 بيرجّعه زي ما كان.
+(function () {
+  const t0 = performance.now();
+  const go = () => {
+    if (window.__optDone !== true && performance.now() - t0 < 30000) { setTimeout(go, 200); return; }
+    if (/[?&]rail=0/.test(location.search)) return;
+    try { chunkRailInstances(56); window.__railChunked = true; } catch (e) { console.warn('railchunk', e && e.message); }
+  };
+  setTimeout(go, 500);
+})();
 const _RAIL2_ON = /[?&]rail=2/.test(location.search);
 if (_RAIL2_ON) {
   const _rc = (n) => { const g = scene.getObjectByName('rail'); let ni = 0; if (g) g.traverse((o) => { if (o.isInstancedMesh) ni++; }); if (g && ni > 3) { try { chunkRailInstances(56); } catch (e) { console.warn('railchunk', e && e.message); } return; } if (n > 0) setTimeout(() => _rc(n - 1), 1500); };
