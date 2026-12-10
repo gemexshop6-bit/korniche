@@ -902,7 +902,7 @@ const seaMat = new THREE.ShaderMaterial({
       gl_FragColor = vec4(col, 1.0);
     }`
 });
-const sea = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1000), seaMat);
+const sea = new THREE.Mesh(new THREE.PlaneGeometry(6000, 3000), seaMat);
 sea.rotation.x = -Math.PI / 2;
 sea.position.set(0, -0.5, -460);
 scene.add(sea);
@@ -912,20 +912,29 @@ scene.add(sea);
 // حيطة البحر والسور: فيهم فتحة عند المرسى عشان الرصيف يطلع للبحر
 const MARINA_X = -106, MARINA_GAP = 9.4;
 const wallMat = mat({ map: conc, normalMap: conn, color: 0xd6ccba, roughness: 0.95 });
-for (const [x0, x1] of [[-300, MARINA_X - MARINA_GAP], [MARINA_X + MARINA_GAP, 300]]) {
+for (const [x0, x1] of [[-1400, MARINA_X - MARINA_GAP], [MARINA_X + MARINA_GAP, 1400]]) {
   const wall = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 1.15, 0.9), wallMat);
   wall.position.set((x0 + x1) / 2, 0.57, -20.2);
   wall.castShadow = true; wall.receiveShadow = true;
   scene.add(wall);
 }
 const railMat = mat({ color: 0x2a3138, roughness: 0.45, metalness: 0.75 });
-for (let x = -300; x <= 300; x += 3) {
-  if (Math.abs(x - MARINA_X) < MARINA_GAP + 1) continue;
-  const post = new THREE.Mesh(new THREE.BoxGeometry(0.09, 1.0, 0.09), railMat);
-  post.position.set(x, 1.65, -20.2);
-  scene.add(post);
+{
+  // نفس السور بيمتد مع الكورنيش، بس كـ InstancedMesh عشان 600 عمود ما يبقوش 600 نداء
+  const postGeo = new THREE.BoxGeometry(0.09, 1.0, 0.09);
+  const xs = [];
+  for (let x = -1400; x <= 1400; x += 3) {
+    if (Math.abs(x - MARINA_X) < MARINA_GAP + 1) continue;
+    xs.push(x);
+  }
+  const posts = new THREE.InstancedMesh(postGeo, railMat, xs.length);
+  const pm = new THREE.Matrix4();
+  for (let i = 0; i < xs.length; i++) { pm.makeTranslation(xs[i], 1.65, -20.2); posts.setMatrixAt(i, pm); }
+  posts.instanceMatrix.needsUpdate = true;
+  posts.castShadow = false; posts.receiveShadow = false;
+  scene.add(posts);
 }
-for (const [x0, x1] of [[-300, MARINA_X - MARINA_GAP], [MARINA_X + MARINA_GAP, 300]]) {
+for (const [x0, x1] of [[-1400, MARINA_X - MARINA_GAP], [MARINA_X + MARINA_GAP, 1400]]) {
   const rail = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 0.12, 0.14), railMat);
   rail.position.set((x0 + x1) / 2, 2.15, -20.2);
   scene.add(rail);
@@ -991,12 +1000,12 @@ window.__zCap = function (p) {
 };
 
 // الرصيف البحري (كورنيش) — بلاط حجري حقيقي
-const promenade = slab2(600, WALK_TOP, 16, 0, WALK_TOP, -12, surfMat(SET_WALK, 600, 16, 1.6, 0xf2ece0));
+const promenade = slab2(2800, WALK_TOP, 16, 0, WALK_TOP, -12, surfMat(SET_WALK, 2800, 16, 1.6, 0xf2ece0));
 // الأسفلت
-const road = slab2(600, 0.12, 16, 0, ROAD_TOP, 4, surfMat(SET_ASPH, 600, 16, 4.5, 0xd8d8d8));
-const curbMat = surfMat(SET_WALK, 600, CURB_W, 1.2, 0xdcd6ca);
+const road = slab2(2800, 0.12, 16, 0, ROAD_TOP, 4, surfMat(SET_ASPH, 2800, 16, 4.5, 0xd8d8d8));
+const curbMat = surfMat(SET_WALK, 2800, CURB_W, 1.2, 0xdcd6ca);
 // بروز بحري (الحافة بين الطريق والرصيف)
-slab2(600, WALK_TOP, CURB_W, 0, WALK_TOP, -4.18, curbMat);
+slab2(2800, WALK_TOP, CURB_W, 0, WALK_TOP, -4.18, curbMat);
 
 // الرصيف الأرضي مقطّع عند فتحات الشوارع الجانبية
 const cuts = SIDE_X.map((x) => [x - SIDE_W / 2 - 1.8, x + SIDE_W / 2 + 1.8]).sort((a, b) => a[0] - b[0]);
@@ -1918,6 +1927,8 @@ function placePalm(x, z, s, variant) {
   scene.add(g);
 }
 for (let x = -288; x <= 288; x += 12) placePalm(x, -16.2, 0.85 + ((Math.abs(x) % 5) / 18), (Math.abs(x) % 3 === 0) ? 1 : 0);
+// بره البلوكات النخل بيقلّ تدريجياً لحد ما الضباب يغطّي آخر الشارع
+for (let x = -700; x <= 700; x += 24) { if (Math.abs(x) <= 288) continue; placePalm(x, -16.2, 0.9, (Math.abs(x) % 2 === 0) ? 1 : 0); }
 // نخل حوالين قطعة الأرض، ونخل على مدخلها
 for (let i = 0; i < 6; i++) placePalm(174 + i * 10, 216, 0.95, i % 2);
 for (let i = 0; i < 3; i++) placePalm(234, 226 + i * 20, 0.9, (i + 1) % 2);
@@ -1939,6 +1950,7 @@ function lamp(x, z, flip) {
   scene.add(g);
 }
 for (let x = -288; x <= 288; x += 24) { lamp(x, -7.4, 1); lamp(x + 12, 12.5, -1); }
+for (let x = -696; x <= 696; x += 48) { if (Math.abs(x) <= 288) continue; lamp(x, -7.4, 1); lamp(x + 24, 12.5, -1); }
 // نور على طول الشوارع الجانبية لحد آخرها
 for (const sx of SIDE_X) for (let z = 40; z <= 316; z += 28) { lamp(sx - 7.4, z, 1); lamp(sx + 7.4, z, -1); }
 
