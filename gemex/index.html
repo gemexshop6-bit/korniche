@@ -2853,15 +2853,26 @@ function carBlocked(x, z) {
   return false;
 }
 window.__carBlocked = carBlocked;
+let carSpeed = 0; // متر/ثانية في اتجاه العربية، موجب لقدام
 function driveCar(dt, mag, ix, iz) {
   const fwd = mag > 0.08 ? -iz : 0;
-  const sp = fwd * 8 * dt;
+  // البنزين بيزوّد سرعة، والفرامل حاجة تانية خالص، ولما تسيب البنزين
+  // العربية بتدحرج وتقف لوحدها في ٣-٤ ثواني بدل ما تقف ميت.
+  if (fwd > 0) carSpeed += 8 * dt;
+  else if (fwd < 0) carSpeed += (carSpeed > 0.25 ? -18 : -5) * dt;
+  else {
+    const roll = 2.2 * Math.sign(carSpeed) + 0.12 * carSpeed * Math.abs(carSpeed);
+    carSpeed -= roll * dt;
+    if (Math.abs(carSpeed) < 0.06) carSpeed = 0;
+  }
+  carSpeed = Math.max(-4, Math.min(9, carSpeed));
+  const sp = carSpeed * dt;
   const nx = myCar.position.x + Math.sin(myCar.rotation.y) * sp;
   const nz = myCar.position.z + Math.cos(myCar.rotation.y) * sp;
   if (!carBlocked(nx, nz)) { myCar.position.x = nx; myCar.position.z = nz; }
   else if (!carBlocked(nx, myCar.position.z)) { myCar.position.x = nx; }
   else if (!carBlocked(myCar.position.x, nz)) { myCar.position.z = nz; }
-  if (Math.abs(fwd) > 0.1) myCar.rotation.y -= ix * dt * 1.5;
+  if (Math.abs(fwd) > 0.1 || Math.abs(carSpeed) > 0.4) myCar.rotation.y -= ix * dt * 1.5;
   player.position.copy(myCar.position);
   player.rotation.y = myCar.rotation.y;
   // الكاميرا تلف مع العربية، تفضل وراها مش على جنبها
@@ -7080,7 +7091,9 @@ function policeTick(dt) {
   if (!P) return;
   // سرقة عربية = جريمة (زي ما بيحصل في اللعبة الأصلية)
   const cs = (typeof carState === 'string') ? carState : 'out';
-  if (POL.carWas === 'out' && (cs === 'in' || cs === 'entering') && !POL.jail) polCrime(1, 'سرقت عربية — الشرطة شافتك');
+  // ركوب العربية مش سرقة: كانت بترفع المطلوب لمجرد إنه ساق. المطلوب
+  // بييجي من حد تاني (خبط حد، ضرب شرطي)، مش من الدواسة.
+  if (POL.carWas === 'out' && (cs === 'in' || cs === 'entering') && !POL.jail) POL.carWas = cs;
   POL.carWas = cs;
 
   if (POL.jail) {
