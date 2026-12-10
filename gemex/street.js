@@ -293,14 +293,23 @@
       }
     });
     // البحر والانعكاسات على وضع الليل
-    const nightSea = () => scene.traverse((o) => {
+    // ألوان البحر لازم تمشي مع وضع النهار والليل. قبل كده كان فيه نسخة ليل
+    // بس، بتتكتب كل ما الشارع يتبني، فالبحر كان بيفضل كحلي غامق في عز النهار.
+    const seaColors = (on) => scene.traverse((o) => {
       const u = o.material && o.material.uniforms;
-      if (u && u.uDeep) {
+      if (!u || !u.uDeep) return;
+      if (on) {
         u.uSky.value.setHex(0x0b1a2c); u.uFogColor.value.setHex(0x0d131d);
         u.uDeep.value.setHex(0x050b12); u.uMid.value.setHex(0x0a2233); u.uShallow.value.setHex(0x123c4a);
         u.uSunColor.value.setHex(0x3d5675);
+      } else {
+        u.uSky.value.setHex(0xa8cfe8); u.uFogColor.value.setHex(0xd3dbe0);
+        u.uDeep.value.setHex(0x14536b); u.uMid.value.setHex(0x1f83a8); u.uShallow.value.setHex(0x74cbdc);
+        u.uSunColor.value.setHex(0xfff0d2);
       }
     });
+    window.__seaSetNight = seaColors;
+    const nightSea = () => seaColors(window.__isNight !== false);
     nightSea();
     // الشارع بقى بيبدأ قبل باقي البوت، فالبحر ممكن ميكونش اتضاف لسه:
     // بنعيد نفس الضبط لما البوت يخلص عشان مايضيعش.

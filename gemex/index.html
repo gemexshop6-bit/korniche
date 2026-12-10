@@ -686,6 +686,9 @@ scene.add(fillAmb);
 const NIGHT = { on: true };
 function applyNight(on) {
   NIGHT.on = !!on;
+  window.__isNight = !!on;
+  // البحر ليه ألوانه الخاصة (شيدر)، فلازم يتنقل هو كمان مع النهار والليل
+  try { if (window.__seaSetNight) window.__seaSetNight(!!on); } catch (e) {}
   if (on) {
     scene.fog.color.setHex(0x0d131d); scene.fog.near = 240; scene.fog.far = 1100;
     sun.color.setHex(0x9db6d8); sun.intensity = 0.42; sun.position.set(-140, 96, -170);
