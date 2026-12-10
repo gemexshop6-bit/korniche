@@ -148,6 +148,24 @@
     }
     mark('blocks ' + blockPlan.length);
     }
+    // قلعة قايتباي في آخر الكورنيش الشرقي (Poly Haven modular_fort_01, CC0)
+    try {
+      const fort = await load('fort');
+      if (fort) {
+        fort.updateMatrixWorld(true);
+        const fb = new T.Box3().setFromObject(fort);
+        const fs = new T.Vector3(); fb.getSize(fs);
+        const fk = 52 / Math.max(fs.x, fs.z);
+        fort.scale.setScalar(fk);
+        fort.updateMatrixWorld(true);
+        const fb2 = new T.Box3().setFromObject(fort);
+        fort.position.set(392 - (fb2.min.x + fb2.max.x) / 2, -fb2.min.y + 0.02, 56 - (fb2.min.z + fb2.max.z) / 2);
+        fort.rotation.y = Math.PI;
+        fort.traverse(function (m) { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+        grp.add(fort);
+        mark('fort');
+      }
+    } catch (e) { console.warn('[fort] ' + (e && e.message)); }
     // عربيات على الرصيف
     window.__streetPhase = 'بحمّل العربيات…';
     let k = 0;
