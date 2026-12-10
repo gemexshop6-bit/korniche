@@ -252,7 +252,16 @@ window.__bs('html parsed');
     mem.onclick = go;
   };
   if ('serviceWorker' in navigator) {
-    addEventListener('load', function(){ try { navigator.serviceWorker.register('sw.js', { scope: './' }).catch(function(){}); } catch(e){} });
+    addEventListener('load', function(){
+      try {
+        // updateViaCache:'none' + update() عند كل فتحة: الـ SW الجديد بيتركّب
+        // وبياخد السيطرة على الفتحة نفسها (skipWaiting + clients.claim)،
+        // فالبناء الجديد بيوصل من أول مرة مش من تاني مرة.
+        navigator.serviceWorker.register('sw.js', { scope: './', updateViaCache: 'none' })
+          .then(function(reg){ try { reg.update(); } catch(e){} })
+          .catch(function(){});
+      } catch(e){}
+    });
   }
   window.__landscapeLock = function(){
     try {

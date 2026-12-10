@@ -1,7 +1,7 @@
 /* Gemex service worker — بيخلي اللعبة تفتح من الشاشة الرئيسية وتشتغل على نت ضعيف */
 // اسم الكاش مش رقم بحد يفتكره: كل مرة الـ SW نفسه يتغيّر بيتعمل كاش جديد،
 // والأصول بتتحدث لوحدها (شوف fetch تحت) فمفيش نسخة قديمة تقعد على جهازه
-const BUILD = 'gemex-v4';
+const BUILD = 'gemex-v5';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './loading.css',
   './controls.js', './flat.js', './street.js', './world.js',
@@ -37,9 +37,12 @@ self.addEventListener('fetch', (e) => {
     // الشبكة الأول، والكاش لو النت قطع — عشان التحديث يوصل، والفتح البارد مايبقاش شاشة بيضا
     e.respondWith((async () => {
       try {
-        const fresh = await fetch(req);
+        // no-store: جيت هاب بيحط max-age=600 على الملفات، فالـ HTTP cache بيرجّع
+        // نسخة عشر دقايق قديمة حتى لو الـ SW نفسه جديد. ده كان بيخلي النشر
+        // الجديد يوصل من تاني فتحة مش من أولها.
+        const fresh = await fetch(req, { cache: 'no-store' });
         const c = await caches.open(BUILD);
-        c.put(req, fresh.clone());
+        c.put(req, fresh.clone()).catch(() => {});
         return fresh;
       } catch (err) {
         const c = await caches.open(BUILD);
@@ -56,7 +59,7 @@ self.addEventListener('fetch', (e) => {
     e.respondWith((async () => {
       const c = await caches.open(BUILD);
       try {
-        const fresh = await fetch(req);
+        const fresh = await fetch(req, { cache: 'no-store' });
         if (fresh.ok) c.put(req, fresh.clone()).catch(() => {});
         return fresh;
       } catch (err) {
