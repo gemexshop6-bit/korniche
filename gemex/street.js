@@ -106,7 +106,7 @@
     // ================= بلوكات مخبوزة =================
     // ٨ عمارات في ميش واحد لكل بلوك، متخبوزة بره اللعبة: فيتش واحد ونداء واحد
     // بدل ٨ نسخ ودمج. ده اللي بيطوّل الشارع من غير ما يطوّل البوت.
-    // البلكات المخبوزة: ٣ بلوكات (٢٤ عمارة) في ٣ فيتشات و٣ نداءات.
+    // البلكات المخبوزة: بلوكين (٢ بلوكات) في فيتشين ونداءين.
     // الصندوق اللي بنقيس عليه بيموت على ١٠٠ ثانية في أي حال (حتى من غير
     // بلكات)، فالحكم على الموبايل بتاعه مش من هنا: مقياس الفريم في الإعدادات
     // هو اللي هيقول. ?blocks=0 بيرجّع الشارع القديم بالظبط.
@@ -120,6 +120,22 @@
       const g = await load(blockPlan[bi][0]);
       if (!g) continue;
       g.updateMatrixWorld(true);
+      // البلوك المخبوز بييجي بجيونتري مضغوط: position مصفوفة Int16 مطبّعة،
+      // والراسترايزر بيموت أول ما البلوك يبان في الكادر. بنفكّ الضغط لـ float32
+      // مرة واحدة وقت التحميل. القسمة على 32767 بس، نفس اللي three.js بيعمله
+      // مع الـ normalized، فالشكل ما بيتغيرش.
+      g.traverse(m => {
+        if (!m.isMesh || !m.geometry) return;
+        const gm = m.geometry;
+        for (const key of ['position', 'normal', 'uv']) {
+          const at = gm.attributes[key];
+          if (!at || at.array.constructor === Float32Array) continue;
+          const dv = at.array.constructor === Int16Array ? 32767 : 65535;
+          const arr = new Float32Array(at.count * at.itemSize);
+          for (let i = 0; i < arr.length; i++) arr[i] = at.array[i] / dv;
+          gm.setAttribute(key, new T.BufferAttribute(arr, at.itemSize));
+        }
+      });
       const b0 = new T.Box3().setFromObject(g);
       g.position.x = blockPlan[bi][1] - b0.min.x;
       g.position.y = -b0.min.y + 0.02;
