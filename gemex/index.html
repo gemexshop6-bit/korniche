@@ -983,11 +983,12 @@ async function pbrSet(base) {
   return { c, n, r };
 }
 // طبقة 3: حيطة حقيقية للعمارات (Poly Haven CC0): طين/بيج قديم، خرسانة مطليّة، جبس رمادي
-const [_SA, _SW, _W1, _W2, _W3] = await Promise.all([
+const [_SA, _SW, _PAVE, _PAVEB, _W1, _W2, _W3] = await Promise.all([
   pbrSet('world/tex/road'), pbrSet('world/tex/walk'),
+  pbrSet('world/tex/pave'), pbrSet('world/tex/paveb'),
   pbrSet('world/tex/wall_b'), pbrSet('world/tex/wall_a'), pbrSet('world/tex/wall_c'),
 ]);
-const SET_ASPH = _SA, SET_WALK = _SW;
+const SET_ASPH = _SA, SET_WALK = _SW, SET_PAVE = _PAVE, SET_PAVEB = _PAVEB;
 const SET_WALLS = [_W1, _W2, _W3];
 // خامات حقيقية مصوّرة من ambientCG (CC0): طوب أحمر، خرسانة، جبس مطلي، جبس قديم بقشور
 const [_AB, _AC, _AP1, _AP2] = await Promise.all([
@@ -1028,7 +1029,9 @@ window.__zCap = function (p) {
 };
 
 // الرصيف البحري (كورنيش) — بلاط حجري حقيقي
-const promenade = slab2(2800, WALK_TOP, 16, 0, WALK_TOP, -12, surfMat(SET_WALK, 2800, 16, 0.85, 0xcbc2b2));
+// بلاط الكورنيش الحقيقي (Poly Haven precast_stone_paving, CC0): التكرار ٣ متر
+// عشان الفاصل يبان من مسافة عشرة متر، مش بس تحت الرجل
+const promenade = slab2(2800, WALK_TOP, 16, 0, WALK_TOP, -12, surfMat(SET_PAVE, 2800, 16, 3.0, 0xffffff));
 // الأسفلت
 const road = slab2(2800, 0.12, 16, 0, ROAD_TOP, 4, surfMat(SET_ASPH, 2800, 16, 4.5, 0xd8d8d8));
 const curbMat = surfMat(SET_WALK, 2800, CURB_W, 1.2, 0xdcd6ca);
@@ -1038,10 +1041,11 @@ slab2(2800, WALK_TOP, CURB_W, 0, WALK_TOP, -4.18, curbMat);
 // ---- الكورنيش: كرنيه ناحية البحر، ومسار بلاط غامق في النص، ودكك وزبالة وأحواض ----
 // قبل كده كان شريط رملي فاضي بطول ٢٨٠٠ متر: بلاط واحد باهت ومفيش عليه حاجة.
 {
-  const granite = surfMat(SET_WALK, 2800, 0.6, 0.55, 0x8d867a);
+  const granite = surfMat(SET_PAVEB, 2800, 0.6, 0.6, 0x9a948a);
   slab2(2800, 0.36, 0.62, 0, 0.36, -19.45, granite);        // كرنيه ناحية البحر
-  const midBand = surfMat(SET_WALK, 2800, 2.4, 0.9, 0x9a9083);
-  slab2(2800, 0.335, 2.4, 0, 0.335, -12.2, midBand);         // مسار بلاط غامق في النص
+  // مسار في النص بجرانيت مختلف، مش شريط دهان
+  const midBand = surfMat(SET_PAVEB, 2800, 2.4, 1.2, 0x8b8a86);
+  slab2(2800, 0.335, 2.4, 0, 0.335, -12.2, midBand);
 
   const m4 = new THREE.Matrix4(), qq = new THREE.Quaternion();
   const vv = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
