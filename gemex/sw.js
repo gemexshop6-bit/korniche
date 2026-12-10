@@ -1,7 +1,7 @@
 /* Gemex service worker — بيخلي اللعبة تفتح من الشاشة الرئيسية وتشتغل على نت ضعيف */
 // اسم الكاش مش رقم بحد يفتكره: كل مرة الـ SW نفسه يتغيّر بيتعمل كاش جديد،
 // والأصول بتتحدث لوحدها (شوف fetch تحت) فمفيش نسخة قديمة تقعد على جهازه
-const BUILD = 'gemex-v3';
+const BUILD = 'gemex-v4';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './loading.css',
   './controls.js', './flat.js', './street.js', './world.js',
@@ -49,6 +49,22 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
+  // الكود بيتجاب من الشبكة الأول: لو نزل نشر جديد، الجهاز اللي عنده الكاش القديم
+  // بياخد النسخة الجديدة من أول فتحة، مش من الفتحة اللي بعدها.
+  const isCode = /\.(?:js|css|webmanifest)$/.test(url.pathname);
+  if (isCode) {
+    e.respondWith((async () => {
+      const c = await caches.open(BUILD);
+      try {
+        const fresh = await fetch(req);
+        if (fresh.ok) c.put(req, fresh.clone()).catch(() => {});
+        return fresh;
+      } catch (err) {
+        return (await c.match(req)) || Response.error();
+      }
+    })());
+    return;
+  }
   // الأصول: بنسلّم من الكاش فورًا ونجيب نسخة جديدة من الشبكة في نفس الوقت ونحدّث الكاش،
   // فالتحديث بيوصل من غير ما نغيّر رقم بإيدينا، والفتح البارد بيفضل فوري
   e.respondWith((async () => {
