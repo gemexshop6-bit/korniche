@@ -4531,6 +4531,57 @@ function collectCrowdRoots() {
   console.log('CROWD roots ' + _CROWD.roots.length);
   return _CROWD.roots.length;
 }
+function batchStaticMeshes(cell) {
+  const CELL = cell || 1e9;
+  const groups = new Map();
+  scene.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh) return;
+    if (!o.geometry || !o.geometry.attributes || !o.geometry.attributes.position) return;
+    if (!o.material || Array.isArray(o.material)) return;
+    if (o.userData.__batched || !o.parent) return;
+    o.updateWorldMatrix(true, false);
+    const v = new THREE.Vector3().setFromMatrixPosition(o.matrixWorld);
+    const key = o.material.uuid + '|' + o.parent.uuid + '|' + Math.floor(v.x / CELL) + '|' + Math.floor(v.z / CELL);
+    let e = groups.get(key);
+    if (!e) { e = { mat: o.material, parent: o.parent, list: [], cs: o.castShadow, rs: o.receiveShadow }; groups.set(key, e); }
+    e.list.push(o);
+  });
+  let made = 0, gone = 0;
+  const inv = new THREE.Matrix4();
+  for (const e of groups.values()) {
+    if (e.list.length < 2) continue;
+    const sig = Object.keys(e.list[0].geometry.attributes).sort().join(',');
+    let ok = true;
+    for (const o of e.list) { if (Object.keys(o.geometry.attributes).sort().join(',') !== sig) { ok = false; break; } }
+    if (!ok) continue;
+    e.parent.updateWorldMatrix(true, false);
+    inv.copy(e.parent.matrixWorld).invert();
+    const geos = [];
+    for (const o of e.list) {
+      const c = o.geometry.clone();
+      c.applyMatrix4(o.matrixWorld);
+      c.applyMatrix4(inv);
+      geos.push(c);
+    }
+    let merged = null;
+    try { merged = mergeGeometries(geos, false); } catch (err) { merged = null; }
+    if (!merged) continue;
+    const mesh = new THREE.Mesh(merged, e.mat);
+    mesh.matrixAutoUpdate = false;
+    mesh.castShadow = e.cs; mesh.receiveShadow = e.rs;
+    mesh.frustumCulled = true;
+    mesh.name = 'batched_' + made;
+    mesh.userData.__batched = 1;
+    e.parent.add(mesh);
+    for (const o of e.list) { if (o.parent) { o.parent.remove(o); gone++; } }
+    made++;
+  }
+  window.__batched = (window.__batched || 0) + made;
+  window.__batchGone = (window.__batchGone || 0) + gone;
+  console.log('BATCH ' + gone + ' into ' + made);
+  return made;
+}
+window.__batchStaticMeshes = batchStaticMeshes;
 function cullCrowd(far) {
   const FAR = far || 55;
   if (!_CROWD.on) collectCrowdRoots();
@@ -4669,6 +4720,8 @@ window.__splitCityCells = splitCityCells;
 const _CELLS_ON = /[?&]cells=1/.test(location.search);
 const _CELL_FAR = parseFloat((location.search.match(/[?&]far=([\d.]+)/) || [])[1] || '0');
 const _cellMeshes = [];
+const _BATCH_ON = /[?&]batch=1/.test(location.search);
+if (_BATCH_ON) { [12000, 30000, 50000, 70000, 90000].forEach((d) => setTimeout(() => { try { batchStaticMeshes(1e9); } catch (e) { console.warn('batch', e && e.message); } }, d)); }
 const _CROWD_ON = !/[?&]crowd=0/.test(location.search);
 if (_CROWD_ON) {
   const _ct = () => { try { cullCrowd(300); } catch (e) {} setTimeout(_ct, 400); };
