@@ -152,7 +152,9 @@
     // في آخر الكورنيش الشرقي. قبل كده كان الموديل محطوط كتلة واحدة على الرمل،
     // فبان صفّ حواجز مش قلعة.
     try {
-      const fort = await load('fort');
+      // القلعة متسترة ورا ?fort=1 لحد ما التركيب يبقى صح: حد يفتح اللينك
+      // مش لازم يلاقي ٢٠٠ متر حواجز في الماية.
+      const fort = /[?&]fort=1/.test(location.search) ? await load('fort') : null;
       if (fort) {
         const K = 'modular_fort_01_';
         const put = (g, n, x, z, ry) => {
