@@ -172,18 +172,21 @@
           g.add(wrap);
         };
         const L2 = 20.4, STR = 7.3, COR = 17.5;
-        // أربع حواجز: قطعتين مستقيمين على كل ضلع ما بين الركنين
+        // الضلع البحري والضلعين الجانبيين: حواجز تخينة
+        put('wall_thick_straight_01', -STR, -L2, Math.PI / 2);
+        put('wall_thick_straight_02', STR, -L2, Math.PI / 2);
         for (const s of [-1, 1]) {
-          put('wall_thick_straight_01', -STR, s * L2, Math.PI / 2);
-          put('wall_thick_straight_02', STR, s * L2, Math.PI / 2);
           put('wall_thick_straight_01', s * L2, -STR, 0);
           put('wall_thick_straight_02', s * L2, STR, 0);
         }
         for (const sx of [-1, 1]) for (const sz of [-1, 1]) put('wall_thick_corner_01', sx * COR, sz * COR, 0);
         // برج مدوّر على الركن البحري الغربي، طالع من الماية
         put('tower_round', -COR, -COR, 0);
-        // بوابة على الناحية اللي بتيجي من الكورنيش
-        put('wall_thin_gate_01', 0, L2 + 1.6, Math.PI / 2);
+        // الضلع اللي بيقابل الكورنيش: بوابة في النص، بحاجز قصير على كل ناحية.
+        // قبل كده كانت البوابة مركّبة على حيطة كاملة فما كانتش بتبان.
+        put('wall_thin_straight_03', -9.05, L2, Math.PI / 2);
+        put('wall_thin_straight_03', 9.05, L2, Math.PI / 2);
+        put('wall_thin_gate_01', 0, L2, Math.PI / 2);
         grp.add(g);
         g.updateMatrixWorld(true);
         const bb = new T.Box3().setFromObject(g), bs = new T.Vector3(); bb.getSize(bs);
