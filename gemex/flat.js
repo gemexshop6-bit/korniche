@@ -186,13 +186,15 @@
   const amb = new T.AmbientLight(0xffe3c0, 0.95); fx.add(amb);
   const amb2 = new T.AmbientLight(0xfff6e8, 0.35); fx.add(amb2);
   [wallC, ceilM, parquet, ceramic, skirtM].forEach(m => { m.envMapIntensity = 0.28; });
-  [[-64.0, 22.4, 22], [-69.4, 26.8, 10], [-66.9, 26.9, 9], [-63.9, 26.9, 8], [-61.8, 26.9, 7]].forEach(([x, z, i2]) => {
-    const L = new T.PointLight(0xffd9a8, i2, 9, 2); L.position.set(x, FY + 2.02, z); fx.add(L);
+  // ميزانية النور: لمبة حقيقية واحدة في الأوضة، والباقي بيته ديكور مضيء بس.
+  // كل لمبة زيادة بتغيّر عدد اللمبات في شيدر كل مادة في اللعبة.
+  [[-64.0, 22.4, 22], [-69.4, 26.8, 10], [-66.9, 26.9, 9], [-63.9, 26.9, 8], [-61.8, 26.9, 7]].forEach(([x, z, i2], li) => {
+    if (li === 0) { const L = new T.PointLight(0xffd9a8, 26, 13, 2); L.position.set(x, FY + 2.02, z); L.userData.keepLit = true; fx.add(L); }
     const d = new T.Mesh(new T.CircleGeometry(0.2, 16), new T.MeshBasicMaterial({ color: 0xfff2d0 }));
     d.rotation.x = Math.PI / 2; d.position.set(x, FY + 2.26, z); fx.add(d);
   });
   // ضوء دافي عند الشباك يعمل كأنه نور نهار داخل
-  const winL = new T.PointLight(0xfff0d4, 16, 7, 2); winL.position.set(-65.6, FY + 1.7, 21.3); fx.add(winL);
+  const winL = new T.PointLight(0xfff0d4, 16, 7, 2); winL.position.set(-65.6, FY + 1.7, 21.3); winL.userData.keepLit = true; fx.add(winL);
   // ---- أثاث أساسي ----
   const sofa = await loader.loadAsync('flat/polyhaven-furniture/Sofa_01/Sofa_01_1k.gltf');
   const arm = await loader.loadAsync('flat/polyhaven-furniture/ArmChair_01/ArmChair_01_1k.gltf');

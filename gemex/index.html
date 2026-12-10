@@ -3450,6 +3450,7 @@ function registerLights() {
   let added = 0;
   scene.traverse((o) => {
     if (!o.isPointLight || o.userData.__lp) return;
+    if (o.userData.keepLit) { o.userData.__lp = 1; return; }   // لمبات الشقة الثابتة
     o.userData.__lp = 1;
     if (_lightPool && _lightPool.indexOf(o) !== -1) return;
     if (NIGHTLIGHTS.some((x) => x.l === o)) return;   // collectNight سبق وسجّلها
