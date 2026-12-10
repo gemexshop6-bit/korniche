@@ -4652,7 +4652,7 @@ function mergeStaticGroup(name) {
   g.traverse((o) => {
     if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh) return;
     if (!o.geometry || !o.geometry.attributes || !o.geometry.attributes.position) return;
-    const sig = Object.keys(o.geometry.attributes).sort().join(',') + '|' + (o.material && o.material.uuid ? o.material.uuid : 'none');
+    const sig = Object.keys(o.geometry.attributes).sort().join(',') + '|' + (o.geometry.index ? 'idx' : 'noidx') + '|' + (o.material && o.material.uuid ? o.material.uuid : 'none');
     let e = byMat.get(sig); if (!e) { e = { mat: o.material, list: [] }; byMat.set(sig, e); }
     e.list.push(o);
   });
