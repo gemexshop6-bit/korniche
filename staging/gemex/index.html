@@ -2003,8 +2003,9 @@ window.__facadeRow = function (boxes) {
     const H = top - yb;
     if (H < 3) continue;
     const zp = b.min.z - 0.06;         // وش الواجهة الجديدة، قدام المخبوز بـ٦ سم
+    const PF = zp - 0.14;              // الوش الأمامي للبلاطة
     const cx = (b.min.x + b.max.x) / 2;
-    const variant = bi % 7;
+    const variant = [0, 2, 3, 4, 5, 6][bi % 6];   // مش بنستخدم الجبس المطفي: بيبان أخضر على حيطة كبيرة
     const tint = [0xffffff, 0xf2ece2, 0xe8ded2, 0xd8cfc4][bi % 4];
     // حيطة كاملة ورا كل حاجة: بتغطي الشبابيك المرسومة على الموديل القديم
     const panel = _uvScale(new THREE.BoxGeometry(w, H, 0.14), w / TILE, H / TILE);
@@ -2012,12 +2013,15 @@ window.__facadeRow = function (boxes) {
     pg.translate(cx, yb + H / 2, zp - 0.07);
     FACS.wall[variant].push(pg);
     // شبكة متكسّرة: أدوار وفتحات بأحجام مش متساوية
+    // كرانيش أفقية بين الأدوار: الحيطة الكبيرة مبقاش لوح واحد
     const nF = Math.max(2, Math.round(H / 3.05));
     const fH = H / nF;
     const nC = Math.max(3, Math.round(w / 3.1));
     const cW = w / nC;
     for (let f = 0; f < nF; f++) {
       const y0 = yb + f * fH;
+      _facPush('conc', new THREE.BoxGeometry(w + 0.06, 0.3, 0.16), cx, y0 + 0.12, PF - 0.06);
+      if (f === nF - 1) _facPush('conc', new THREE.BoxGeometry(w + 0.16, 0.42, 0.34), cx, top - 0.16, PF - 0.14);
       for (let c = 0; c < nC; c++) {
         const seed = bi * 97 + f * 13 + c;
         const r0 = _rnd(seed), r1 = _rnd(seed + 5), r2 = _rnd(seed + 11);
@@ -2029,30 +2033,29 @@ window.__facadeRow = function (boxes) {
         const wy = y0 + fH * 0.52;
         // الحوائط بين الفتحات: عتبة فوق الدور وكتفين جنب كل شباك
         if (!blind) {
-          _facPush('dark', new THREE.BoxGeometry(ww + 0.1, wh + 0.1, 0.1), wx, wy, zp + 0.2);
-          _facPush('glass', new THREE.PlaneGeometry(ww, wh), wx, wy, zp + 0.06);
-          // إطار وحلية
-          _facPush('conc', new THREE.BoxGeometry(ww + 0.22, 0.1, 0.16), wx, wy + wh / 2 + 0.06, zp - 0.02);
-          _facPush('conc', new THREE.BoxGeometry(ww + 0.26, 0.09, 0.2), wx, wy - wh / 2 - 0.06, zp - 0.04);
+          _facPush('glass', new THREE.PlaneGeometry(ww, wh), wx, wy, PF - 0.02);
+          // إطار وحلية بارزين عن الحيطة، فالفتحة بتبان غاطسة
+          _facPush('conc', new THREE.BoxGeometry(ww + 0.24, 0.12, 0.2), wx, wy + wh / 2 + 0.07, PF - 0.05);
+          _facPush('conc', new THREE.BoxGeometry(ww + 0.3, 0.11, 0.26), wx, wy - wh / 2 - 0.07, PF - 0.07);
           wins++;
           // شيش فاتح على الحيطة جنب الشباك
           if (r1 > 0.72) {
             const sw = ww * 0.5, off = ww / 2 + sw / 2 + 0.06;
             for (const sgn of [-1, 1]) {
-              _facPush(r2 > 0.5 ? 'shutA' : 'shutB', new THREE.BoxGeometry(sw, wh, 0.07), wx + sgn * off, wy, zp - 0.03);
+              _facPush(r2 > 0.5 ? 'shutA' : 'shutB', new THREE.BoxGeometry(sw, wh, 0.07), wx + sgn * off, wy, PF - 0.04);
             }
           }
           // تكييف تحت الشباك
-          if (r2 > 0.78) _facPush('ac', new THREE.BoxGeometry(0.85, 0.6, 0.5), wx, wy - wh / 2 - 0.45, zp - 0.3);
+          if (r2 > 0.78) _facPush('ac', new THREE.BoxGeometry(0.85, 0.6, 0.5), wx, wy - wh / 2 - 0.5, PF - 0.35);
         } else {
-          { const bg = _vcol(_uvScale(new THREE.BoxGeometry(ww + 0.3, wh + 0.2, 0.16), ww / TILE, wh / TILE), tint); bg.translate(wx, wy, zp - 0.02); FACS.wall[variant].push(bg); }
+          { const bg = _vcol(_uvScale(new THREE.BoxGeometry(ww + 0.3, wh + 0.2, 0.16), ww / TILE, wh / TILE), tint); bg.translate(wx, wy, PF - 0.03); FACS.wall[variant].push(bg); }
         }
         // بلكونة على بعض الفتحات
         if (r0 > 0.86 && f > 0) {
           const bw = Math.min(cW * 0.92, 2.6);
-          _facPush('conc', new THREE.BoxGeometry(bw, 0.14, 1.05), wx, wy - wh / 2 - 0.28, zp - 0.52);
-          _facPush('conc', new THREE.BoxGeometry(bw, 0.62, 0.08), wx, wy - wh / 2 - 0.06, zp - 1.02);
-          for (const sgn of [-1, 1]) _facPush('conc', new THREE.BoxGeometry(0.08, 0.62, 1.0), wx + sgn * bw / 2, wy - wh / 2 - 0.06, zp - 0.52);
+          _facPush('conc', new THREE.BoxGeometry(bw, 0.14, 1.05), wx, wy - wh / 2 - 0.32, PF - 0.5);
+          _facPush('conc', new THREE.BoxGeometry(bw, 0.62, 0.08), wx, wy - wh / 2 - 0.06, PF - 1.0);
+          for (const sgn of [-1, 1]) _facPush('conc', new THREE.BoxGeometry(0.08, 0.62, 1.0), wx + sgn * bw / 2, wy - wh / 2 - 0.06, PF - 0.5);
         }
       }
     }
@@ -7616,10 +7619,10 @@ window.__moduleDone = true;
   <div style="position:absolute;bottom:3.2vmin;left:0;right:0;color:#8b8a86;font:500 12px Cairo,system-ui;opacity:.7">تخطي</div>
 </div>
 <div id="subshade"></div>
-<script type="module" src="/korniche/staging/gemex/audio.js?b=1796906228"></script>
-<script type="module" src="/korniche/staging/gemex/flat.js?b=1796906228"></script>
-<script type="module" src="/korniche/staging/gemex/street.js?b=1796906228"></script>
-<script type="module" src="/korniche/staging/gemex/world/cinematic/cinematic.js?b=1796906228"></script>
+<script type="module" src="/korniche/staging/gemex/audio.js?b=1796906543"></script>
+<script type="module" src="/korniche/staging/gemex/flat.js?b=1796906543"></script>
+<script type="module" src="/korniche/staging/gemex/street.js?b=1796906543"></script>
+<script type="module" src="/korniche/staging/gemex/world/cinematic/cinematic.js?b=1796906543"></script>
 <div id="rotateHint"><div class="ic"></div><div>لف الموبايل بالعرض</div><div style="opacity:.65;font:600 14px Cairo,system-ui">اللعبة بتتلاعب بالعرض</div></div>
 </body>
 </html>
