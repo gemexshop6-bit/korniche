@@ -310,7 +310,7 @@ window.__bs('html parsed');
       o.connect(g); g.connect(master); o.start(t); o.stop(t+dur+0.03); }
     var bass=[0,0,3,0,5,3,7,5];
     function sched(){
-      if(!ac || dead) return;
+      if(!ac || dead || window.__sndOwnsMusic) return;
       while(nextT < ac.currentTime + 0.3){
         var s8 = step % 8;
         if(s8%2===0) kick(nextT);
@@ -323,6 +323,8 @@ window.__bs('html parsed');
     function start(){ if(started || dead) return; started=true;
       try{ var C=window.AudioContext||window.webkitAudioContext; if(!C){ dead=true; return; }
         ac=new C(); master=ac.createGain(); master.gain.value = muted?0:0.5; master.connect(ac.destination);
+        // محرك الصوت (audio.js) بياخد نفس السياق والـmaster، فزرار الكتم بيأثر على كل حاجة
+        window.__audioCtx = { ac: ac, master: master };
         nextT=ac.currentTime+0.12; timer=setInterval(sched, 70); sched();
         if(ac.state==='suspended') ac.resume();
       }catch(e){ dead=true; }
@@ -3692,6 +3694,7 @@ function tick() {
   const _tjs0 = _now0;
   const _dt = Math.min(clock.getDelta(), 0.05);
   update(_dt);
+  try { window.__sndTick && window.__sndTick(_dt); } catch (e) { if (!window.__sndErr) { window.__sndErr = String(e && (e.stack || e.message) || e); console.warn('snd', window.__sndErr); } }
   updateTraffic(_dt);
   try { gmTick(_dt); } catch (e) {}
   try { wpTick(); } catch (e) { if (!window.__wpErr) { window.__wpErr = String(e && (e.message || e)); console.warn('wp', window.__wpErr); } }
@@ -6730,6 +6733,7 @@ window.__moduleDone = true;
   <div style="position:absolute;bottom:3.2vmin;left:0;right:0;color:#8b8a86;font:500 12px Cairo,system-ui;opacity:.7">تخطي</div>
 </div>
 <div id="subshade"></div>
+<script type="module" src="audio.js"></script>
 <script type="module" src="flat.js"></script>
 <script type="module" src="street.js"></script>
 <script type="module" src="world/cinematic/cinematic.js"></script>
