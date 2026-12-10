@@ -1611,7 +1611,6 @@ function killTransmission() {
 }
 window.__killTransmission = killTransmission;
 placeProps();
-[15000, 45000, 90000].forEach((d) => setTimeout(() => { try { killTransmission(); } catch (e) {} }, d));
 
 // ------------------------------------------------------------------ سوق الخضار (ناصية السوق)
 const preMarket = {};
@@ -4749,17 +4748,36 @@ const _CELLS_ON = /[?&]cells=1/.test(location.search);
 const _CELL_FAR = parseFloat((location.search.match(/[?&]far=([\d.]+)/) || [])[1] || '0');
 const _cellMeshes = [];
 const _BATCH_ON = !/[?&]batch=0/.test(location.search);
-if (_BATCH_ON) { [12000, 30000, 50000, 70000, 90000].forEach((d) => setTimeout(() => { try { batchStaticMeshes(1e9); } catch (e) { console.warn('batch', e && e.message); } }, d)); }
 const _CROWD_ON = !/[?&]crowd=0/.test(location.search);
-if (_CROWD_ON) {
-  const _ct = () => { try { cullCrowd(300); } catch (e) {} setTimeout(_ct, 400); };
-  setTimeout(_ct, 12000);
-}
 const _KIT_ON = !/[?&]kit=0/.test(location.search);
-if (_KIT_ON) {
-  const _kitRun = () => { try { mergeStaticGroup('interiorKit'); mergeStaticGroup('streetKit'); } catch (e) { console.warn('kit', e && e.message); } };
-  [8000, 20000, 40000, 60000, 90000].forEach((d) => setTimeout(_kitRun, d));
+// كل الدمج مرة واحدة بس، بعد ما الشارع يخلص. قبل كده كان خمس مرات كاملة
+// على المؤقتات، يعني خمس وقفات في أول دقيقة وكل واحدة بتمسح المشهد كله.
+let _optDone = false;
+function runOptimizeOnce(reason) {
+  if (_optDone) return false;
+  _optDone = true;
+  const t0 = performance.now();
+  if (_KIT_ON) { try { mergeStaticGroup('interiorKit'); mergeStaticGroup('streetKit'); } catch (e) { console.warn('kit', e && e.message); } }
+  if (_BATCH_ON) { try { batchStaticMeshes(1e9); } catch (e) { console.warn('batch', e && e.message); } }
+  if (_CROWD_ON) { try { cullCrowd(300); } catch (e) {} }
+  try { killTransmission(); } catch (e) {}
+  window.__optDone = true;
+  window.__optReason = reason;
+  window.__optMs = Math.round(performance.now() - t0);
+  console.log('OPT DONE (' + reason + ') in ' + window.__optMs + 'ms, batched ' + (window.__batchGone || 0) + ' into ' + (window.__batched || 0));
+  return true;
 }
+window.__runOptimizeOnce = runOptimizeOnce;
+(function () {
+  const t0 = performance.now();
+  const wait = () => {
+    if (_optDone) return;
+    if (window.__streetDone) { runOptimizeOnce('street done'); return; }
+    if (performance.now() - t0 > 28000) { runOptimizeOnce('ceiling'); return; }
+    setTimeout(wait, 250);
+  };
+  setTimeout(wait, 800);
+})();
 const _RAIL2_ON = /[?&]rail=2/.test(location.search);
 if (_RAIL2_ON) {
   const _rc = (n) => { const g = scene.getObjectByName('rail'); let ni = 0; if (g) g.traverse((o) => { if (o.isInstancedMesh) ni++; }); if (g && ni > 3) { try { chunkRailInstances(56); } catch (e) { console.warn('railchunk', e && e.message); } return; } if (n > 0) setTimeout(() => _rc(n - 1), 1500); };
