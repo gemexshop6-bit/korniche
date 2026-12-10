@@ -187,6 +187,13 @@
         put('wall_thin_straight_03', -9.05, L2, Math.PI / 2);
         put('wall_thin_straight_03', 9.05, L2, Math.PI / 2);
         put('wall_thin_gate_01', 0, L2, Math.PI / 2);
+        // بيت البوابة: كتلتين تخينين على الجناب، وفتحة غامقة جوه، عشان المدخل
+        // يتقرا مدخل مش حيطة. قبل كده البوابة كانت مدفونة في الحاجز.
+        put('wall_thick_end_01', -5.6, L2, Math.PI / 2);
+        put('wall_thick_end_01', 5.6, L2, Math.PI / 2);
+        const dark = new T.Mesh(new T.BoxGeometry(3.8, 5.4, 1.4), new T.MeshStandardMaterial({ color: 0x0f0c0a, roughness: 1 }));
+        dark.position.set(0, 2.7, L2 - 0.9);
+        g.add(dark);
         grp.add(g);
         g.updateMatrixWorld(true);
         const bb = new T.Box3().setFromObject(g), bs = new T.Vector3(); bb.getSize(bs);
