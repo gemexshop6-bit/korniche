@@ -8,7 +8,10 @@
   const { DRACOLoader } = await import('./vendor/loaders/DRACOLoader.js');
     const scene = window.__player.parent;
     const L = (() => { const l = new GLTFLoader(); const d = new DRACOLoader(); d.setDecoderPath('vendor/draco/gltf/'); l.setDRACOLoader(d); return l; })();
-    const load = (id) => L.loadAsync('flat/models/' + id + '.glb').then(g => g.scene);
+    // موديل واحد فاشل مايقفلش الشارع كله: بنرجّع null وبنكمّل
+    const load = (id) => L.loadAsync('flat/models/' + id + '.glb')
+      .then(g => g.scene || (g.scenes && g.scenes[0]) || null)
+      .catch((e) => { console.warn('street asset failed ' + id + ' ' + (e && (e.message || e.type))); return null; });
     const grp = new T.Group(); grp.name = 'realStreet'; scene.add(grp);
     let calls = 0;
     const place = (o, x, z, rot, sc, tint) => {
@@ -40,18 +43,19 @@
       const pre = window.__preStreet && window.__preStreet[x];
       if (pre) { rowBoxes.push(new T.Box3().setFromObject(pre)); return; }
       const src = (i === 3 || i === 7) ? frame : (i === rowX.length - 1 ? paris : city);
+      if (!src) return;
       const o = src.clone(true);
       place(o, x, 26, 0, 10.2, tints[i % tints.length]);
       rowBoxes.push(new T.Box3().setFromObject(o));
     });
     // الميدان خلف الصف
-    const m = mosque.clone(true);
-    place(m, -74, 62, 0.35, 10, 1.0);
+    if (mosque) { const m = mosque.clone(true); place(m, -74, 62, 0.35, 10, 1.0); }
     // عربيات على الرصيف
     window.__streetPhase = 'بحمّل العربيات…';
     let k = 0;
     for (let x = -104; x <= -34; x += 7.3) {
       const src = carG[k % carG.length];
+      if (!src) { k++; continue; }
       const o = src.clone(true);
       place(o, x, 12.2 + (k % 2) * 0.3, (k % 3) * 0.04, 2.05, [1, 0.88, 1.08, 0.95][k % 4]);
       k++;
@@ -133,5 +137,11 @@
     window.__streetPhase = null;
     window.__streetDone = true;
     console.log('REALSTREET meshes', calls);
-  } catch (e) { console.warn('REALSTREET failed', e && e.message); }
+  } catch (e) {
+    console.warn('REALSTREET failed', e && e.message);
+    // لو الشارع وقع، بنعلّم إنه خلص برضه: البوابة ماتستناش للأبد
+    window.__streetPhase = null;
+    window.__streetDone = true;
+    window.__streetFailed = String(e && e.message);
+  }
 })();
