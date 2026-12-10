@@ -3636,7 +3636,26 @@ function updateSettingsInfo() {
   const el = document.getElementById('setinfo');
   if (!el) return;
   const ms = window.__frameMs;
-  el.textContent = (ms ? ms.toFixed(1) + ' ms · ' + Math.round(1000 / ms) + ' fps' : '-- ms') + '\nGPU: ' + (GL_NAME || 'unknown');
+  const F = window.__ftStats;
+  const ft = F ? ('\nوقت الإطار (أول دقيقة): وسيط ' + F.p50 + 'ms · p95 ' + F.p95 + 'ms · أقصى ' + F.max + 'ms · ' + F.n + ' إطار') : '\nوقت الإطار (أول دقيقة): بنقيس…';
+  el.textContent = (ms ? ms.toFixed(1) + ' ms · ' + Math.round(1000 / ms) + ' fps' : '-- ms') + '\nGPU: ' + (GL_NAME || 'unknown') +
+    '\nنداءات ' + renderer.info.render.calls + ' · مثلثات ' + renderer.info.render.triangles + ft;
+}
+// قياس وقت الإطار الحقيقي على تليفونه: وسيط وp95 في أول دقيقة بعد ما اللعبة تبقى جاهزة
+const _FT = []; let _ftT0 = 0, _ftDone = false;
+function ftSample(d, now) {
+  if (!_ftT0) { if (window.__ovDoneFired === true) _ftT0 = now; else return; }
+  if (_ftDone) return;
+  if (d > 0 && d < 5000) _FT.push(d);
+  if (now - _ftT0 >= 60000) {
+    _ftDone = true;
+    if (!_FT.length) return;
+    const a = _FT.slice().sort((x, y) => x - y);
+    const q = (p) => a[Math.min(a.length - 1, Math.floor(p * a.length))];
+    window.__ftStats = { n: a.length, p50: Math.round(q(0.5) * 10) / 10, p95: Math.round(q(0.95) * 10) / 10, max: Math.round(a[a.length - 1] * 10) / 10 };
+    console.log('FRAMETIME p50 ' + window.__ftStats.p50 + ' p95 ' + window.__ftStats.p95 + ' n ' + a.length);
+    if (window.__setOpen) updateSettingsInfo();
+  }
 }
 // لمس موثوق: بعض WebView مش بتبعت click جوه overlay، فبنسمع pointer/touch كمان
 let tapLockUntil = 0;
@@ -3786,6 +3805,7 @@ function frameMeter(now) {
   if (msLast) {
     const d = now - msLast;
     if (d > 0 && d < 4000) FR.push([now, d]);
+    try { ftSample(d, now); } catch (e) {}
   }
   msLast = now;
   while (FR.length && now - FR[0][0] > 1000) FR.shift();
