@@ -28,10 +28,13 @@
     };
     // كل الموديلات بتتحمّل مرة واحدة قبل أي تركيب: مفيش أي حاجة بتتضاف واللاعب بيمشي
     const cars = ['car-1970s-compact-hatchback-9a020b72', 'car-1990s-family-sedan-9fa3a073'];
-    const [city, frame, paris, mosque, carG] = await Promise.all([
-      load('bldg-city'), load('bldg-frame'), load('bldg-paris'), load('mosque'),
-      ...cars.map(load)
+    // العربيات كانت متفرّقة جوّه نفس الـ Promise.all، فالـ destructuring
+    // كان بياخد أول عربية على إنها مصفوفة: carG[NaN] = undefined ومن هنا كان
+    // الـ throw اللي وقّف الشارع كله.
+    const [city, frame, paris, mosque] = await Promise.all([
+      load('bldg-city'), load('bldg-frame'), load('bldg-paris'), load('mosque')
     ]);
+    const carG = (await Promise.all(cars.map(load))).filter(Boolean);
     // الصف: عمارات حقيقية على خط المباني (z=26) على يمين وشمال بلوك المحلات
     const rowX = [];
     for (let x = -104; x <= 46; x += 13.2) { if (x > -80 && x < -56) continue; rowX.push(x); }
