@@ -3417,6 +3417,68 @@ function buildPools() {
   return m;
 }
 
+// ---------------------------------------------------------------- ميزانية النور
+// كل لمبة في المدينة كانت PointLight حقيقية، فكل مادة في اللعبة بتتبني بشيدر فيه
+// 32 لمبة، وده اللي بيجمّد المين ثريد أول ما اللعبة تفتح. الخطة: 3 لمبات حقيقية بس
+// بتتنقل لأقرب 3 لمبات للاعب، والباقي إضاءته مرسومة (bulb emissive + pools على الأرض).
+const LIGHT_POOL_N = 3;
+let _lightPool = null, _lightPoolT = 0, _lightSpots = null;
+function registerLights() {
+  let added = 0;
+  scene.traverse((o) => {
+    if (!o.isPointLight || o.userData.__lp) return;
+    o.userData.__lp = 1;
+    if (_lightPool && _lightPool.indexOf(o) !== -1) return;
+    const wp = new THREE.Vector3(); o.getWorldPosition(wp);
+    NIGHTLIGHTS.push({ l: o, i: o.intensity, spot: { x: wp.x, y: wp.y, z: wp.z, c: o.color.getHex(), i: o.intensity, d: o.distance, dc: o.decay } });
+    o.visible = false;
+    added++;
+  });
+  if (added) { _lightSpots = null; }
+  return added;
+}
+function lightSpots() {
+  _lightSpots = NIGHTLIGHTS.map((o) => {
+    if (!o.spot) {
+      const wp = new THREE.Vector3(); o.l.getWorldPosition(wp);
+      o.spot = { x: wp.x, y: wp.y, z: wp.z, c: o.l.color.getHex(), i: o.i, d: o.l.distance, dc: o.l.decay };
+    }
+    return o.spot;
+  });
+  return _lightSpots;
+}
+function updateLightPool(force) {
+  const now = performance.now();
+  if (!force && now - _lightPoolT < 500) return;
+  _lightPoolT = now;
+  registerLights();
+  if (!NIGHTLIGHTS.length) return;
+  if (!_lightPool) {
+    _lightPool = [];
+    for (let i = 0; i < LIGHT_POOL_N && i < NIGHTLIGHTS.length; i++) {
+      const L = NIGHTLIGHTS[i].l;
+      scene.add(L);
+      _lightPool.push(L);
+    }
+  }
+  const spots = lightSpots();
+  if (!spots.length) return;
+  const p = window.__player ? window.__player.position : { x: 0, z: 0 };
+  const order = spots.map((s, idx) => ({ idx, d2: (s.x - p.x) * (s.x - p.x) + (s.z - p.z) * (s.z - p.z) }))
+    .sort((a, b) => a.d2 - b.d2);
+  _lightPool.forEach((L, k) => {
+    const s = spots[order[k] ? order[k].idx : 0];
+    L.position.set(s.x, s.y, s.z);
+    L.color.setHex(s.c);
+    L.intensity = s.i;
+    L.distance = s.d;
+    L.decay = s.dc;
+    L.visible = true;
+  });
+  window.__lightCount = _lightPool.length;
+}
+window.__lightPool = updateLightPool;
+
 const PRESETS = {
   low:  { pr: 0.62, fogNear: 14,  fogFar: 400,  lights: 0,  shadows: false, env: false, bake: 0x261c0f, exposure: 0.80, fill: 0.85, hemi: 0.66 },
   mid:  { pr: 1.0,  fogNear: 160, fogFar: 900,  lights: 3,  shadows: false, env: true,  bake: 0x000000, exposure: 0.52, fill: 0, hemi: 0.38 },
@@ -3458,8 +3520,8 @@ function applyPreset(name) {
     for (const r of _MATS) r.m.needsUpdate = true;
   }
   QUALITY.shadows = wantShadows;
-  LAMPS.forEach((nl, i) => { nl.l.intensity = i < P.lights ? nl.i : 0; });
-  QUALITY.lights = Math.min(P.lights, LAMPS.length);
+  try { updateLightPool(true); } catch (e) { console.warn('lightpool', e); }
+  QUALITY.lights = Math.min(P.lights, LIGHT_POOL_N);
   scene.environment = P.env ? HDR_ENV : null;
   QUALITY.env = P.env;
   for (const r of _MATS) {
@@ -3689,6 +3751,7 @@ try { if (/[?&]cap=1/.test(location.search)) CAP.on = true; } catch (e) {}
 function tick() {
   if (window.__cap && window.__cap.on) { requestAnimationFrame(tick); return; }
   if (window.__frozen) { requestAnimationFrame(tick); return; }
+  try { updateLightPool(); } catch (e) {}
   const _now0 = performance.now();
   frameMeter(_now0);
   const _tjs0 = _now0;
