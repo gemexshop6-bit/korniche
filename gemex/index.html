@@ -646,7 +646,9 @@ function applyNight(on) {
   try {
     if (window.__realSky) {
       if (on) {
-        if (scene.environment) { window.__dayEnv = scene.environment; scene.environment = null; }
+        // مبنشيلش البيئة بالليل: شيلها بيبني شيدر جديد لكل مادة مرة واحدة
+        // (80 برنامج في كادر واحد = تجميدة على التليفون). بنعتم السما والاكسبوجر بدلها.
+        if (scene.environment) window.__dayEnv = scene.environment;
         if ('backgroundIntensity' in scene) scene.backgroundIntensity = 0.05;
       } else {
         if (window.__dayEnv) scene.environment = window.__dayEnv;
@@ -3466,13 +3468,16 @@ function updateLightPool(force) {
   _lightPoolT = now;
   registerLights();
   if (!NIGHTLIGHTS.length) return;
-  // البول بيكبر مع اللمبات اللي بتتسجل، مش بيتقفل على أول 8 اللي شافهم
-  if (!_lightPool) _lightPool = [];
-  while (_lightPool.length < LIGHT_POOL_N && _lightPool.length < NIGHTLIGHTS.length) {
-    const cand = NIGHTLIGHTS[_lightPool.length].l;
-    if (_lightPool.indexOf(cand) !== -1) break;
-    scene.add(cand);
-    _lightPool.push(cand);
+  // البول بيتعمل مرة واحدة بعدد ثابت من أول كادر. لو العدد بيتغير، شيدر كل مادة
+  // بيتبني من جديد، وده هو التجميد اللي بيشتكي منه (5 -> 8 لمبات = 80 برنامج).
+  if (!_lightPool) {
+    _lightPool = [];
+    for (let i = 0; i < LIGHT_POOL_N; i++) {
+      const L = new THREE.PointLight(0xffd9a0, 0, 16, 2);
+      L.position.set(0, -500, 0);
+      scene.add(L);
+      _lightPool.push(L);
+    }
   }
   const spots = lightSpots();
   if (!spots.length) return;
@@ -3480,7 +3485,8 @@ function updateLightPool(force) {
   const order = spots.map((s, idx) => ({ idx, d2: (s.x - p.x) * (s.x - p.x) + (s.z - p.z) * (s.z - p.z) }))
     .sort((a, b) => a.d2 - b.d2);
   _lightPool.forEach((L, k) => {
-    const s = spots[order[k] ? order[k].idx : 0];
+    if (!order[k]) { L.intensity = 0; return; }
+    const s = spots[order[k].idx];
     L.position.set(s.x, s.y, s.z);
     L.color.setHex(s.c);
     L.intensity = (s.i && s.i > 0) ? s.i : 1.6;
