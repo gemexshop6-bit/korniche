@@ -103,6 +103,8 @@
     // index.html لسه بيتبني، فبنسيب فرصة لـ__shopRow يبقى موجود قبل ما ننده عليه
     for (let w = 0; w < 120 && !window.__shopRow; w++) await new Promise(r => setTimeout(r, 100));
     try { if (window.__shopRow) { const nb = window.__shopRow(rowBoxes); console.log('SHOPROW bays ' + nb); } else { window.__shopRowMiss = true; } } catch (e) { window.__shopRowErr = String(e && e.message); console.warn('shoprow ' + (e && e.message)); }
+    try { if (window.__facadeRow) { const nf = window.__facadeRow(rowBoxes); console.log('FACADEROW ' + nf + ' ' + JSON.stringify(window.__facadeStats)); } else { window.__facadeRowMiss = true; } } catch (e) { window.__facadeRowErr = String(e && e.message); console.warn('facaderow ' + (e && e.message)); }
+    mark('facades row');
     mark('shops row');
     // الميدان خلف الصف
     if (mosque) { const m = mosque.clone(true); place(m, -74, 62, 0.35, 10, 1.0); }
