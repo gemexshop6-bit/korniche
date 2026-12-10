@@ -2101,13 +2101,27 @@ window.__facadeRow = function (boxes) {
   return made;
 };
 
+
+// شيش معدني حقيقي (Poly Haven CC0) للمحلات المقفولة
+let _rollerMat = null;
+function rollerMat() {
+  if (_rollerMat) return _rollerMat;
+  const tl = new THREE.TextureLoader(LOADMGR);
+  const c = tl.load('world/tex/shut_diff_1k.jpg'), n = tl.load('world/tex/shut_nor_1k.jpg'), r = tl.load('world/tex/shut_rough_1k.jpg');
+  c.colorSpace = THREE.SRGBColorSpace;
+  for (const t of [c, n, r]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; }
+  c.repeat.set(1, 1.6); n.repeat.set(1, 1.6); r.repeat.set(1, 1.6);
+  _rollerMat = new THREE.MeshStandardMaterial({ map: c, normalMap: n, roughnessMap: r, roughness: 0.8, metalness: 0.45, side: THREE.DoubleSide });
+  return _rollerMat;
+}
+
 // واجهات المحلات على صف العمارات المستنسخة: نفس نظام البيفات بتاع الناصية
 // (دعامات وكمرة وبيف غائر ولافتة ومظلة) بدل صندوق أملس على الشارع.
 window.__shopRow = function (boxes) {
   if (!Array.isArray(boxes) || !boxes.length) return 0;
   const cols = [0xb5443a, 0x2f6f6a, 0x9c7b3a, 0x3a4a6b];
   const REC = 1.35, OPEN = 2.86, TOP = 3.6;
-  let bays = 0, n = 0;
+  let bays = 0, n = 0, closedShops = 0;
   for (const b of boxes) {
     if (!b || !b.min || !b.max) continue;
     if (b.userData && b.userData.pre) continue;   // الناصية عندها محلاتها أصلاً
@@ -2124,10 +2138,25 @@ window.__shopRow = function (boxes) {
     }
     _push('painted', _vcol(new THREE.BoxGeometry(w, TOP - OPEN, REC + 0.2), 0xb2a793), (b.min.x + b.max.x) / 2, (OPEN + TOP) / 2, zf + (REC + 0.2) / 2);
     for (let s2 = 0; s2 < cnt; s2++) {
+      const bx = b.min.x + (s2 + 0.5) * bw;
+      const bayW = bw - 0.95;
       shopBay({
-        wx: b.min.x + (s2 + 0.5) * bw, wz: zf, w: bw - 0.95, h: OPEN, rec: REC,
+        wx: bx, wz: zf, w: bayW, h: OPEN, rec: REC,
         col: cols[(n + s2) % 4], signIdx: (n + s2) % SHOPS.length,
       });
+      // محل مقفول: شيش معدني نازل لآخره (نفس الشيش اللي في الناصية بس بمادة مصوّرة)
+      if (((n + s2) % 3) === 1) {
+        const sh = new THREE.Mesh(new THREE.PlaneGeometry(bayW, OPEN - 0.12), rollerMat());
+        sh.position.set(bx, (OPEN - 0.12) / 2 + 0.1, zf - 0.03);
+        sh.rotation.y = Math.PI;
+        sh.receiveShadow = true;
+        scene.add(sh);
+        // صندوق الشيش فوق الفتحة
+        const box = new THREE.Mesh(new THREE.BoxGeometry(bayW + 0.1, 0.34, 0.3), rollerMat());
+        box.position.set(bx, OPEN - 0.06, zf - 0.12);
+        scene.add(box);
+        closedShops++;
+      }
       bays++;
     }
     // سطح العمارة: سور، خزان مياه، تكييفات، أريال — عشان السما تبقى مليانة حاجة
@@ -2147,6 +2176,7 @@ window.__shopRow = function (boxes) {
   }
   flushShopBatch();
   window.__shopRowBays = bays;
+  window.__shopRowClosed = closedShops;
   return bays;
 };
 
