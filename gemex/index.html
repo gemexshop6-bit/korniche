@@ -870,20 +870,22 @@ const seaMat = new THREE.ShaderMaterial({
     void main() {
       // offshore: صفر عند السور وبيكبر مع البعد
       float offshore = uShore - vWorld.z;
-      float depthT = clamp(offshore / 420.0, 0.0, 1.0);
+      float depthT = clamp(offshore / 150.0, 0.0, 1.0);
       vec3 base = mix(uShallow, uMid, smoothstep(0.0, 0.30, depthT));
       base = mix(base, uDeep, smoothstep(0.25, 1.0, depthT));
 
       vec2 p = vWorld.xz;
       // تلات طبقات موجات بمقاسات وسرعات مختلفة: مفيش تكرار باين على السطح
-      vec3 n1 = sampleNormal(p * 0.052 + vec2(uTime * 0.015, uTime * 0.022));
+      vec3 n1 = sampleNormal(p * 0.045 + vec2(uTime * 0.015, uTime * 0.022));
+      // موجة كبيرة بطيئة: دي اللي بتعمل الضوء والظل اللي بيتحرك على السطح
+      vec3 n0 = sampleNormal(p * 0.0075 + vec2(uTime * 0.0035, -uTime * 0.0026));
       vec3 n2 = sampleNormal(p * 0.019 - vec2(uTime * 0.009, uTime * 0.006));
       vec3 n3 = sampleNormal(p * 0.135 + vec2(-uTime * 0.031, uTime * 0.027));
       // المويجة الصغيرة بتخفت مع البعد عشان ما تبقاش نويز بعيد
       float near = 1.0 - smoothstep(120.0, 900.0, length(vView));
-      float amp = mix(0.22, 0.40, near);
-      vec3 nrm = normalize(vec3((n1.x + n2.x * 0.85 + n3.x * 0.5) * amp, 1.0,
-                                (n1.y + n2.y * 0.85 + n3.y * 0.5) * amp));
+      float amp = mix(0.34, 0.62, near);
+      vec3 nrm = normalize(vec3((n0.x * 1.5 + n1.x + n2.x * 0.85 + n3.x * 0.5) * amp, 1.0,
+                                (n0.y * 1.5 + n1.y + n2.y * 0.85 + n3.y * 0.5) * amp));
 
       vec3 V = normalize(vView);
       vec3 N = normalize(mix(vec3(0.0, 1.0, 0.0), nrm, 0.85));
