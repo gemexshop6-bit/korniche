@@ -33,6 +33,7 @@
     const rowX = [];
     for (let x = -104; x <= 46; x += 13.2) { if (x > -80 && x < -56) continue; rowX.push(x); }
     const tints = [1.0, 0.93, 1.06, 0.97, 1.02, 0.9, 1.05, 0.95, 1.02, 0.9, 1.08];
+    window.__streetPhase = 'بحمّل العمارات…';
     const rowBoxes = [];
     rowX.forEach((x, i) => {
       // الناصية اللي اتبنت مع التحميل: بنسيبها، بس بناخد صندوقها عشان الشبابيك
@@ -47,6 +48,7 @@
     const m = mosque.clone(true);
     place(m, -74, 62, 0.35, 10, 1.0);
     // عربيات على الرصيف
+    window.__streetPhase = 'بحمّل العربيات…';
     let k = 0;
     for (let x = -104; x <= -34; x += 7.3) {
       const src = carG[k % carG.length];
@@ -68,6 +70,7 @@
         }
       }
     }
+    window.__streetPhase = 'بحمّل نوافذ الشارع…';
     if (wins.length) {
       const winMat = new T.MeshBasicMaterial({ color: 0xffffff });
       const winMesh = new T.InstancedMesh(new T.PlaneGeometry(1, 1), winMat, wins.length);
@@ -127,6 +130,7 @@
 
     });
     window.__realStreet = grp;
+    window.__streetPhase = null;
     window.__streetDone = true;
     console.log('REALSTREET meshes', calls);
   } catch (e) { console.warn('REALSTREET failed', e && e.message); }
