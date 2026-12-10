@@ -165,7 +165,11 @@
         grp.add(fort);
         mark('fort');
       }
-    } catch (e) { console.warn('[fort] ' + (e && e.message)); }
+    } catch (e) {
+      // الأخطاء اللي بتتبلع بتضيّع نص يوم: بنكتبها في localStorage كمان عشان تتقري من المتصفح
+      try { localStorage.setItem('gemex_err_fort', String((e && (e.stack || e.message)) || e)); } catch (_) {}
+      console.warn('[fort] ' + (e && e.message));
+    }
     // عربيات على الرصيف
     window.__streetPhase = 'بحمّل العربيات…';
     let k = 0;
