@@ -656,6 +656,15 @@ function applyNight(on) {
       }
     }
   } catch (e) { console.warn('nightenv', e); }
+  // الواجهات واللوحات المضيئة هي اللي تشيل الشارع بالليل، مش لمبات زيادة:
+  // بنرفع شدة الانبعاث بدل ما نضيف PointLight بتعيد بناء الشيدر.
+  try {
+    for (const r of _MATS) {
+      if (!r.hasEmissiveMap && r.emissive === 0) continue;
+      r.m.emissiveIntensity = on ? 1.9 : 1.0;
+    }
+    if (POOLS && POOLS.material) POOLS.material.opacity = on ? 1.0 : 0.85;
+  } catch (e) {}
 }
 window.__setNight = applyNight;
 applyNight(true);
