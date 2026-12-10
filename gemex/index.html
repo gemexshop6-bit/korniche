@@ -1917,7 +1917,7 @@ function placePalm(x, z, s, variant) {
   g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   scene.add(g);
 }
-for (let x = -120; x <= 140; x += 12) placePalm(x, -16.2, 0.85 + ((Math.abs(x) % 5) / 18), (Math.abs(x) % 3 === 0) ? 1 : 0);
+for (let x = -288; x <= 288; x += 12) placePalm(x, -16.2, 0.85 + ((Math.abs(x) % 5) / 18), (Math.abs(x) % 3 === 0) ? 1 : 0);
 // نخل حوالين قطعة الأرض، ونخل على مدخلها
 for (let i = 0; i < 6; i++) placePalm(174 + i * 10, 216, 0.95, i % 2);
 for (let i = 0; i < 3; i++) placePalm(234, 226 + i * 20, 0.9, (i + 1) % 2);
@@ -1938,7 +1938,7 @@ function lamp(x, z, flip) {
   g.position.set(x, 0.3, z);
   scene.add(g);
 }
-for (let x = -118; x <= 140; x += 24) { lamp(x, -7.4, 1); lamp(x + 12, 12.5, -1); }
+for (let x = -288; x <= 288; x += 24) { lamp(x, -7.4, 1); lamp(x + 12, 12.5, -1); }
 // نور على طول الشوارع الجانبية لحد آخرها
 for (const sx of SIDE_X) for (let z = 40; z <= 316; z += 28) { lamp(sx - 7.4, z, 1); lamp(sx + 7.4, z, -1); }
 
