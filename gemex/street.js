@@ -23,7 +23,12 @@
       grp.add(o);
       return o;
     };
-    const [city, frame, paris, mosque] = await Promise.all([load('bldg-city'), load('bldg-frame'), load('bldg-paris'), load('mosque')]);
+    // كل الموديلات بتتحمّل مرة واحدة قبل أي تركيب: مفيش أي حاجة بتتضاف واللاعب بيمشي
+    const cars = ['car-1970s-compact-hatchback-9a020b72', 'car-1990s-family-sedan-9fa3a073'];
+    const [city, frame, paris, mosque, carG] = await Promise.all([
+      load('bldg-city'), load('bldg-frame'), load('bldg-paris'), load('mosque'),
+      ...cars.map(load)
+    ]);
     // الصف: عمارات حقيقية على خط المباني (z=26) على يمين وشمال بلوك المحلات
     const rowX = [];
     for (let x = -104; x <= 46; x += 13.2) { if (x > -80 && x < -56) continue; rowX.push(x); }
@@ -42,8 +47,6 @@
     const m = mosque.clone(true);
     place(m, -74, 62, 0.35, 10, 1.0);
     // عربيات على الرصيف
-    const cars = ['car-1970s-compact-hatchback-9a020b72', 'car-1990s-family-sedan-9fa3a073'];
-    const carG = await Promise.all(cars.map(load));
     let k = 0;
     for (let x = -104; x <= -34; x += 7.3) {
       const src = carG[k % carG.length];
@@ -124,6 +127,7 @@
 
     });
     window.__realStreet = grp;
+    window.__streetDone = true;
     console.log('REALSTREET meshes', calls);
   } catch (e) { console.warn('REALSTREET failed', e && e.message); }
 })();
