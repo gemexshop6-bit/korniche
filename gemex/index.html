@@ -4261,8 +4261,21 @@ window.__viewAt = (px, py, pz, tx, ty, tz) => {
   renderer.render(scene, cam);
   return { cam: [+cam.position.x.toFixed(1), +cam.position.y.toFixed(1), +cam.position.z.toFixed(1)] };
 };
+// ?probe=1 بيقيس كومبايل الشيدر لوحده قبل أول رسمة. الافتراضي مقفول
+// لأن الكومبايل المسبق بيكومبايل كل حاجة في المشهد، ومش عايزين نثقّل بوت الموبايل.
+try {
+  if (new URLSearchParams(location.search).get('probe') === '1') {
+    const _c0 = performance.now();
+    try { renderer.compile(scene, cam); } catch (e) { console.warn('[probe] ' + (e && e.message)); }
+    window.__compileMs = Math.round(performance.now() - _c0);
+    window.__bs && window.__bs('compile ' + window.__compileMs + 'ms');
+  }
+} catch (e) {}
 window.__bs && window.__bs('first render');
+const _r0 = performance.now();
 tick();
+window.__firstRenderMs = Math.round(performance.now() - _r0);
+window.__bs && window.__bs('first render call ' + window.__firstRenderMs + 'ms');
 window.__stage('جاهزة', 1);
 window.__bs && window.__bs('playable');
 setTimeout(() => window.__ovDone(), 400);
