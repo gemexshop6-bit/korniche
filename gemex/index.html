@@ -275,8 +275,28 @@ window.__bs('html parsed');
       });
     }
     var ovEl2 = document.getElementById('ov');
+    var _gateT0 = performance.now();
+    var _GATE_MAX = (window.matchMedia && window.matchMedia('(pointer:coarse)').matches) ? 12000 : 20000;
+    function _gateWait(){
+      var p = document.getElementById('ovpress');
+      if(p) p.textContent = (window.__streetPhase || 'بجهّز الشارع…');
+      if(window.__gateTick) return;
+      window.__gateTick = setInterval(function(){
+        if(window.__streetDone === true || performance.now() - _gateT0 >= _GATE_MAX){
+          clearInterval(window.__gateTick); window.__gateTick = 0;
+          var q2 = document.getElementById('ovpress'); if(q2) q2.textContent = 'اضغط للبدء';
+          openMenu();
+        }
+      }, 200);
+    }
     function openMenu(){
       if(!ovEl2 || ovEl2.classList.contains('menu')) return;
+      if(window.__streetDone !== true && (performance.now() - _gateT0) < _GATE_MAX){
+        window.__streetGate = 'waiting';
+        _gateWait();
+        return;
+      }
+      if(window.__streetDone !== true) window.__streetGate = 'timeout';
       ovEl2.classList.add('menu');
       if(window.__audio && window.__audio.start) window.__audio.start();
     }
