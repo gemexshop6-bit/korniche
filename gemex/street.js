@@ -86,6 +86,35 @@
     // الميدان خلف الصف
     if (mosque) { const m = mosque.clone(true); place(m, -74, 62, 0.35, 10, 1.0); }
     mark('mosque'); prog(0.82); await yld();
+
+    // ================= بلوكات مخبوزة =================
+    // ٨ عمارات في ميش واحد لكل بلوك، متخبوزة بره اللعبة: فيتش واحد ونداء واحد
+    // بدل ٨ نسخ ودمج. ده اللي بيطوّل الشارع من غير ما يطوّل البوت.
+    // البلكات المخبوزة متاحة بـ ?blocks=1 بس: على الصندوق ده (٢ جيجا رام
+    // وراسترايزر سوفت) بلكتين بيوصلوا لحد الكراش، فمش بنشحنها افتراضي قبل ما
+    // نلاقي حجم بلوك أخف. الشارع الحالي ما اتغيرش خالص.
+    const _blocksOn = /[?&]blocks=1/.test(location.search);
+    if (_blocksOn) {
+    const { MeshoptDecoder } = await import('./vendor/libs/meshopt_decoder.module.js');
+    await MeshoptDecoder.ready;
+    L.setMeshoptDecoder(MeshoptDecoder);
+    const blockPlan = [['block-paris', -168.0], ['block-city', 100.0]];
+    for (let bi = 0; bi < blockPlan.length; bi++) {
+      const g = await load(blockPlan[bi][0]);
+      if (!g) continue;
+      g.updateMatrixWorld(true);
+      const b0 = new T.Box3().setFromObject(g);
+      g.position.x = blockPlan[bi][1] - b0.min.x;
+      g.position.y = -b0.min.y + 0.02;
+      g.updateMatrixWorld(true);
+      g.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; calls++; } });
+      grp.add(g);
+      // (تجربة) من غير شبابيك للبلوكات
+      prog(0.82 + 0.08 * ((bi + 1) / blockPlan.length));
+      await yld();
+    }
+    mark('blocks ' + blockPlan.length);
+    }
     // عربيات على الرصيف
     window.__streetPhase = 'بحمّل العربيات…';
     let k = 0;
