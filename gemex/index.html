@@ -197,7 +197,7 @@ window.__bs('html parsed');
       }
     } catch (e4) {}
   };
-  window.__ovDone = function(){ ready = true; window.__allowFull = true; var f=document.getElementById('ovfill'); if(f) f.style.width='100%'; var o = document.getElementById('ov'); if(o){ o.classList.add('intro'); } };
+  window.__ovDone = function(){ window.__ovDoneFired = true; ready = true; window.__allowFull = true; var f=document.getElementById('ovfill'); if(f) f.style.width='100%'; var o = document.getElementById('ov'); if(o){ o.classList.add('intro'); } };
   window.__ovPlayNow = function(story){
     if(window.__titleCam) window.__titleCam.on = false;
     if(window.__audio && window.__audio.stop) window.__audio.stop();
@@ -516,6 +516,7 @@ if (PROG_TOTAL > 0) {
     new PerformanceObserver((list) => {
       for (const e of list.getEntries()) PROG_BYTES += (e.encodedBodySize || e.transferSize || 0);
       const p2 = Math.min(0.99, PROG_BYTES / PROG_TOTAL);
+      if (window.__ovDoneFired) return; // بعد ما البوابة تفتح، الشريط مايكتبش تاني
       window.__stage('بحمّل المدينة… ' + Math.round(p2 * 100) + '%', p2);
     }).observe({ type: 'resource', buffered: true });
   } catch (e) {}
