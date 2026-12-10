@@ -149,43 +149,41 @@
     mark('blocks ' + blockPlan.length);
     }
     // قلعة قايتباي: كيت مودولار من Poly Haven (CC0) متركّب فناء حقيقي على الماية،
-    // في آخر الكورنيش الشرقي. قبل كده كان الموديل محطوط كتلة واحدة على الرمل،
-    // فبان صفّ حواجز مش قلعة.
+    // في آخر الكورنيش الشرقي. القطع نفسها متباكة في fort_pieces.glb وكل قطعة
+    // متوسّطة على قاعدة نفسها عند نقطة الصفر، فالتركيب هنا إحداثيات بس.
+    // متسترة ورا ?fort=1 لحد ما التركيب يبقى صح.
     try {
-      // القلعة متسترة ورا ?fort=1 لحد ما التركيب يبقى صح: حد يفتح اللينك
-      // مش لازم يلاقي ٢٠٠ متر حواجز في الماية.
-      const fort = /[?&]fort=1/.test(location.search) ? await load('fort') : null;
+      const fort = /[?&]fort=1/.test(location.search) ? await load('fort_pieces') : null;
       if (fort) {
         const K = 'modular_fort_01_';
-        const put = (g, n, x, z, ry) => {
+        const g = new T.Group();
+        g.position.set(430, 0.9, -60);
+        g.scale.setScalar(2.08);
+        const put = (n, x, z, ry) => {
           const src = fort.getObjectByName(K + n);
           if (!src) { window.__fortMissing = (window.__fortMissing || []).concat(n); return; }
           const c = src.clone(true);
-          const b = new T.Box3().setFromObject(c);
+          c.position.set(0, 0, 0);
           const wrap = new T.Group();
           wrap.position.set(x, 0, z);
           wrap.rotation.y = ry || 0;
-          c.position.set(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2);
           wrap.add(c);
           wrap.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
           g.add(wrap);
         };
-        const S = 2.08, L2 = 20.4, STR = 7.3, COR = 17.5;
-        const g = new T.Group();
-        g.position.set(430, 0.9, -60);
-        g.scale.setScalar(S);
+        const L2 = 20.4, STR = 7.3, COR = 17.5;
         // أربع حواجز: قطعتين مستقيمين على كل ضلع ما بين الركنين
         for (const s of [-1, 1]) {
-          put(g, 'wall_thick_straight_01', -STR, s * L2, Math.PI / 2);
-          put(g, 'wall_thick_straight_02', STR, s * L2, Math.PI / 2);
-          put(g, 'wall_thick_straight_01', s * L2, -STR, 0);
-          put(g, 'wall_thick_straight_02', s * L2, STR, 0);
+          put('wall_thick_straight_01', -STR, s * L2, Math.PI / 2);
+          put('wall_thick_straight_02', STR, s * L2, Math.PI / 2);
+          put('wall_thick_straight_01', s * L2, -STR, 0);
+          put('wall_thick_straight_02', s * L2, STR, 0);
         }
-        for (const sx of [-1, 1]) for (const sz of [-1, 1]) put(g, 'wall_thick_corner_01', sx * COR, sz * COR, 0);
+        for (const sx of [-1, 1]) for (const sz of [-1, 1]) put('wall_thick_corner_01', sx * COR, sz * COR, 0);
         // برج مدوّر على الركن البحري الغربي، طالع من الماية
-        put(g, 'tower_round', -COR, -COR, 0);
+        put('tower_round', -COR, -COR, 0);
         // بوابة على الناحية اللي بتيجي من الكورنيش
-        put(g, 'wall_thin_gate_01', 0, L2 + 2.1, Math.PI / 2);
+        put('wall_thin_gate_01', 0, L2 + 1.6, Math.PI / 2);
         grp.add(g);
         g.updateMatrixWorld(true);
         const bb = new T.Box3().setFromObject(g), bs = new T.Vector3(); bb.getSize(bs);
@@ -199,13 +197,12 @@
           am.map = am.map.clone(); am.map.needsUpdate = true;
           am.map.wrapS = am.map.wrapT = T.RepeatWrapping; am.map.repeat.set(8, 8);
         }
-        const apron = new T.Mesh(new T.BoxGeometry(104, 3, 94), am);
-        apron.position.set(430, -0.6, -65);
+        const apron = new T.Mesh(new T.BoxGeometry(112, 3, 104), am);
+        apron.position.set(430, -0.6, -68);
         apron.castShadow = true; apron.receiveShadow = true;
         grp.add(apron);
-        // صفّ حجر على حرف المصطبة عشان الحرف مايبقاش خط مستقيم ميت
-        const rim = new T.Mesh(new T.BoxGeometry(106, 0.9, 96), am);
-        rim.position.set(430, 0.45, -65);
+        const rim = new T.Mesh(new T.BoxGeometry(114, 1.0, 106), am);
+        rim.position.set(430, 0.5, -68);
         rim.receiveShadow = true;
         grp.add(rim);
         mark('fort');
