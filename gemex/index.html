@@ -3421,7 +3421,7 @@ function buildPools() {
 // كل لمبة في المدينة كانت PointLight حقيقية، فكل مادة في اللعبة بتتبني بشيدر فيه
 // 32 لمبة، وده اللي بيجمّد المين ثريد أول ما اللعبة تفتح. الخطة: 3 لمبات حقيقية بس
 // بتتنقل لأقرب 3 لمبات للاعب، والباقي إضاءته مرسومة (bulb emissive + pools على الأرض).
-const LIGHT_POOL_N = 3;
+const LIGHT_POOL_N = 8;
 let _lightPool = null, _lightPoolT = 0, _lightSpots = null;
 function registerLights() {
   let added = 0;
