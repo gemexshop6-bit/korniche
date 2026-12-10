@@ -4517,6 +4517,39 @@ function splitCityCells() {
   console.log('CELLS split into ' + made + ' cell meshes far=' + _CELL_FAR);
   return made;
 }
+function mergeStaticGroup(name) {
+  const g = scene.getObjectByName(name);
+  if (!g || g.userData.__merged) return 0;
+  const byMat = new Map();
+  g.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh) return;
+    if (!o.geometry || !o.geometry.attributes || !o.geometry.attributes.position) return;
+    const sig = Object.keys(o.geometry.attributes).sort().join(',') + '|' + (o.material && o.material.uuid ? o.material.uuid : 'none');
+    let e = byMat.get(sig); if (!e) { e = { mat: o.material, list: [] }; byMat.set(sig, e); }
+    e.list.push(o);
+  });
+  let made = 0, gone = 0;
+  for (const e of byMat.values()) {
+    if (e.list.length < 2) continue;
+    const geos = [];
+    for (const o of e.list) { o.updateWorldMatrix(true, false); const c = o.geometry.clone(); c.applyMatrix4(o.matrixWorld); geos.push(c); }
+    let merged = null;
+    try { merged = mergeGeometries(geos, false); } catch (err) { merged = null; }
+    if (!merged) continue;
+    const mesh = new THREE.Mesh(merged, e.mat);
+    mesh.matrixAutoUpdate = false;
+    mesh.castShadow = e.list[0].castShadow; mesh.receiveShadow = e.list[0].receiveShadow;
+    mesh.name = name + '_merged';
+    scene.add(mesh);
+    for (const o of e.list) { if (o.parent) { o.parent.remove(o); gone++; } }
+    made++;
+  }
+  g.userData.__merged = 1;
+  window.__kitMerged = (window.__kitMerged || 0) + gone;
+  console.log('KITMERGE ' + name + ' into ' + made + ' from ' + gone);
+  return made;
+}
+window.__mergeStaticGroup = mergeStaticGroup;
 function chunkRailInstances(span) {
   const SPAN = span || 56;
   const g = scene.getObjectByName('rail');
@@ -4606,6 +4639,11 @@ window.__splitCityCells = splitCityCells;
 const _CELLS_ON = /[?&]cells=1/.test(location.search);
 const _CELL_FAR = parseFloat((location.search.match(/[?&]far=([\d.]+)/) || [])[1] || '0');
 const _cellMeshes = [];
+const _KIT_ON = !/[?&]kit=0/.test(location.search);
+if (_KIT_ON) {
+  const _kitRun = () => { try { mergeStaticGroup('interiorKit'); mergeStaticGroup('streetKit'); } catch (e) { console.warn('kit', e && e.message); } };
+  [8000, 20000, 40000, 60000, 90000].forEach((d) => setTimeout(_kitRun, d));
+}
 const _RAIL2_ON = /[?&]rail=2/.test(location.search);
 if (_RAIL2_ON) {
   const _rc = (n) => { const g = scene.getObjectByName('rail'); let ni = 0; if (g) g.traverse((o) => { if (o.isInstancedMesh) ni++; }); if (g && ni > 3) { try { chunkRailInstances(56); } catch (e) { console.warn('railchunk', e && e.message); } return; } if (n > 0) setTimeout(() => _rc(n - 1), 1500); };
