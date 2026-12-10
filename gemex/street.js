@@ -89,7 +89,7 @@
       const x = rowX[i];
       // الناصية اللي اتبنت مع التحميل: بنسيبها، بس بناخد صندوقها عشان الشبابيك
       const pre = window.__preStreet && window.__preStreet[x];
-      if (pre) { rowBoxes.push(new T.Box3().setFromObject(pre)); prog(0.45 + 0.35 * (i / rowX.length)); await yld(); continue; }
+      if (pre) { const pb = new T.Box3().setFromObject(pre); pb.userData = { pre: true }; rowBoxes.push(pb); prog(0.45 + 0.35 * (i / rowX.length)); await yld(); continue; }
       const src = (i === 3 || i === 7) ? frame : (i === rowX.length - 1 ? paris : city);
       if (!src) { await yld(); continue; }
       const o = src.clone(true);
@@ -99,6 +99,9 @@
       await yld();
     }
     mark('row ' + rowX.length + ' buildings');
+    // الدور الأرضي كان صندوق أملس: واجهات محلات حقيقية على طول الصف
+    try { if (window.__shopRow) { const nb = window.__shopRow(rowBoxes); console.log('SHOPROW bays ' + nb); } } catch (e) { console.warn('shoprow ' + (e && e.message)); }
+    mark('shops row');
     // الميدان خلف الصف
     if (mosque) { const m = mosque.clone(true); place(m, -74, 62, 0.35, 10, 1.0); }
     mark('mosque'); prog(0.82); await yld();

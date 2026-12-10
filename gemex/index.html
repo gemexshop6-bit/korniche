@@ -1443,6 +1443,7 @@ function flushShopBatch() {
     m.name = 'shops_' + k;
     scene.add(m);
     made[k] = SHOPB[k].length;
+    SHOPB[k].length = 0;
   }
   window.__shopBatch = made;
 }
@@ -1969,6 +1970,56 @@ function buildPlot() {
   console.log('[plot] built at ' + PX + ',' + PZ);
 }
 try { buildPlot(); } catch (e) { console.warn('[plot] ' + (e && e.message)); }
+
+
+// واجهات المحلات على صف العمارات المستنسخة: نفس نظام البيفات بتاع الناصية
+// (دعامات وكمرة وبيف غائر ولافتة ومظلة) بدل صندوق أملس على الشارع.
+window.__shopRow = function (boxes) {
+  if (!Array.isArray(boxes) || !boxes.length) return 0;
+  const cols = [0xb5443a, 0x2f6f6a, 0x9c7b3a, 0x3a4a6b];
+  const REC = 1.35, OPEN = 2.86, TOP = 3.6;
+  let bays = 0, n = 0;
+  for (const b of boxes) {
+    if (!b || !b.min || !b.max) continue;
+    if (b.userData && b.userData.pre) continue;   // الناصية عندها محلاتها أصلاً
+    const w = b.max.x - b.min.x;
+    if (w < 3) continue;
+    const zf = b.min.z - REC - 0.04;
+    const cnt = Math.max(2, Math.round(w / 4.3));
+    const bw = w / cnt;
+    for (let k = 0; k <= cnt; k++) {
+      const edge = (k === 0 || k === cnt);
+      const pw = edge ? 0.52 : 0.82;
+      const px = b.min.x + k * bw;
+      _push('painted', _vcol(new THREE.BoxGeometry(pw, TOP, REC + 0.2), 0xbfb49f), px, TOP / 2, zf + (REC + 0.2) / 2);
+    }
+    _push('painted', _vcol(new THREE.BoxGeometry(w, TOP - OPEN, REC + 0.2), 0xb2a793), (b.min.x + b.max.x) / 2, (OPEN + TOP) / 2, zf + (REC + 0.2) / 2);
+    for (let s2 = 0; s2 < cnt; s2++) {
+      shopBay({
+        wx: b.min.x + (s2 + 0.5) * bw, wz: zf, w: bw - 0.95, h: OPEN, rec: REC,
+        col: cols[(n + s2) % 4], signIdx: (n + s2) % SHOPS.length,
+      });
+      bays++;
+    }
+    // سطح العمارة: سور، خزان مياه، تكييفات، أريال — عشان السما تبقى مليانة حاجة
+    const top = b.max.y, cx = (b.min.x + b.max.x) / 2;
+    _push('painted', _vcol(new THREE.BoxGeometry(w, 0.78, 0.26), 0xcfc4ae), cx, top + 0.39, b.min.z + 0.15);
+    _push('dark', new THREE.CylinderGeometry(0.68, 0.68, 1.3, 10), b.min.x + w * 0.26, top + 0.65, b.min.z + 1.8);
+    for (let a = 0; a < 3; a++) {
+      const ax = b.min.x + w * (0.55 + a * 0.13);
+      _push('painted', _vcol(new THREE.BoxGeometry(0.78, 0.52, 0.42), 0xa9aeae), ax, top + 0.86, b.min.z + 0.55);
+      _push('painted', _vcol(new THREE.BoxGeometry(0.62, 0.06, 0.36), 0x8f9494), ax, top + 1.14, b.min.z + 0.55);
+    }
+    _push('painted', _vcol(new THREE.BoxGeometry(0.06, 2.6, 0.06), 0x6d6f70), b.min.x + w * 0.82, top + 1.3, b.min.z + 1.1);
+    for (let q = 0; q < 2; q++) {
+      _push('painted', _vcol(new THREE.BoxGeometry(0.06, 0.06, 1.3), 0x6d6f70), b.min.x + w * 0.82, top + 2.35 - q * 0.25, b.min.z + 1.1);
+    }
+    n++;
+  }
+  flushShopBatch();
+  window.__shopRowBays = bays;
+  return bays;
+};
 
 flushShopBatch();
 
