@@ -4837,11 +4837,21 @@ window.__runOptimizeOnce = runOptimizeOnce;
 // يرمي اللي ورا الكاميرا: ٣١٦ نداء → ١٨٣ و١٫٢٢ مليون مثلث → ٨٢١ ألف،
 // من غير أي تغيير في الجيومتري. ?rail=0 بيرجّعه زي ما كان.
 (function () {
+  // الدربزين بيتضاف بعد الدمج بحوالي ٤ ثواني، فلو نادينا التقسيم على طول
+  // مابنلاقيش حاجة ويفضل من غير تقسيم في صمت. بنستنى المجموعة نفسها.
+  // مقاس على الكاميرا الجنوبية بنفس الحالة: span 56 بينزل 176 ألف مثلث
+  // (14%) بس بيزوّد 9 نداء، وspan 240 بينزل 14 ألف بـ 4 نداءات. مفيش تقسيم
+  // بياخد المثلثات من غير ما يدفع نداءات، ومفيش قياس من موبايله لسه، فالتقسيم
+  // مقفول افتراضياً وبيتفتح بـ ?rail=1 لحد ما نشوف رقمه من جهازه.
+  if (!/[?&]rail=1/.test(location.search)) return;
   const t0 = performance.now();
   const go = () => {
-    if (window.__optDone !== true && performance.now() - t0 < 30000) { setTimeout(go, 200); return; }
-    if (/[?&]rail=0/.test(location.search)) return;
-    try { chunkRailInstances(56); window.__railChunked = true; } catch (e) { console.warn('railchunk', e && e.message); }
+    const g = scene.getObjectByName('rail');
+    if (!g && performance.now() - t0 < 60000) { setTimeout(go, 250); return; }
+    if (!g) { window.__railChunked = 'no-rail'; return; }
+    const msp = /[?&]chunk=(\d+)/.exec(location.search);
+    try { window.__railChunked = chunkRailInstances(msp ? parseInt(msp[1], 10) : 56); }
+    catch (e) { window.__railChunked = 'err:' + (e && e.message); console.warn('railchunk', e && e.message); }
   };
   setTimeout(go, 500);
 })();
