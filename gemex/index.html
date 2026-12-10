@@ -627,7 +627,6 @@ scene.add(fillAmb);
 // ---------------------------------------------------------------- ليل إسكندرية
 const NIGHT = { on: true };
 function applyNight(on) {
-  if (window.__realSky) return;   // السما بقت HDRI حقيقي
   NIGHT.on = !!on;
   if (on) {
     scene.fog.color.setHex(0x0d131d); scene.fog.near = 240; scene.fog.far = 1100;
@@ -642,6 +641,19 @@ function applyNight(on) {
     renderer.toneMappingExposure = 0.92;
     if (window.__skyMat) { const u = window.__skyMat.uniforms; u.top.value.setHex(0x2f6ea8); u.mid.value.setHex(0x9dc3dd); u.bot.value.setHex(0xe8e2d2); u.gAmt.value = 1.0; }
   }
+  // السما والبيئة: الليل لازم يغيّر الاتنين. قبل كده كان بيرجع من غير ما يلمسهم،
+  // فكان بيجيله فجر بليل: فوج وشمس واكسبوجر ليلي تحت سما نهار.
+  try {
+    if (window.__realSky) {
+      if (on) {
+        if (scene.environment) { window.__dayEnv = scene.environment; scene.environment = null; }
+        if ('backgroundIntensity' in scene) scene.backgroundIntensity = 0.05;
+      } else {
+        if (window.__dayEnv) scene.environment = window.__dayEnv;
+        if ('backgroundIntensity' in scene) scene.backgroundIntensity = 1;
+      }
+    }
+  } catch (e) { console.warn('nightenv', e); }
 }
 window.__setNight = applyNight;
 applyNight(true);
@@ -3527,7 +3539,7 @@ function applyPreset(name) {
   QUALITY.shadows = wantShadows;
   try { updateLightPool(true); } catch (e) { console.warn('lightpool', e); }
   QUALITY.lights = Math.min(P.lights, LIGHT_POOL_N);
-  scene.environment = P.env ? HDR_ENV : null;
+  scene.environment = (P.env && !NIGHT.on) ? HDR_ENV : null;
   QUALITY.env = P.env;
   for (const r of _MATS) {
     if (r.hasEmissiveMap || r.emissive !== 0) continue;
