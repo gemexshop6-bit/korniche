@@ -631,8 +631,8 @@ function applyNight(on) {
   if (on) {
     scene.fog.color.setHex(0x0d131d); scene.fog.near = 240; scene.fog.far = 1100;
     sun.color.setHex(0x9db6d8); sun.intensity = 0.42; sun.position.set(-140, 96, -170);
-    hemi.color.setHex(0x1b2740); hemi.groundColor.setHex(0x100e0c); hemi.intensity = 0.38;
-    renderer.toneMappingExposure = 0.52;
+    hemi.color.setHex(0x1b2740); hemi.groundColor.setHex(0x100e0c); hemi.intensity = 0.52;
+    renderer.toneMappingExposure = 0.66;
     if (window.__skyMat) { const u = window.__skyMat.uniforms; u.top.value.setHex(0x03060c); u.mid.value.setHex(0x0a1220); u.bot.value.setHex(0x1b1922); u.gAmt.value = 0.85; }
   } else {
     scene.fog.color.setHex(0xd3dbe0); scene.fog.near = 420; scene.fog.far = 1400;
@@ -3441,6 +3441,7 @@ function registerLights() {
     if (!o.isPointLight || o.userData.__lp) return;
     o.userData.__lp = 1;
     if (_lightPool && _lightPool.indexOf(o) !== -1) return;
+    if (NIGHTLIGHTS.some((x) => x.l === o)) return;   // collectNight سبق وسجّلها
     const wp = new THREE.Vector3(); o.getWorldPosition(wp);
     NIGHTLIGHTS.push({ l: o, i: o.intensity, spot: { x: wp.x, y: wp.y, z: wp.z, c: o.color.getHex(), i: o.intensity, d: o.distance, dc: o.decay } });
     o.visible = false;
@@ -3465,13 +3466,13 @@ function updateLightPool(force) {
   _lightPoolT = now;
   registerLights();
   if (!NIGHTLIGHTS.length) return;
-  if (!_lightPool) {
-    _lightPool = [];
-    for (let i = 0; i < LIGHT_POOL_N && i < NIGHTLIGHTS.length; i++) {
-      const L = NIGHTLIGHTS[i].l;
-      scene.add(L);
-      _lightPool.push(L);
-    }
+  // البول بيكبر مع اللمبات اللي بتتسجل، مش بيتقفل على أول 8 اللي شافهم
+  if (!_lightPool) _lightPool = [];
+  while (_lightPool.length < LIGHT_POOL_N && _lightPool.length < NIGHTLIGHTS.length) {
+    const cand = NIGHTLIGHTS[_lightPool.length].l;
+    if (_lightPool.indexOf(cand) !== -1) break;
+    scene.add(cand);
+    _lightPool.push(cand);
   }
   const spots = lightSpots();
   if (!spots.length) return;
@@ -3482,7 +3483,7 @@ function updateLightPool(force) {
     const s = spots[order[k] ? order[k].idx : 0];
     L.position.set(s.x, s.y, s.z);
     L.color.setHex(s.c);
-    L.intensity = s.i;
+    L.intensity = (s.i && s.i > 0) ? s.i : 1.6;
     L.distance = s.d;
     L.decay = s.dc;
     L.visible = true;
