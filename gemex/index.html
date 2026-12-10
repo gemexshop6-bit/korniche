@@ -4517,6 +4517,48 @@ function splitCityCells() {
   console.log('CELLS split into ' + made + ' cell meshes far=' + _CELL_FAR);
   return made;
 }
+function chunkRailInstances(span) {
+  const SPAN = span || 56;
+  const g = scene.getObjectByName('rail');
+  if (!g) return 0;
+  const list = [];
+  g.traverse((o) => { if (o.isInstancedMesh && o.count >= 20 && !o.userData.__railChunk) list.push(o); });
+  if (!list.length) return 0;
+  let made = 0;
+  const m = new THREE.Matrix4(), v = new THREE.Vector3();
+  for (const im of list) {
+    im.updateMatrixWorld(true);
+    const buckets = new Map();
+    for (let i = 0; i < im.count; i++) {
+      im.getMatrixAt(i, m);
+      v.setFromMatrixPosition(m).applyMatrix4(im.matrixWorld);
+      const k = Math.floor(v.x / SPAN);
+      let a = buckets.get(k); if (!a) { a = []; buckets.set(k, a); }
+      a.push(i);
+    }
+    im.userData.__railChunk = 1;
+    if (buckets.size < 2) continue;
+    for (const [k, idx] of buckets) {
+      const ch = new THREE.InstancedMesh(im.geometry, im.material, idx.length);
+      for (let j = 0; j < idx.length; j++) { im.getMatrixAt(idx[j], m); ch.setMatrixAt(j, m); }
+      ch.instanceMatrix.needsUpdate = true;
+      ch.castShadow = im.castShadow; ch.receiveShadow = im.receiveShadow;
+      ch.position.copy(im.position); ch.quaternion.copy(im.quaternion); ch.scale.copy(im.scale);
+      ch.frustumCulled = true;
+      ch.computeBoundingSphere();
+      ch.name = (im.name || 'railinst') + '_x' + k;
+      ch.userData.__railChunk = 1;
+      im.parent.add(ch);
+      made++;
+    }
+    im.visible = false;
+    if (im.parent) im.parent.remove(im);
+  }
+  window.__railChunks = (window.__railChunks || 0) + made;
+  console.log('RAILCHUNK ' + made);
+  return made;
+}
+window.__chunkRailInstances = chunkRailInstances;
 function chunkInstanced(span) {
   const SPAN = span || 55;
   const list = [];
@@ -4564,6 +4606,11 @@ window.__splitCityCells = splitCityCells;
 const _CELLS_ON = /[?&]cells=1/.test(location.search);
 const _CELL_FAR = parseFloat((location.search.match(/[?&]far=([\d.]+)/) || [])[1] || '0');
 const _cellMeshes = [];
+const _RAIL2_ON = /[?&]rail=2/.test(location.search);
+if (_RAIL2_ON) {
+  const _rc = (n) => { const g = scene.getObjectByName('rail'); let ni = 0; if (g) g.traverse((o) => { if (o.isInstancedMesh) ni++; }); if (g && ni > 3) { try { chunkRailInstances(56); } catch (e) { console.warn('railchunk', e && e.message); } return; } if (n > 0) setTimeout(() => _rc(n - 1), 1500); };
+  setTimeout(() => _rc(40), 4000);
+}
 const _RAIL_ON = /[?&]rail=1/.test(location.search);
 if (_RAIL_ON) {
   const _railRun = (n) => { try { chunkInstanced(55); } catch (e) { console.warn('chunk', e && e.message); } if (n > 0) setTimeout(() => _railRun(n - 1), 4000); };
@@ -6245,12 +6292,34 @@ function instancedFromModel(tpl, mats, parent, bake) {
   if (bake) tpl.updateWorldMatrix(true, true);
   tpl.traverse((o) => { if (o.isMesh && o.geometry) parts.push(o); });
   const out = [];
+  // الأجزاء اللي بنفس الخامة بتتدمج في هندسة واحدة قبل التكرار: نفس الشكل بنداءات أقل
+  const byMat = new Map();
   for (const p of parts) {
-    const geo = bake ? p.geometry.clone().applyMatrix4(p.matrixWorld) : p.geometry;
-    const im = new THREE.InstancedMesh(geo, p.material, mats.length);
-    im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false;
+    const geo = bake ? p.geometry.clone().applyMatrix4(p.matrixWorld) : p.geometry.clone();
+    const key = p.material && p.material.uuid ? p.material.uuid : 'none';
+    let e = byMat.get(key);
+    if (!e) { e = { mat: p.material, geos: [] }; byMat.set(key, e); }
+    e.geos.push(geo);
+  }
+  for (const e of byMat.values()) {
+    let geo = null;
+    if (e.geos.length === 1) geo = e.geos[0];
+    else { try { geo = mergeGeometries(e.geos, false); } catch (err) { geo = null; } }
+    if (!geo) {
+      for (const g2 of e.geos) {
+        const im2 = new THREE.InstancedMesh(g2, e.mat, mats.length);
+        im2.castShadow = true; im2.receiveShadow = true; im2.frustumCulled = true;
+        for (let i = 0; i < mats.length; i++) im2.setMatrixAt(i, mats[i]);
+        im2.instanceMatrix.needsUpdate = true;
+        parent.add(im2); out.push(im2);
+      }
+      continue;
+    }
+    const im = new THREE.InstancedMesh(geo, e.mat, mats.length);
+    im.castShadow = true; im.receiveShadow = true; im.frustumCulled = true;
     for (let i = 0; i < mats.length; i++) im.setMatrixAt(i, mats[i]);
     im.instanceMatrix.needsUpdate = true;
+    im.computeBoundingSphere();
     parent.add(im);
     out.push(im);
   }
