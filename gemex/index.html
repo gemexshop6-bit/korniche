@@ -1583,10 +1583,35 @@ function placeProps() {
       }
       window.__props = window.__props || {};
       window.__props[job.kind] = out;
+      killTransmission();
     }, undefined, (e) => { console.warn('[prop] ' + job.kind + ' failed: ' + ((e && (e.message || e.type)) || String(e))); });
   }
 }
+// الزجاج اللي فيه transmission بيخلي three يرسم المشهد كله مرة تانية
+// في ريندر تارجت: 513 نداء و1.9 مليون مثلث بدل 266 و967 ألف. بنحوّله زجاج عادي شفاف.
+function killTransmission() {
+  let n = 0;
+  scene.traverse((o) => {
+    if (!o.isMesh || !o.material) return;
+    const ms = Array.isArray(o.material) ? o.material : [o.material];
+    for (const m of ms) {
+      if (m && m.transmission > 0) {
+        m.transmission = 0;
+        m.thickness = 0;
+        m.transparent = true;
+        m.opacity = 0.35;
+        m.depthWrite = false;
+        m.needsUpdate = true;
+        n++;
+      }
+    }
+  });
+  if (n) { window.__transKilled = (window.__transKilled || 0) + n; console.log('TRANSMISSION off on ' + n + ' material(s)'); }
+  return n;
+}
+window.__killTransmission = killTransmission;
 placeProps();
+[15000, 45000, 90000].forEach((d) => setTimeout(() => { try { killTransmission(); } catch (e) {} }, d));
 
 // ------------------------------------------------------------------ سوق الخضار (ناصية السوق)
 const preMarket = {};
