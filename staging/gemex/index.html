@@ -8,14 +8,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <title>Gemex Game — جيمكس جيم</title>
 <meta name="theme-color" content="#0a0f14" />
-  <link rel="manifest" href="/korniche/gemex/manifest.webmanifest" />
-  <link rel="/korniche/gemex/apple-touch-icon" href="/korniche/gemex/apple-touch-icon.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-<link rel="stylesheet" href="/korniche/gemex/assets/fonts/fonts.css" />
-<link rel="icon" href="/korniche/gemex/assets/ui/gemex-icon.png" sizes="1024x1024" />
-<link rel="/korniche/gemex/apple-touch-icon" href="/korniche/gemex/assets/ui/gemex-icon.png" />
+<link rel="stylesheet" href="assets/fonts/fonts.css" />
+<link rel="icon" href="assets/ui/gemex-icon.png" sizes="1024x1024" />
+<link rel="apple-touch-icon" href="assets/ui/gemex-icon.png" />
 <meta name="application-name" content="Gemex Game" />
 <style>
   html, body { margin: 0; background: #0a0f14; font-family: "Cairo", system-ui, sans-serif; overflow: hidden; }
@@ -30,7 +30,7 @@
 <div id="wrap"><canvas id="c"></canvas></div>
 <canvas id="mm" width="168" height="168"></canvas>
 <div id="ov">
-  <img id="ovbg" src="/korniche/gemex/assets/ui/title-gemex.jpg" alt="">
+  <img id="ovbg" src="assets/ui/title-gemex.jpg" alt="">
   <div id="ovshade"></div>
   <div id="ovbrand">
     <div class="ovlogowrap">
@@ -259,7 +259,8 @@ window.__bs('html parsed');
         // updateViaCache:'none' + update() عند كل فتحة: الـ SW الجديد بيتركّب
         // وبياخد السيطرة على الفتحة نفسها (skipWaiting + clients.claim)،
         // فالبناء الجديد بيوصل من أول مرة مش من تاني مرة.
-        void 0; } catch(e){} })
+        navigator.serviceWorker.register('sw.js', { scope: './', updateViaCache: 'none' })
+          .then(function(reg){ try { reg.update(); } catch(e){} })
           .catch(function(){});
       } catch(e){}
     });
@@ -400,17 +401,17 @@ window.__bs('html parsed');
   window.addEventListener('unhandledrejection', function(e){ var r = e && e.reason; window.__fail((r && (r.stack || r.message)) ? (r.stack || r.message) : String(r)); });
 })();
 </script>
-<script type="importmap">{ "imports": { "three": "/korniche/gemex/vendor/three.module.js", "three/addons/": "/korniche/gemex/vendor/" } }</script>
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/" } }</script>
 <script type="module">
 import * as THREE from 'three';
-import { RGBELoader } from '/korniche/gemex/vendor/loaders/RGBELoader.js';
-import { GLTFLoader } from '/korniche/gemex/vendor/loaders/GLTFLoader.js';
-import { DRACOLoader } from '/korniche/gemex/vendor/loaders/DRACOLoader.js';
-import { KTX2Loader } from '/korniche/gemex/vendor/loaders/KTX2Loader.js';
-import { MeshoptDecoder } from '/korniche/gemex/vendor/libs/meshopt_decoder.module.js';
-import { clone as cloneSkinned } from '/korniche/gemex/vendor/utils/SkeletonUtils.js';
-import * as SkeletonUtils from '/korniche/gemex/vendor/utils/SkeletonUtils.js';
-import { mergeGeometries } from '/korniche/gemex/vendor/utils/BufferGeometryUtils.js';
+import { RGBELoader } from './vendor/loaders/RGBELoader.js';
+import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
+import { DRACOLoader } from './vendor/loaders/DRACOLoader.js';
+import { KTX2Loader } from './vendor/loaders/KTX2Loader.js';
+import { MeshoptDecoder } from './vendor/libs/meshopt_decoder.module.js';
+import { clone as cloneSkinned } from './vendor/utils/SkeletonUtils.js';
+import * as SkeletonUtils from './vendor/utils/SkeletonUtils.js';
+import { mergeGeometries } from './vendor/utils/BufferGeometryUtils.js';
 import { createStick, createLookDrag, moveDir, turnToward, stickVector, JOY_DEAD, createSoleProbe } from './controls.js';
 
 window.__bs && window.__bs('modules loaded');
@@ -565,7 +566,7 @@ const LOADMGR = new THREE.LoadingManager();
 let PROG_TOTAL = 0, PROG_BYTES = 0;
 try {
   const _ac = new AbortController(); const _tm = setTimeout(() => _ac.abort(), 2500);
-  const _m = await fetch('/korniche/gemex/assets-manifest.json', { cache: 'no-store', signal: _ac.signal }).then((r) => r.json());
+  const _m = await fetch('assets-manifest.json', { cache: 'no-store', signal: _ac.signal }).then((r) => r.json());
   clearTimeout(_tm); PROG_TOTAL = _m.readyBytes || 0;
 } catch (e) { console.warn('[boot] manifest ' + (e && e.message)); }
 if (PROG_TOTAL > 0) {
@@ -603,7 +604,7 @@ setInterval(() => {
     tip.textContent = (window.__bootStep || 'بدء') + ' — ' + sec + ' ث';
   } catch (e) {}
 }, 250);
-const TEX = '/korniche/gemex/assets/realistic/tex/';
+const TEX = 'assets/realistic/tex/';
 const loader = new THREE.TextureLoader(LOADMGR);
 // كاش للخامات: نفس الملف بيتطلب أكتر من مرة بتكرار مختلف، فبننزّله مرة واحدة ونعمل نسخة
 const _texCache = new Map();
@@ -628,12 +629,12 @@ const load = (file, srgb, repeat) => {
 };
 
 const gltfLoader = new GLTFLoader(LOADMGR);
-{ const _dl = new DRACOLoader(); _dl.setDecoderPath('/korniche/gemex/vendor/draco/gltf/'); gltfLoader.setDRACOLoader(_dl); }
+{ const _dl = new DRACOLoader(); _dl.setDecoderPath('vendor/draco/gltf/'); gltfLoader.setDRACOLoader(_dl); }
 { gltfLoader.setMeshoptDecoder(MeshoptDecoder); }
-{ const _k = new KTX2Loader(); _k.setTranscoderPath('/korniche/gemex/vendor/basis/'); _k.detectSupport(renderer); gltfLoader.setKTX2Loader(_k); }
+{ const _k = new KTX2Loader(); _k.setTranscoderPath('vendor/basis/'); _k.detectSupport(renderer); gltfLoader.setKTX2Loader(_k); }
 window.__stage('بحمّل إضاءة السماء…');
 // كل الخامات والسماء تتحمّل مع بعض: طلبات متوازية بدل ست مجموعات ورا بعض
-const _hdrP = new Promise((res) => new RGBELoader(LOADMGR).load('/korniche/gemex/assets/realistic/hdri/sky.hdr', (t) => { t.mapping = THREE.EquirectangularReflectionMapping; res(t); }, undefined, () => res(null)));
+const _hdrP = new Promise((res) => new RGBELoader(LOADMGR).load('assets/realistic/hdri/sky.hdr', (t) => { t.mapping = THREE.EquirectangularReflectionMapping; res(t); }, undefined, () => res(null)));
 const _texP = Promise.all([
   load('facade1_color.jpg', true), load('facade1_normal.jpg'), load('facade1_rough.jpg'),
   load('facade2_color.jpg', true), load('facade2_normal.jpg'), load('facade2_rough.jpg'),
@@ -734,7 +735,7 @@ applyNight(true);
 // ------------------------------------------------------------------ عالم حقيقي: سما HDRI (Poly Haven، CC0)
 window.__realSky = true;
 {
-  const realHdr = await new RGBELoader(LOADMGR).loadAsync('/korniche/gemex/world/sky/sky.hdr').catch(() => null);
+  const realHdr = await new RGBELoader(LOADMGR).loadAsync('world/sky/sky.hdr').catch(() => null);
   if (realHdr) {
     realHdr.mapping = THREE.EquirectangularReflectionMapping;
     scene.background = realHdr;
@@ -759,9 +760,9 @@ scene.add(ground);
 {
   const T3 = new THREE.TextureLoader();
   const [sd, sn, sr] = await Promise.all([
-    T3.loadAsync('/korniche/gemex/world/tex/sand_diff_1k.jpg'),
-    T3.loadAsync('/korniche/gemex/world/tex/sand_nor_1k.jpg'),
-    T3.loadAsync('/korniche/gemex/world/tex/sand_rough_1k.jpg'),
+    T3.loadAsync('world/tex/sand_diff_1k.jpg'),
+    T3.loadAsync('world/tex/sand_nor_1k.jpg'),
+    T3.loadAsync('world/tex/sand_rough_1k.jpg'),
   ]);
   const RX = 8000 / 4.0, RY = 6000 / 4.0;
   for (const t of [sd, sn, sr]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(RX, RY); t.anisotropy = 8; }
@@ -985,16 +986,16 @@ async function pbrSet(base) {
 }
 // طبقة 3: حيطة حقيقية للعمارات (Poly Haven CC0): طين/بيج قديم، خرسانة مطليّة، جبس رمادي
 const [_SA, _SW, _PAVE, _PAVEB, _W1, _W2, _W3] = await Promise.all([
-  pbrSet('/korniche/gemex/world/tex/road'), pbrSet('/korniche/gemex/world/tex/walk'),
-  pbrSet('/korniche/gemex/world/tex/pave'), pbrSet('/korniche/gemex/world/tex/paveb'),
-  pbrSet('/korniche/gemex/world/tex/wall_b'), pbrSet('/korniche/gemex/world/tex/wall_a'), pbrSet('/korniche/gemex/world/tex/wall_c'),
+  pbrSet('world/tex/road'), pbrSet('world/tex/walk'),
+  pbrSet('world/tex/pave'), pbrSet('world/tex/paveb'),
+  pbrSet('world/tex/wall_b'), pbrSet('world/tex/wall_a'), pbrSet('world/tex/wall_c'),
 ]);
 const SET_ASPH = _SA, SET_WALK = _SW, SET_PAVE = _PAVE, SET_PAVEB = _PAVEB;
 const SET_WALLS = [_W1, _W2, _W3];
 // خامات حقيقية مصوّرة من ambientCG (CC0): طوب أحمر، خرسانة، جبس مطلي، جبس قديم بقشور
 const [_AB, _AC, _AP1, _AP2] = await Promise.all([
-  pbrSet('/korniche/gemex/world/tex/acg_brick'), pbrSet('/korniche/gemex/world/tex/acg_conc'),
-  pbrSet('/korniche/gemex/world/tex/acg_pl_a'), pbrSet('/korniche/gemex/world/tex/acg_pl_b'),
+  pbrSet('world/tex/acg_brick'), pbrSet('world/tex/acg_conc'),
+  pbrSet('world/tex/acg_pl_a'), pbrSet('world/tex/acg_pl_b'),
 ]);
 // كل مبنى بياخد سطح مختلف عشان الشارع مايبقاش وش واحد مكرر
 const WALL_VARIANTS = [_AP1, _AP2, _AB, _AC, _W1, _W2, _W3];
@@ -1651,8 +1652,8 @@ window.__preStreet = preStreet;
 // ---------- تركيب الأغراض الحقيقية على المحلات ----------
 function placeProps() {
   const jobs = [
-    { kind: 'lamp', url: '/korniche/gemex/assets/models/prop_walllamp.glb' },
-    { kind: 'shutter', url: '/korniche/gemex/assets/models/prop_shutter.glb' },
+    { kind: 'lamp', url: 'assets/models/prop_walllamp.glb' },
+    { kind: 'shutter', url: 'assets/models/prop_shutter.glb' },
   ];
   // كل التكرارات بتترسم بنداء واحد: InstancedMesh لكل قطعة في الموديل، مش نسخة لكل موقع
   for (const job of jobs) {
@@ -1731,7 +1732,7 @@ placeProps();
 // ------------------------------------------------------------------ سوق الخضار (ناصية السوق)
 const preMarket = {};
 try {
-  const mkLoad = (n) => gltfLoader.loadAsync('/korniche/gemex/assets/mkt/' + n + '/' + n + '.gltf?v=4');
+  const mkLoad = (n) => gltfLoader.loadAsync('assets/mkt/' + n + '/' + n + '.gltf?v=4');
   const [tblRec, ginRec, appleRec, pomRec] = await Promise.all([
     mkLoad('WoodenTable_01'), mkLoad('dining_table'), mkLoad('food_apple_01'), mkLoad('food_pomegranate_01')
   ]);
@@ -1975,8 +1976,8 @@ flushShopBatch();
 
 // ------------------------------------------------------------------ نخل (مجسمات جاهزة)
 const palmRecs = (await T(Promise.all([
-  loadGLB('/korniche/gemex/assets/props-real/palm3.glb', 7000),
-  loadGLB('/korniche/gemex/assets/props-real/palm4.glb', 7000)
+  loadGLB('assets/props-real/palm3.glb', 7000),
+  loadGLB('assets/props-real/palm4.glb', 7000)
 ]), 8000, 'palms')) || [null, null];
 for (const rec of palmRecs) {
   if (!rec) continue;
@@ -2083,10 +2084,10 @@ const CAR_MATS = {
   rim: new THREE.MeshStandardMaterial({ color: 0x8d949c, metalness: 0.95, roughness: 0.34 })
 };
 const CAR_SPEC = {
-  sedan:     { file: '/korniche/gemex/assets/car/car-sedan.glb',     paint: 0x151b24, len: 4.60 },
-  hatchback: { file: '/korniche/gemex/assets/car/car-hatchback.glb', paint: 0xb9bec4, len: 4.00 },
-  minibus:   { file: '/korniche/gemex/assets/car/car-minibus.glb',   paint: 0xe6e3dc, len: 6.00 },
-  taxi:      { file: '/korniche/gemex/assets/car/car-taxi.glb',      paint: 0x0b0d10, len: 4.70 }
+  sedan:     { file: 'assets/car/car-sedan.glb',     paint: 0x151b24, len: 4.60 },
+  hatchback: { file: 'assets/car/car-hatchback.glb', paint: 0xb9bec4, len: 4.00 },
+  minibus:   { file: 'assets/car/car-minibus.glb',   paint: 0xe6e3dc, len: 6.00 },
+  taxi:      { file: 'assets/car/car-taxi.glb',      paint: 0x0b0d10, len: 4.70 }
 };
 function carPaint(hex, clear) {
   return new THREE.MeshPhysicalMaterial({ color: hex, metalness: 0.75, roughness: 0.3, clearcoat: clear || 0.85, clearcoatRoughness: 0.18, envMapIntensity: 1.1 });
@@ -2467,10 +2468,10 @@ buildMarina();
 // الماشيين: موديلات حقيقية، بتحمّل في الخلفية بعد اللاعب. مفيش إقلاع بيستناها.
 const civRecs = [null, null, null, null];
 const CIV_FILES = [
-  '/korniche/gemex/assets/civilians/rigged/modular_men_Casual.glb',
-  '/korniche/gemex/assets/civilians/rigged/modular_women_Casual.glb',
-  '/korniche/gemex/assets/civilians/rigged/modular_men_Worker.glb',
-  '/korniche/gemex/assets/civilians/rigged/modular_women_Formal.glb'
+  'assets/civilians/rigged/modular_men_Casual.glb',
+  'assets/civilians/rigged/modular_women_Casual.glb',
+  'assets/civilians/rigged/modular_men_Worker.glb',
+  'assets/civilians/rigged/modular_women_Formal.glb'
 ];
 let _civP = null;
 function civLoadAll() {
@@ -2565,7 +2566,7 @@ if (SHOW_LOWPOLY_PEDS) for (const [px, pz, ry, rec, ph, amp] of PEDS) {
 // ------------------------------------------------------------------ شخص حقيقي + حركات مسروقة من Xbot
 const HERO = new URLSearchParams(location.search).get('hero');
 window.__stage('بحمّل الشخصية…');
-const avatarRec = await gltfLoader.loadAsync(HERO === 'rpm' ? '/korniche/gemex/assets/human/human-avatar.glb' : '/korniche/gemex/assets/human/man-45k.glb');
+const avatarRec = await gltfLoader.loadAsync(HERO === 'rpm' ? 'assets/human/human-avatar.glb' : 'assets/human/man-45k.glb');
 const player = avatarRec.scene;
 player.traverse((o) => {
   if (!o.isMesh) return;
@@ -2601,7 +2602,7 @@ window.THREE = THREE;
 window.__renderer = renderer;
 
 const needXbot = !avatarRec.animations.find((c) => c.name.toLowerCase() === 'walk') || !avatarRec.animations.find((c) => c.name.toLowerCase() === 'run');
-const xbotRec = needXbot ? await gltfLoader.loadAsync('/korniche/gemex/assets/human/xbot.glb').catch((e) => { console.log('xbot load fail', e && e.message); return null; }) : null;
+const xbotRec = needXbot ? await gltfLoader.loadAsync('assets/human/xbot.glb').catch((e) => { console.log('xbot load fail', e && e.message); return null; }) : null;
 const srcRoot = xbotRec ? xbotRec.scene : null;
 if (srcRoot) srcRoot.updateMatrixWorld(true);
 
@@ -5418,7 +5419,7 @@ try {
   });
   // العدة كلها موديلات حقيقية CC0 من Poly Haven، وبتتحمّل لما تقرب من الورشة بس
   lazyPlace(GX, -8, 75, async () => {
-    const P = (nm) => gltfLoader.loadAsync('/korniche/gemex/assets/ws/' + nm + '.glb');
+    const P = (nm) => gltfLoader.loadAsync('assets/ws/' + nm + '.glb');
     const [chest, tbox, drum, crate, cart, lamp] = await Promise.all([
       P('metal_tool_chest'), P('metal_toolbox'), P('Barrel_01'),
       P('plastic_crate_01'), P('industrial_storage_cart'), P('hanging_industrial_lamp')
@@ -5439,7 +5440,7 @@ try {
   });
   // عربية واقفة على البلاط
   try {
-    const rec = await gltfLoader.loadAsync('/korniche/gemex/assets/car/car-sedan.glb');
+    const rec = await gltfLoader.loadAsync('assets/car/car-sedan.glb');
     const car = rec.scene.clone(true);
     car.updateMatrixWorld(true);
     const bb = new THREE.Box3().setFromObject(car), sz = new THREE.Vector3(); bb.getSize(sz);
@@ -5591,7 +5592,7 @@ function skyHeli() {
     g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), ropeMat));
   });
   // مجسم حقيقي (CC0) بدل المجسمات اللي بالكود
-  gltfLoader.load('/korniche/gemex/assets/models/heli-medium.glb', (gl) => {
+  gltfLoader.load('assets/models/heli-medium.glb', (gl) => {
     const m = gl.scene;
     const bb = new THREE.Box3().setFromObject(m);
     const sz = bb.getSize(new THREE.Vector3());
@@ -6687,13 +6688,13 @@ async function buildRail() {
   if (railBuilding) return railBuilding;
   railBuilding = (async () => { try {
     const [trackGlb, platGlb, canGlb, shelGlb, benchGlb, tramGlb, vendGlb] = await Promise.all([
-      gltfLoader.loadAsync('/korniche/gemex/assets/rail/track.glb'),
-      gltfLoader.loadAsync('/korniche/gemex/assets/rail/platform.glb'),
-      gltfLoader.loadAsync('/korniche/gemex/assets/rail/canopy.glb'),
-      gltfLoader.loadAsync('/korniche/gemex/assets/rail/shelter.glb'),
-      gltfLoader.loadAsync('/korniche/gemex/assets/rail/bench.glb'),
-      gltfLoader.loadAsync('/korniche/gemex/assets/rail/tram_ks.glb'),
-      gltfLoader.loadAsync('/korniche/gemex/assets/rail/ticket_machine.glb').catch(() => null)
+      gltfLoader.loadAsync('assets/rail/track.glb'),
+      gltfLoader.loadAsync('assets/rail/platform.glb'),
+      gltfLoader.loadAsync('assets/rail/canopy.glb'),
+      gltfLoader.loadAsync('assets/rail/shelter.glb'),
+      gltfLoader.loadAsync('assets/rail/bench.glb'),
+      gltfLoader.loadAsync('assets/rail/tram_ks.glb'),
+      gltfLoader.loadAsync('assets/rail/ticket_machine.glb').catch(() => null)
     ]);
     const grp = new THREE.Group(); grp.name = 'rail'; scene.add(grp);
     const bb = (o) => { o.updateWorldMatrix(true, true); return new THREE.Box3().setFromObject(o); };
@@ -6755,7 +6756,7 @@ async function buildRail() {
     // ---------- صالون الترام من جوّه: أرضية وحيطان وكراسي وعمدان ولمبات ----------
     try {
       const tl = new THREE.TextureLoader();
-      const TT = (n, rx, rz) => { const t = tl.load('/korniche/gemex/assets/rail/tex/' + n + '.jpg'); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, rz); t.anisotropy = 8; return t; };
+      const TT = (n, rx, rz) => { const t = tl.load('assets/rail/tex/' + n + '.jpg'); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, rz); t.anisotropy = 8; return t; };
       const inMat = (n, rx, rz, color, metal) => new THREE.MeshStandardMaterial({
         map: TT(n + '_color', rx, rz), normalMap: TT(n + '_normal', rx, rz), roughnessMap: TT(n + '_rough', rx, rz),
         color: color, roughness: 1, metalness: metal || 0, envMapIntensity: 0.35
@@ -7024,9 +7025,9 @@ window.__POL = POL;
 // بنحمّل الموديل كذا نسخة مستقلة (نسخة لكل شرطي) عشان الهيكل العظمي يبقى مستقل
 POL.pool = [];
 Promise.all([
-  gltfLoader.loadAsync('/korniche/gemex/assets/civilians/rigged/modular_men_Swat.glb').catch(() => null),
-  gltfLoader.loadAsync('/korniche/gemex/assets/civilians/rigged/modular_men_Swat.glb').catch(() => null),
-  gltfLoader.loadAsync('/korniche/gemex/assets/civilians/rigged/modular_men_Swat.glb').catch(() => null)
+  gltfLoader.loadAsync('assets/civilians/rigged/modular_men_Swat.glb').catch(() => null),
+  gltfLoader.loadAsync('assets/civilians/rigged/modular_men_Swat.glb').catch(() => null),
+  gltfLoader.loadAsync('assets/civilians/rigged/modular_men_Swat.glb').catch(() => null)
 ]).then((arr) => { POL.pool = arr.filter(Boolean); POL.rec = POL.pool[0] || null; }).catch(() => {});
 
 const COP_BONES = ['Hips', 'UpperLegL', 'UpperLegR', 'LowerLegL', 'LowerLegR', 'UpperArmL', 'UpperArmR', 'LowerArmL', 'LowerArmR', 'Abdomen'];
@@ -7438,10 +7439,10 @@ window.__moduleDone = true;
   <div style="position:absolute;bottom:3.2vmin;left:0;right:0;color:#8b8a86;font:500 12px Cairo,system-ui;opacity:.7">تخطي</div>
 </div>
 <div id="subshade"></div>
-<script type="module" src="/korniche/gemex/audio.js"></script>
-<script type="module" src="/korniche/gemex/flat.js"></script>
+<script type="module" src="audio.js"></script>
+<script type="module" src="flat.js"></script>
 <script type="module" src="street.js"></script>
-<script type="module" src="/korniche/gemex/world/cinematic/cinematic.js"></script>
+<script type="module" src="world/cinematic/cinematic.js"></script>
 <div id="rotateHint"><div class="ic"></div><div>لف الموبايل بالعرض</div><div style="opacity:.65;font:600 14px Cairo,system-ui">اللعبة بتتلاعب بالعرض</div></div>
 </body>
 </html>

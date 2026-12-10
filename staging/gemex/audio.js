@@ -54,7 +54,7 @@
     decoding.add(name);
     const t = performance.now();
     try {
-      const r = await fetch('/korniche/gemex/audio/' + name);
+      const r = await fetch('audio/' + name);
       if (!r.ok) { log('MISS ' + name + ' ' + r.status); return null; }
       const b = await ac.decodeAudioData(await r.arrayBuffer());
       cache.set(name, b);

@@ -2,12 +2,12 @@
   const waitReady = () => new Promise(r => { const t = setInterval(() => { if (window.__ready === true) { clearInterval(t); setTimeout(r, 600); } }, 200); });
   await waitReady();
 
-  const T = await import('/korniche/gemex/vendor/three.module.js');
-  const { GLTFLoader } = await import('/korniche/gemex/vendor/loaders/GLTFLoader.js');
-  const { DRACOLoader } = await import('/korniche/gemex/vendor/loaders/DRACOLoader.js');
-  const { mergeGeometries } = await import('/korniche/gemex/vendor/utils/BufferGeometryUtils.js');
+  const T = await import('./vendor/three.module.js');
+  const { GLTFLoader } = await import('./vendor/loaders/GLTFLoader.js');
+  const { DRACOLoader } = await import('./vendor/loaders/DRACOLoader.js');
+  const { mergeGeometries } = await import('./vendor/utils/BufferGeometryUtils.js');
   const scene = window.__player.parent;
-  const loader = (() => { const l = new GLTFLoader(); const d = new DRACOLoader(); d.setDecoderPath('/korniche/gemex/vendor/draco/gltf/'); l.setDRACOLoader(d); return l; })();
+  const loader = (() => { const l = new GLTFLoader(); const d = new DRACOLoader(); d.setDecoderPath('vendor/draco/gltf/'); l.setDRACOLoader(d); return l; })();
   const GROUND = 0.30, FRONT = 19.5, CX = -68;
   const M = (o) => new T.MeshStandardMaterial(o);
   const cvs = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.anisotropy = 4; return t; };
@@ -20,7 +20,7 @@
     if (hi < 50) gameObjs.push(o);   // نخفي الشارع والأرض ونبقي قبة السما
   });
   const street = new T.Group(); street.name = 'streetKit'; scene.add(street);
-  const bj = await loader.loadAsync('/korniche/gemex/kblocks/building-j.glb');
+  const bj = await loader.loadAsync('kblocks/building-j.glb');
   const root = bj.scene;
   const bb0 = new T.Box3().setFromObject(root); const s0 = new T.Vector3(); bb0.getSize(s0);
   const k = 18 / s0.y; root.scale.setScalar(k);
@@ -108,8 +108,8 @@
   const st = [];
   const bx = (w, h, d, mat, x, y, z) => { const m = new T.Mesh(new T.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; intGrp.add(m); st.push(m); return m; };
   const TL = new T.TextureLoader();
-  const TEX = await (await fetch('/korniche/gemex/flat/tex2/index.json')).json();
-  const tload = (rel, srgb) => { const t = TL.load('/korniche/gemex/flat/tex2/' + rel); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; if (srgb) t.colorSpace = T.SRGBColorSpace; return t; };
+  const TEX = await (await fetch('flat/tex2/index.json')).json();
+  const tload = (rel, srgb) => { const t = TL.load('flat/tex2/' + rel); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; if (srgb) t.colorSpace = T.SRGBColorSpace; return t; };
   const surf = (id, tile, color, extra) => {
     const e = TEX[id] || {};
     const m = new T.MeshStandardMaterial(Object.assign({ color: color === undefined ? 0xffffff : color }, extra || {}));
@@ -196,14 +196,14 @@
   // ضوء دافي عند الشباك يعمل كأنه نور نهار داخل
   const winL = new T.PointLight(0xfff0d4, 16, 7, 2); winL.position.set(-65.6, FY + 1.7, 21.3); winL.userData.keepLit = true; fx.add(winL);
   // ---- أثاث أساسي ----
-  const sofa = await loader.loadAsync('/korniche/gemex/flat/polyhaven-furniture/Sofa_01/Sofa_01_1k.gltf');
-  const arm = await loader.loadAsync('/korniche/gemex/flat/polyhaven-furniture/ArmChair_01/ArmChair_01_1k.gltf');
-  const ctab = await loader.loadAsync('/korniche/gemex/flat/polyhaven-furniture/CoffeeTable_01/CoffeeTable_01_1k.gltf');
-  const shelf = await loader.loadAsync('/korniche/gemex/flat/polyhaven-furniture/Shelf_01/Shelf_01_1k.gltf');
-  const bed = await loader.loadAsync('/korniche/gemex/flat/kenney-furniture/bedDouble.glb');
-  const tub = await loader.loadAsync('/korniche/gemex/flat/kenney-furniture/bathtub.glb');
-  const kc = await loader.loadAsync('/korniche/gemex/flat/kenney-furniture/kitchenCabinet.glb');
-  const tv = await loader.loadAsync('/korniche/gemex/flat/kenney-furniture/cabinetTelevision.glb');
+  const sofa = await loader.loadAsync('flat/polyhaven-furniture/Sofa_01/Sofa_01_1k.gltf');
+  const arm = await loader.loadAsync('flat/polyhaven-furniture/ArmChair_01/ArmChair_01_1k.gltf');
+  const ctab = await loader.loadAsync('flat/polyhaven-furniture/CoffeeTable_01/CoffeeTable_01_1k.gltf');
+  const shelf = await loader.loadAsync('flat/polyhaven-furniture/Shelf_01/Shelf_01_1k.gltf');
+  const bed = await loader.loadAsync('flat/kenney-furniture/bedDouble.glb');
+  const tub = await loader.loadAsync('flat/kenney-furniture/bathtub.glb');
+  const kc = await loader.loadAsync('flat/kenney-furniture/kitchenCabinet.glb');
+  const tv = await loader.loadAsync('flat/kenney-furniture/cabinetTelevision.glb');
   const put = (g, x, z, rotY, th, tl) => {
     const o = g.scene.clone(true);
     const b1 = new T.Box3().setFromObject(o); const s1 = new T.Vector3(); b1.getSize(s1);
@@ -273,7 +273,7 @@
     if (!g.attributes.uv) { const n = g.attributes.position.count; g.setAttribute('uv', new T.BufferAttribute(new Float32Array(n * 2), 2)); }
     walkList.push(g);
   } });
-  const walkGrp = new T.Group(); walkGrp.name = '/korniche/gemex/flatWalk';
+  const walkGrp = new T.Group(); walkGrp.name = 'flatWalk';
   try { const wg = mergeGeometries(walkList, false); if (wg) { const wm = new T.Mesh(wg, parquet); wm.visible = false; walkGrp.add(wm); scene.add(walkGrp); } } catch (e) {}
   (window.__walkables = window.__walkables || []).push(...walkGrp.children);
 
@@ -317,7 +317,7 @@
 
   // ===== الشقة الحقيقية: flat-two-room.glb =====
   try {
-    const fg = await loader.loadAsync('/korniche/gemex/flat/models/flat-two-room.glb');
+    const fg = await loader.loadAsync('flat/models/flat-two-room.glb');
     const root = fg.scene;
     const SC = 0.90;
     root.scale.setScalar(SC);
@@ -403,7 +403,7 @@
     ];
     for (const [id, th, x, z, rot, yArg] of pcs) {
       try {
-        const gg = await loader.loadAsync('/korniche/gemex/flat/models/' + id + '.glb');
+        const gg = await loader.loadAsync('flat/models/' + id + '.glb');
         const o = gg.scene;
         o.rotation.y = rot;
         o.updateMatrixWorld(true);

@@ -5,13 +5,13 @@
   const waitScene = () => new Promise(r => { const t = setInterval(() => { if (window.__player && window.__player.parent) { clearInterval(t); setTimeout(r, 400); } }, 100); });
   await waitScene();
   try {
-    const T = await import('/korniche/gemex/vendor/three.module.js');
-    const { GLTFLoader } = await import('/korniche/gemex/vendor/loaders/GLTFLoader.js');
-  const { DRACOLoader } = await import('/korniche/gemex/vendor/loaders/DRACOLoader.js');
+    const T = await import('./vendor/three.module.js');
+    const { GLTFLoader } = await import('./vendor/loaders/GLTFLoader.js');
+  const { DRACOLoader } = await import('./vendor/loaders/DRACOLoader.js');
     const scene = window.__player.parent;
-    const L = (() => { const l = new GLTFLoader(); const d = new DRACOLoader(); d.setDecoderPath('/korniche/gemex/vendor/draco/gltf/'); l.setDRACOLoader(d); return l; })();
+    const L = (() => { const l = new GLTFLoader(); const d = new DRACOLoader(); d.setDecoderPath('vendor/draco/gltf/'); l.setDRACOLoader(d); return l; })();
     // موديل واحد فاشل مايقفلش الشارع كله: بنرجّع null وبنكمّل
-    const load = (id) => L.loadAsync('/korniche/gemex/flat/models/' + id + '.glb')
+    const load = (id) => L.loadAsync('flat/models/' + id + '.glb')
       .then(g => g.scene || (g.scenes && g.scenes[0]) || null)
       .catch((e) => { console.warn('street asset failed ' + id + ' ' + (e && (e.message || e.type))); return null; });
     const grp = new T.Group(); grp.name = 'realStreet'; scene.add(grp);
@@ -112,7 +112,7 @@
     // هو اللي هيقول. ?blocks=0 بيرجّع الشارع القديم بالظبط.
     const _blocksOn = !/[?&]blocks=0/.test(location.search);
     if (_blocksOn) {
-    const { MeshoptDecoder } = await import('/korniche/gemex/vendor/libs/meshopt_decoder.module.js');
+    const { MeshoptDecoder } = await import('./vendor/libs/meshopt_decoder.module.js');
     await MeshoptDecoder.ready;
     L.setMeshoptDecoder(MeshoptDecoder);
     const blockPlan = [['block-paris', -168.0], ['block-city', 100.0]];

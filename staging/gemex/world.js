@@ -14,7 +14,7 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
 const cam = new THREE.PerspectiveCamera(58, 1, 0.08, 4000);
 
-const sky = await new RGBELoader().loadAsync('/korniche/gemex/world/sky/sky.hdr');
+const sky = await new RGBELoader().loadAsync('./world/sky/sky.hdr');
 sky.mapping = THREE.EquirectangularReflectionMapping;
 scene.background = sky;
 scene.environment = sky;
@@ -32,9 +32,9 @@ scene.add(sun);
 
 const TL = new THREE.TextureLoader();
 const [diff, nor, rough] = await Promise.all([
-  TL.loadAsync('/korniche/gemex/world/tex/sand_diff_1k.jpg'),
-  TL.loadAsync('/korniche/gemex/world/tex/sand_nor_1k.jpg'),
-  TL.loadAsync('/korniche/gemex/world/tex/sand_rough_1k.jpg'),
+  TL.loadAsync('./world/tex/sand_diff_1k.jpg'),
+  TL.loadAsync('./world/tex/sand_nor_1k.jpg'),
+  TL.loadAsync('./world/tex/sand_rough_1k.jpg'),
 ]);
 for (const t of [diff, nor, rough]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; }
 diff.colorSpace = THREE.SRGBColorSpace;
