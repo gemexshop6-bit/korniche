@@ -4409,6 +4409,103 @@ onResize();
 
 // ---------- نظام المهام والحوار (قابل للتمديد) ----------
 const GM = { money: 120, active: null, line: 0 };   // فلوس البداية
+// ---------------------------------------------------------------- خلايا المدينة
+// المدينة كانت بتتبعت كلها كل فريم: 2.3 مليون مثلث و657 نداء رسم، لأن الدمج
+// خلّى تسعة ميشات كبيرة وfrustumCulled مقفولة. هنا بنقسّم كل ميش كبير لخلايا
+// 80 متر، كل خلية ميش لوحده بالـculling شغال، فالكاميرا بترسم اللي قدامها بس.
+const CITY_CELL = 80;
+function splitCityCells() {
+  const targets = [];
+  scene.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh || !o.geometry) return;
+    if (o.userData.__cells) return;
+    const p = o.geometry.attributes && o.geometry.attributes.position;
+    if (!p || p.count < 20000) return;
+    targets.push(o);
+  });
+  if (!targets.length) return 0;
+  let made = 0;
+  for (const m of targets) {
+    const g = m.geometry, pos = g.attributes.position;
+    const index = g.index;
+    const triCount = index ? index.count / 3 : pos.count / 3;
+    const keys = ['position', 'normal', 'uv'].filter((k) => g.attributes[k]);
+    const ia = (t, i) => (index ? index.getX(t * 3 + i) : t * 3 + i);
+    const buckets = new Map();
+    const ax = new THREE.Vector3(), bx = new THREE.Vector3(), cx = new THREE.Vector3();
+    for (let t = 0; t < triCount; t++) {
+      const a = ia(t, 0), b = ia(t, 1), c = ia(t, 2);
+      ax.fromBufferAttribute(pos, a); bx.fromBufferAttribute(pos, b); cx.fromBufferAttribute(pos, c);
+      const gx = Math.floor((ax.x + bx.x + cx.x) / 3 / CITY_CELL);
+      const gz = Math.floor((ax.z + bx.z + cx.z) / 3 / CITY_CELL);
+      const key = gx + '|' + gz;
+      let arr = buckets.get(key);
+      if (!arr) { arr = []; buckets.set(key, arr); }
+      arr.push(a, b, c);
+    }
+    if (buckets.size < 2) { m.userData.__cells = 1; continue; }
+    m.updateMatrixWorld(true);
+    const mw = m.matrixWorld;
+    for (const [key, tris] of buckets) {
+      const n = tris.length;
+      const geo = new THREE.BufferGeometry();
+      for (const k of keys) {
+        const src = g.attributes[k];
+        const dst = new Float32Array(n * src.itemSize);
+        for (let i = 0; i < n; i++) {
+          const vi = tris[i];
+          for (let j = 0; j < src.itemSize; j++) dst[i * src.itemSize + j] = src.array[vi * src.itemSize + j];
+        }
+        geo.setAttribute(k, new THREE.BufferAttribute(dst, src.itemSize));
+      }
+      geo.computeBoundingSphere();
+      const cell = new THREE.Mesh(geo, m.material);
+      cell.position.copy(m.position); cell.quaternion.copy(m.quaternion); cell.scale.copy(m.scale);
+      cell.castShadow = m.castShadow; cell.receiveShadow = m.receiveShadow;
+      cell.frustumCulled = true;
+      cell.name = (m.name || 'city') + '_c' + key;
+      cell.userData.__cells = 1;
+      if (m.parent) m.parent.add(cell);
+      _cellMeshes.push(cell);
+      made++;
+    }
+    m.userData.__cells = 1;
+    m.visible = false;
+    if (m.parent) m.parent.remove(m);
+    try { g.dispose(); } catch (e) {}
+  }
+  window.__cellsMade = (window.__cellsMade || 0) + made;
+  window.__cellMeshes = _cellMeshes;
+  if (_CELL_FAR > 0 && _cellMeshes.length) {
+    const _v = new THREE.Vector3();
+    const tick = () => {
+      const c = window.__cam || ((typeof camera !== 'undefined' && camera) ? camera : null);
+      if (c) {
+        for (const cell of _cellMeshes) {
+          const sp = cell.geometry.boundingSphere;
+          if (!sp) continue;
+          cell.updateMatrixWorld();
+          _v.copy(sp.center).applyMatrix4(cell.matrixWorld);
+          cell.visible = c.position.distanceTo(_v) - sp.radius * (cell.scale.x || 1) < _CELL_FAR;
+        }
+      }
+      setTimeout(tick, 400);
+    };
+    tick();
+  }
+  console.log('CELLS split into ' + made + ' cell meshes far=' + _CELL_FAR);
+  return made;
+}
+window.__splitCityCells = splitCityCells;
+const _CELLS_ON = /[?&]cells=1/.test(location.search);
+const _CELL_FAR = parseFloat((location.search.match(/[?&]far=([\d.]+)/) || [])[1] || '0');
+const _cellMeshes = [];
+const _cellsWhenReady = () => {
+  if (!_CELLS_ON) return;
+  if (!window.__moduleDone) return setTimeout(_cellsWhenReady, 250);
+  setTimeout(() => { try { splitCityCells(); } catch (e) { console.warn('cells', e); } }, 1200);
+};
+setTimeout(_cellsWhenReady, 800);
 window.__gmReady = true;
 const _carsWhenReady = () => {
   if (!window.__moduleDone) return setTimeout(_carsWhenReady, 120);
