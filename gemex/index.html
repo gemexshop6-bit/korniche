@@ -874,15 +874,17 @@ const seaMat = new THREE.ShaderMaterial({
       vec2 uv2 = vWorld.xz * 0.011 - vec2(uTime * 0.008, uTime * 0.006);
       vec3 n1 = sampleNormal(uv1);
       vec3 n2 = sampleNormal(uv2);
-      vec3 nrm = normalize(vec3(n1.x + n2.x * 0.7, 1.6, n1.y + n2.y * 0.7));
+      // النورمال كانت بتتقلب ٤٥ درجة فالفيرينل كان بيوقع لصفر والماية تبقى كحلي غامق
+      vec3 nrm = normalize(vec3((n1.x + n2.x * 0.7) * 0.14, 1.0, (n1.y + n2.y * 0.7) * 0.14));
 
       vec3 V = normalize(vView);
       vec3 N = normalize(vec3(nrm.x, nrm.y, nrm.z));
-      N = normalize(mix(vec3(0.0, 1.0, 0.0), N, 0.85));
+      N = normalize(mix(vec3(0.0, 1.0, 0.0), N, 0.6));
 
       // فرينل: الزاوية المنخفضة بتاخد لون السما
       float fres = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 3.0);
-      vec3 col = mix(base, uSky, fres * 0.75);
+      // أرضية سماوية ثابتة: الماية عمرها ما تبقى سودة، حتى وهي مظللة
+      vec3 col = mix(base, uSky, 0.22 + fres * 0.62);
 
       // لمعة الشمس
       vec3 H = normalize(uSun + V);
@@ -901,7 +903,7 @@ const seaMat = new THREE.ShaderMaterial({
 
       // خط رغوة رقيق أبعد شوية
       float line = smoothstep(0.85, 1.0, sin((uShore - vWorld.z) * 1.7 - uTime * 0.9) * 0.5 + 0.5);
-      col = mix(col, vec3(0.92, 0.95, 0.94), line * 0.18 * smoothstep(30.0, 6.0, uShore - vWorld.z));
+      col = mix(col, vec3(0.92, 0.95, 0.94), line * 0.07 * smoothstep(30.0, 6.0, uShore - vWorld.z));
 
       // ضباب
       float dist = length(vView);
