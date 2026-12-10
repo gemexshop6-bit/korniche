@@ -3475,6 +3475,11 @@ function updateLightPool(force) {
     L.decay = s.dc;
     L.visible = true;
   });
+  // الميزانية لازم تتفرض كل مرة: أي لمبة اتسجلت وليست في البول تفضل مخفية
+  for (let i = 0; i < NIGHTLIGHTS.length; i++) {
+    const L = NIGHTLIGHTS[i].l;
+    if (_lightPool.indexOf(L) === -1 && L.visible) L.visible = false;
+  }
   window.__lightCount = _lightPool.length;
 }
 window.__lightPool = updateLightPool;
