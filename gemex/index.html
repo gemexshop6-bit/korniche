@@ -4524,7 +4524,7 @@ function collectCrowdRoots() {
     if (!o.isMesh || !o.name) return;
     if (!/^(Casual_|Formal_)/.test(o.name)) return;
     let q2 = o;
-    while (q2.parent && q2.parent !== scene && q2.parent.name !== 'dressing_past') q2 = q2.parent;
+    while (q2.parent && q2.parent.parent && q2.parent.parent !== scene) q2 = q2.parent;
     if (!seen.has(q2.uuid)) { seen.add(q2.uuid); _CROWD.roots.push(q2); }
   });
   _CROWD.on = _CROWD.roots.length > 0;
@@ -4669,9 +4669,9 @@ window.__splitCityCells = splitCityCells;
 const _CELLS_ON = /[?&]cells=1/.test(location.search);
 const _CELL_FAR = parseFloat((location.search.match(/[?&]far=([\d.]+)/) || [])[1] || '0');
 const _cellMeshes = [];
-const _CROWD_ON = /[?&]crowd=1/.test(location.search);
+const _CROWD_ON = !/[?&]crowd=0/.test(location.search);
 if (_CROWD_ON) {
-  const _ct = () => { try { cullCrowd(55); } catch (e) {} setTimeout(_ct, 400); };
+  const _ct = () => { try { cullCrowd(300); } catch (e) {} setTimeout(_ct, 400); };
   setTimeout(_ct, 12000);
 }
 const _KIT_ON = !/[?&]kit=0/.test(location.search);
