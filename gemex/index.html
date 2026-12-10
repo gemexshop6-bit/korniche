@@ -909,6 +909,10 @@ const seaMat = new THREE.ShaderMaterial({
       col = mix(col, uFogColor, f);
 
       gl_FragColor = vec4(col, 1.0);
+      // من غير السطرين دول الماية بتتكتب لاينر جوه بافر sRGB، فتطلع سودة تقريبًا:
+      // نفس اللي بيحصل لأي ShaderMaterial مكتوب بالإيد.
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
     }`
 });
 const sea = new THREE.Mesh(new THREE.PlaneGeometry(6000, 3000), seaMat);
