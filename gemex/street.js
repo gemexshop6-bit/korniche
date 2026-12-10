@@ -32,6 +32,22 @@
       o.scale.setScalar(sc);
       o.rotation.y = rot || 0;
       o.position.set(x, 0, z);
+      // البلوك المخبوز بييجي بجيونتري مضغوط: position مصفوفة Int16 مطبّعة.
+      // الراسترايزر بيموت أول ما البلوك يبان في الكادر، فبنفكّ الضغط لـ float32
+      // مرة واحدة وقت التحميل. القسمة على 32767 بس، نفس اللي three.js بيعمله
+      // مع الـ normalized، فالشكل ما بيتغيرش.
+      o.traverse(m => {
+        if (!m.isMesh || !m.geometry) return;
+        const gm = m.geometry;
+        for (const key of ['position', 'normal', 'uv']) {
+          const at = gm.attributes[key];
+          if (!at || at.array.constructor === Float32Array) continue;
+          const div = at.array.constructor === Int16Array ? 32767 : 65535;
+          const arr = new Float32Array(at.count * at.itemSize);
+          for (let i = 0; i < arr.length; i++) arr[i] = at.array[i] / div;
+          gm.setAttribute(key, new T.BufferAttribute(arr, at.itemSize));
+        }
+      });
       o.updateMatrixWorld(true);
       const b = new T.Box3().setFromObject(o);
       o.position.y = -b.min.y + 0.02;
