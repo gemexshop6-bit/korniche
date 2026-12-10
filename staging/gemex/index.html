@@ -2005,7 +2005,7 @@ window.__facadeRow = function (boxes) {
     const zp = b.min.z - 0.06;         // وش الواجهة الجديدة، قدام المخبوز بـ٦ سم
     const PF = zp - 0.14;              // الوش الأمامي للبلاطة
     const cx = (b.min.x + b.max.x) / 2;
-    const variant = [0, 2, 3, 4, 5, 6][bi % 6];   // مش بنستخدم الجبس المطفي: بيبان أخضر على حيطة كبيرة
+    const variant = [0, 2, 3, 4, 6][bi % 5];   // مش بنستخدم الطين الأخضر (wall_a) ولا الجبس المطفي
     const tint = [0xffffff, 0xf2ece2, 0xe8ded2, 0xd8cfc4][bi % 4];
     // حيطة كاملة ورا كل حاجة: بتغطي الشبابيك المرسومة على الموديل القديم
     const panel = _uvScale(new THREE.BoxGeometry(w, H, 0.14), w / TILE, H / TILE);
@@ -2074,7 +2074,7 @@ window.__facadeRow = function (boxes) {
   };
   const fixed = {
     dark: new THREE.MeshStandardMaterial({ color: 0x14100e, roughness: 0.95 }),
-    glass: new THREE.MeshStandardMaterial({ color: 0x1a2830, roughness: 0.08, metalness: 0.55, envMapIntensity: 1.6, side: THREE.DoubleSide }),
+    glass: new THREE.MeshStandardMaterial({ color: 0x9fb2bd, roughness: 0.05, metalness: 0.9, envMapIntensity: 1.4, side: THREE.DoubleSide }),
     conc: new THREE.MeshStandardMaterial({ color: 0xcdc3b2, roughness: 0.85 }),
     shutA: new THREE.MeshStandardMaterial({ color: 0x3c5a4a, roughness: 0.8 }),
     shutB: new THREE.MeshStandardMaterial({ color: 0x6b4a2f, roughness: 0.8 }),
@@ -7619,10 +7619,10 @@ window.__moduleDone = true;
   <div style="position:absolute;bottom:3.2vmin;left:0;right:0;color:#8b8a86;font:500 12px Cairo,system-ui;opacity:.7">تخطي</div>
 </div>
 <div id="subshade"></div>
-<script type="module" src="/korniche/staging/gemex/audio.js?b=1796906543"></script>
-<script type="module" src="/korniche/staging/gemex/flat.js?b=1796906543"></script>
-<script type="module" src="/korniche/staging/gemex/street.js?b=1796906543"></script>
-<script type="module" src="/korniche/staging/gemex/world/cinematic/cinematic.js?b=1796906543"></script>
+<script type="module" src="/korniche/staging/gemex/audio.js?b=1796906740"></script>
+<script type="module" src="/korniche/staging/gemex/flat.js?b=1796906740"></script>
+<script type="module" src="/korniche/staging/gemex/street.js?b=1796906740"></script>
+<script type="module" src="/korniche/staging/gemex/world/cinematic/cinematic.js?b=1796906740"></script>
 <div id="rotateHint"><div class="ic"></div><div>لف الموبايل بالعرض</div><div style="opacity:.65;font:600 14px Cairo,system-ui">اللعبة بتتلاعب بالعرض</div></div>
 </body>
 </html>
