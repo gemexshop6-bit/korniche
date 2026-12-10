@@ -1,7 +1,9 @@
 // ===== الشارع الحقيقي: عمارات وعربيات وميدان =====
 (async () => {
-  const waitReady = () => new Promise(r => { const t = setInterval(() => { if (window.__ready === true) { clearInterval(t); setTimeout(r, 900); } }, 200); });
-  await waitReady();
+  // الشارع بيبدأ يتبني أول ما المشهد يبقى موجود، مش بعد ما البوت كله يخلص:
+  // الاتنين كانوا ورا بعض، ودلوقتي بيتشاركوا الوقت.
+  const waitScene = () => new Promise(r => { const t = setInterval(() => { if (window.__player && window.__player.parent) { clearInterval(t); setTimeout(r, 400); } }, 100); });
+  await waitScene();
   try {
     const T = await import('./vendor/three.module.js');
     const { GLTFLoader } = await import('./vendor/loaders/GLTFLoader.js');
@@ -14,6 +16,18 @@
       .catch((e) => { console.warn('street asset failed ' + id + ' ' + (e && (e.message || e.type))); return null; });
     const grp = new T.Group(); grp.name = 'realStreet'; scene.add(grp);
     let calls = 0;
+    const _tintCache = new Map();
+    // ---- قياس وتقسيم البوت ----
+    // البوت كان كتلة واحدة متصلة ٢٠+ ثانية: مفيش فريم بيرسم ولا شريط بيتحرك
+    // طولها. بنقيس كل مرحلة ونسيب المهمة الرئيسية تتنفس بين المراحل.
+    const _m = []; let _t0 = performance.now();
+    const mark = (n) => { const t = performance.now(); const d = Math.round(t - _t0); _m.push(n + ' ' + d); _t0 = t; window.__streetMarks = _m.slice(); console.log('SMARK ' + n + ' ' + d + 'ms'); };
+    // الفريم على الراسترايزر بيتكلف نص ثانية، فلو استنينا فريم بين كل خطوة
+    // بنضيف عشرات الثواني. بنوقف الرسم ونستنى ميكروتاسك: الـ DOM بيرسم بره.
+    const yld = () => new Promise(r => setTimeout(r, 0));
+    const _wasFrozen = window.__frozen === true;
+    const prog = (p) => { window.__streetProgress = p; };
+    prog(0);
     const place = (o, x, z, rot, sc, tint) => {
       o.scale.setScalar(sc);
       o.rotation.y = rot || 0;
@@ -21,7 +35,16 @@
       o.updateMatrixWorld(true);
       const b = new T.Box3().setFromObject(o);
       o.position.y = -b.min.y + 0.02;
-      if (tint) o.traverse(m => { if (m.isMesh) { m.material = m.material.clone(); m.material.color.multiplyScalar(tint); } });
+      o.userData._box = b;
+      // كل لون بيتعمل مرة واحدة وبيتشارك: قبل كده كان بياخد material جديد
+      // لكل ميش في كل عمارة، وده اللي كان بيولّد برامج شيدر بالمئات
+      if (tint) o.traverse(m => {
+        if (!m.isMesh || !m.material) return;
+        const key = m.material.uuid + '|' + tint;
+        let mt = _tintCache.get(key);
+        if (!mt) { mt = m.material.clone(); mt.color.multiplyScalar(tint); _tintCache.set(key, mt); }
+        m.material = mt;
+      });
       o.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; calls++; } });
       grp.add(o);
       return o;
@@ -31,28 +54,38 @@
     // العربيات كانت متفرّقة جوّه نفس الـ Promise.all، فالـ destructuring
     // كان بياخد أول عربية على إنها مصفوفة: carG[NaN] = undefined ومن هنا كان
     // الـ throw اللي وقّف الشارع كله.
-    const [city, frame, paris, mosque] = await Promise.all([
-      load('bldg-city'), load('bldg-frame'), load('bldg-paris'), load('mosque')
-    ]);
-    const carG = (await Promise.all(cars.map(load))).filter(Boolean);
+    window.__frozen = true;
+    mark('start');
+    const city = await load('bldg-city'); mark('load city'); prog(0.18); await yld();
+    const frame = await load('bldg-frame'); mark('load frame'); prog(0.26); await yld();
+    const paris = await load('bldg-paris'); mark('load paris'); prog(0.32); await yld();
+    const mosque = await load('mosque'); mark('load mosque'); prog(0.38); await yld();
+    const carG = [];
+    for (const id of cars) { const g = await load(id); if (g) carG.push(g); await yld(); }
+    mark('load cars'); prog(0.45); await yld();
     // الصف: عمارات حقيقية على خط المباني (z=26) على يمين وشمال بلوك المحلات
     const rowX = [];
     for (let x = -104; x <= 46; x += 13.2) { if (x > -80 && x < -56) continue; rowX.push(x); }
     const tints = [1.0, 0.93, 1.06, 0.97, 1.02, 0.9, 1.05, 0.95, 1.02, 0.9, 1.08];
     window.__streetPhase = 'بحمّل العمارات…';
     const rowBoxes = [];
-    rowX.forEach((x, i) => {
+    for (let i = 0; i < rowX.length; i++) {
+      const x = rowX[i];
       // الناصية اللي اتبنت مع التحميل: بنسيبها، بس بناخد صندوقها عشان الشبابيك
       const pre = window.__preStreet && window.__preStreet[x];
-      if (pre) { rowBoxes.push(new T.Box3().setFromObject(pre)); return; }
+      if (pre) { rowBoxes.push(new T.Box3().setFromObject(pre)); prog(0.45 + 0.35 * (i / rowX.length)); await yld(); continue; }
       const src = (i === 3 || i === 7) ? frame : (i === rowX.length - 1 ? paris : city);
-      if (!src) return;
+      if (!src) { await yld(); continue; }
       const o = src.clone(true);
       place(o, x, 26, 0, 10.2, tints[i % tints.length]);
-      rowBoxes.push(new T.Box3().setFromObject(o));
-    });
+      rowBoxes.push(o.userData._box || new T.Box3().setFromObject(o));
+      prog(0.45 + 0.35 * (i / rowX.length));
+      await yld();
+    }
+    mark('row ' + rowX.length + ' buildings');
     // الميدان خلف الصف
     if (mosque) { const m = mosque.clone(true); place(m, -74, 62, 0.35, 10, 1.0); }
+    mark('mosque'); prog(0.82); await yld();
     // عربيات على الرصيف
     window.__streetPhase = 'بحمّل العربيات…';
     let k = 0;
@@ -62,7 +95,9 @@
       const o = src.clone(true);
       place(o, x, 12.2 + (k % 2) * 0.3, (k % 3) * 0.04, 2.05, [1, 0.88, 1.08, 0.95][k % 4]);
       k++;
+      await yld();
     }
+    mark('cars ' + k); prog(0.9); await yld();
     // ================= ليل إسكندرية =================
     // شبابيك مولعة على واجهات الصف
     const wins = [];
@@ -77,7 +112,9 @@
         }
       }
     }
+    mark('window boxes');
     window.__streetPhase = 'بحمّل نوافذ الشارع…';
+    prog(0.93); await yld();
     if (wins.length) {
       const winMat = new T.MeshBasicMaterial({ color: 0xffffff });
       const winMesh = new T.InstancedMesh(new T.PlaneGeometry(1, 1), winMat, wins.length);
@@ -127,22 +164,33 @@
       }
     });
     // البحر والانعكاسات على وضع الليل
-    scene.traverse((o) => {
+    const nightSea = () => scene.traverse((o) => {
       const u = o.material && o.material.uniforms;
       if (u && u.uDeep) {
         u.uSky.value.setHex(0x0b1a2c); u.uFogColor.value.setHex(0x0d131d);
         u.uDeep.value.setHex(0x050b12); u.uMid.value.setHex(0x0a2233); u.uShallow.value.setHex(0x123c4a);
         u.uSunColor.value.setHex(0x3d5675);
       }
-
     });
+    nightSea();
+    // الشارع بقى بيبدأ قبل باقي البوت، فالبحر ممكن ميكونش اتضاف لسه:
+    // بنعيد نفس الضبط لما البوت يخلص عشان مايضيعش.
+    (function relight() {
+      if (window.__ready === true) { nightSea(); setTimeout(nightSea, 1500); return; }
+      setTimeout(relight, 200);
+    })();
+    mark('windows+lights');
+    window.__frozen = _wasFrozen;
     window.__realStreet = grp;
     window.__streetPhase = null;
+    prog(1);
     window.__streetDone = true;
     console.log('REALSTREET meshes', calls);
+    console.log('STREETMARKS ' + JSON.stringify(_m));
   } catch (e) {
     console.warn('REALSTREET failed', e && e.message);
     // لو الشارع وقع، بنعلّم إنه خلص برضه: البوابة ماتستناش للأبد
+    window.__frozen = _wasFrozen;
     window.__streetPhase = null;
     window.__streetDone = true;
     window.__streetFailed = String(e && e.message);

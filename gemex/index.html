@@ -197,7 +197,34 @@ window.__bs('html parsed');
       }
     } catch (e4) {}
   };
-  window.__ovDone = function(){ window.__ovDoneFired = true; ready = true; window.__allowFull = true; var f=document.getElementById('ovfill'); if(f) f.style.width='100%'; var o = document.getElementById('ov'); if(o){ o.classList.add('intro'); } };
+  // الشريط بقى بيعرض شغل حقيقي: عدّاد الشارع اللي إحنا مالكينه، مش تخمين
+  var _ovReal = setInterval(function(){
+    if (window.__ovDoneFired === true) { clearInterval(_ovReal); return; }
+    var sp = window.__streetProgress;
+    var f = document.getElementById('ovfill'), pct = document.getElementById('ovpct'), lbl = document.getElementById('ovlbl');
+    if (typeof sp === 'number') {
+      var frac = 0.06 + 0.93 * Math.min(1, sp);
+      if (f) f.style.width = Math.round(frac * 100) + '%';
+      if (pct) pct.textContent = Math.round(frac * 100) + '%';
+    }
+    if (lbl && window.__streetPhase) lbl.textContent = window.__streetPhase;
+  }, 120);
+  var _ovDoneNow = function(){ window.__ovDoneFired = true; ready = true; window.__allowFull = true; var f=document.getElementById('ovfill'); if(f) f.style.width='100%'; var o = document.getElementById('ov'); if(o){ o.classList.add('intro'); } };
+  // البوابة مايفتحش قبل الشارع: قبل كده كان بيفتح على ٤ ثواني والشارع لسه
+  // بيتبني لحد ٢٩، فاللاعب كان بيمشي في شارع فاضي.
+  window.__ovDone = function(){
+    if (window.__ovDoneFired) return;
+    if (window.__streetDone !== true) {
+      var t0 = window.__ovT0 || (window.__ovT0 = performance.now());
+      if (performance.now() - t0 < 45000) {
+        if (!window.__ovDefer) window.__ovDefer = setInterval(function(){
+          if (window.__streetDone === true) { clearInterval(window.__ovDefer); window.__ovDefer = 0; _ovDoneNow(); }
+        }, 200);
+        return;
+      }
+    }
+    _ovDoneNow();
+  };
   window.__ovPlayNow = function(story){
     if(window.__titleCam) window.__titleCam.on = false;
     if(window.__audio && window.__audio.stop) window.__audio.stop();
@@ -4792,7 +4819,14 @@ window.__runOptimizeOnce = runOptimizeOnce;
   const t0 = performance.now();
   const wait = () => {
     if (_optDone) return;
-    if (window.__streetDone) { runOptimizeOnce('street done'); return; }
+    if (window.__streetDone) {
+      // الشارع بقى بيخلص قبل الزحمة: لو دمجنا على طول، الزحمة بتتضاف بعد
+      // الدمج وتفضل من غير دمج. بنستناها ثانيتين ونص بالكتير.
+      const cs = window.__crowdWaitT0 || (window.__crowdWaitT0 = performance.now());
+      if (_CROWD.on || performance.now() - cs > 2500) { runOptimizeOnce('street done'); return; }
+      setTimeout(wait, 150);
+      return;
+    }
     if (performance.now() - t0 > 28000) { runOptimizeOnce('ceiling'); return; }
     setTimeout(wait, 250);
   };
