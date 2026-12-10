@@ -4517,6 +4517,36 @@ function splitCityCells() {
   console.log('CELLS split into ' + made + ' cell meshes far=' + _CELL_FAR);
   return made;
 }
+const _CROWD = { roots: [], on: false };
+function collectCrowdRoots() {
+  const seen = new Set();
+  scene.traverse((o) => {
+    if (!o.isMesh || !o.name) return;
+    if (!/^(Casual_|Formal_)/.test(o.name)) return;
+    let q2 = o;
+    while (q2.parent && q2.parent !== scene && q2.parent.name !== 'dressing_past') q2 = q2.parent;
+    if (!seen.has(q2.uuid)) { seen.add(q2.uuid); _CROWD.roots.push(q2); }
+  });
+  _CROWD.on = _CROWD.roots.length > 0;
+  console.log('CROWD roots ' + _CROWD.roots.length);
+  return _CROWD.roots.length;
+}
+function cullCrowd(far) {
+  const FAR = far || 55;
+  if (!_CROWD.on) collectCrowdRoots();
+  const cam = window.__cam;
+  if (!cam || !_CROWD.roots.length) return 0;
+  const p = new THREE.Vector3();
+  let hidden = 0;
+  for (const r of _CROWD.roots) {
+    r.getWorldPosition(p);
+    const v = p.distanceTo(cam.position) < FAR;
+    if (r.visible !== v) r.visible = v;
+    if (!v) hidden++;
+  }
+  return hidden;
+}
+window.__cullCrowd = cullCrowd;
 function mergeStaticGroup(name) {
   const g = scene.getObjectByName(name);
   if (!g || g.userData.__merged) return 0;
@@ -4639,6 +4669,11 @@ window.__splitCityCells = splitCityCells;
 const _CELLS_ON = /[?&]cells=1/.test(location.search);
 const _CELL_FAR = parseFloat((location.search.match(/[?&]far=([\d.]+)/) || [])[1] || '0');
 const _cellMeshes = [];
+const _CROWD_ON = /[?&]crowd=1/.test(location.search);
+if (_CROWD_ON) {
+  const _ct = () => { try { cullCrowd(55); } catch (e) {} setTimeout(_ct, 400); };
+  setTimeout(_ct, 12000);
+}
 const _KIT_ON = !/[?&]kit=0/.test(location.search);
 if (_KIT_ON) {
   const _kitRun = () => { try { mergeStaticGroup('interiorKit'); mergeStaticGroup('streetKit'); } catch (e) { console.warn('kit', e && e.message); } };
