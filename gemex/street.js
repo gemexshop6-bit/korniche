@@ -305,7 +305,7 @@
         if (u.uNight) u.uNight.value = 1.0;
       } else {
         u.uSky.value.setHex(0xa8cfe8); u.uFogColor.value.setHex(0xd3dbe0);
-        u.uDeep.value.setHex(0x0a3646); u.uMid.value.setHex(0x14627a); u.uShallow.value.setHex(0x3fa3ae);
+        u.uDeep.value.setHex(0x072b38); u.uMid.value.setHex(0x0f5468); u.uShallow.value.setHex(0x2b8b99);
         u.uSunColor.value.setHex(0xfff0d2);
         if (u.uNight) u.uNight.value = 0.0;
       }
