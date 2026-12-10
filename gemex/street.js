@@ -302,10 +302,12 @@
         u.uSky.value.setHex(0x0b1a2c); u.uFogColor.value.setHex(0x0d131d);
         u.uDeep.value.setHex(0x050b12); u.uMid.value.setHex(0x0a2233); u.uShallow.value.setHex(0x123c4a);
         u.uSunColor.value.setHex(0x3d5675);
+        if (u.uNight) u.uNight.value = 1.0;
       } else {
         u.uSky.value.setHex(0xa8cfe8); u.uFogColor.value.setHex(0xd3dbe0);
-        u.uDeep.value.setHex(0x14536b); u.uMid.value.setHex(0x1f83a8); u.uShallow.value.setHex(0x74cbdc);
+        u.uDeep.value.setHex(0x0a3646); u.uMid.value.setHex(0x14627a); u.uShallow.value.setHex(0x3fa3ae);
         u.uSunColor.value.setHex(0xfff0d2);
+        if (u.uNight) u.uNight.value = 0.0;
       }
     });
     window.__seaSetNight = seaColors;

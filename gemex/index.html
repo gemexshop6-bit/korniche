@@ -836,14 +836,15 @@ const seaMat = new THREE.ShaderMaterial({
     uFoam: { value: foamTex },
     uSun: { value: new THREE.Vector3(-60, 48, -95).normalize() },
     uSunColor: { value: new THREE.Color(0xfff0d2) },
-    uDeep: { value: new THREE.Color(0x14536b) },
-    uMid: { value: new THREE.Color(0x1f83a8) },
-    uShallow: { value: new THREE.Color(0x74cbdc) },
+    uDeep: { value: new THREE.Color(0x0a3646) },
+    uMid: { value: new THREE.Color(0x14627a) },
+    uShallow: { value: new THREE.Color(0x3fa3ae) },
     uSky: { value: new THREE.Color(0xa8cfe8) },
     uFogColor: { value: new THREE.Color(0xd3dbe0) },
     uFogNear: { value: 420.0 },
     uFogFar: { value: 1400.0 },
     uShore: { value: SHORE_Z },
+    uNight: { value: 0.0 },
     uCam: { value: new THREE.Vector3() }
   },
   vertexShader: `
@@ -856,8 +857,8 @@ const seaMat = new THREE.ShaderMaterial({
       gl_Position = projectionMatrix * viewMatrix * wp;
     }`,
   fragmentShader: `
-    precision mediump float;
-    uniform float uTime, uFogNear, uFogFar, uShore;
+    precision highp float;
+    uniform float uTime, uFogNear, uFogFar, uShore, uNight;
     uniform sampler2D uNormal, uFoam;
     uniform vec3 uSun, uSunColor, uDeep, uMid, uShallow, uSky, uFogColor, uCam;
     varying vec3 vWorld;
@@ -867,46 +868,53 @@ const seaMat = new THREE.ShaderMaterial({
       return texture2D(uNormal, uv).xyz * 2.0 - 1.0;
     }
     void main() {
-      // عمق: قريب من السور = فاتح، بعيد = غامق
-      float depthT = clamp((uShore - vWorld.z) / 420.0, 0.0, 1.0);
-      vec3 base = mix(uShallow, uMid, smoothstep(0.0, 0.35, depthT));
-      base = mix(base, uDeep, smoothstep(0.3, 1.0, depthT));
+      // offshore: صفر عند السور وبيكبر مع البعد
+      float offshore = uShore - vWorld.z;
+      float depthT = clamp(offshore / 420.0, 0.0, 1.0);
+      vec3 base = mix(uShallow, uMid, smoothstep(0.0, 0.30, depthT));
+      base = mix(base, uDeep, smoothstep(0.25, 1.0, depthT));
 
-      // نورمال: طبقتين بيتحركوا باتجاهات مختلفة
-      vec2 uv1 = vWorld.xz * 0.035 + vec2(uTime * 0.012, uTime * 0.021);
-      vec2 uv2 = vWorld.xz * 0.011 - vec2(uTime * 0.008, uTime * 0.006);
-      vec3 n1 = sampleNormal(uv1);
-      vec3 n2 = sampleNormal(uv2);
-      // النورمال كانت بتتقلب ٤٥ درجة فالفيرينل كان بيوقع لصفر والماية تبقى كحلي غامق
-      vec3 nrm = normalize(vec3((n1.x + n2.x * 0.7) * 0.14, 1.0, (n1.y + n2.y * 0.7) * 0.14));
+      vec2 p = vWorld.xz;
+      // تلات طبقات موجات بمقاسات وسرعات مختلفة: مفيش تكرار باين على السطح
+      vec3 n1 = sampleNormal(p * 0.052 + vec2(uTime * 0.015, uTime * 0.022));
+      vec3 n2 = sampleNormal(p * 0.019 - vec2(uTime * 0.009, uTime * 0.006));
+      vec3 n3 = sampleNormal(p * 0.135 + vec2(-uTime * 0.031, uTime * 0.027));
+      // المويجة الصغيرة بتخفت مع البعد عشان ما تبقاش نويز بعيد
+      float near = 1.0 - smoothstep(60.0, 420.0, length(vView));
+      float amp = mix(0.10, 0.34, near);
+      vec3 nrm = normalize(vec3((n1.x + n2.x * 0.85 + n3.x * 0.5) * amp, 1.0,
+                                (n1.y + n2.y * 0.85 + n3.y * 0.5) * amp));
 
       vec3 V = normalize(vView);
-      vec3 N = normalize(vec3(nrm.x, nrm.y, nrm.z));
-      N = normalize(mix(vec3(0.0, 1.0, 0.0), N, 0.6));
+      vec3 N = normalize(mix(vec3(0.0, 1.0, 0.0), nrm, 0.85));
 
-      // فرينل: الزاوية المنخفضة بتاخد لون السما
+      // فرينل: الزاوية الواطية بتاخد لون السما
       float fres = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 3.0);
-      // أرضية سماوية ثابتة: الماية عمرها ما تبقى سودة، حتى وهي مظللة
-      vec3 col = mix(base, uSky, 0.22 + fres * 0.62);
+      vec3 col = mix(base, uSky, 0.06 + fres * 0.62);
 
-      // لمعة الشمس
+      // لمعة الشمس: بقعة عريضة + بريق صغير على المويجة
       vec3 H = normalize(uSun + V);
-      float spec = pow(max(dot(N, H), 0.0), 220.0);
-      col += uSunColor * spec * 2.4;
-      float glint = pow(max(dot(N, H), 0.0), 24.0);
-      col += uSunColor * glint * 0.12;
+      float spec = pow(max(dot(N, H), 0.0), 180.0);
+      col += uSunColor * spec * 1.6;
+      float glint = pow(max(dot(N, H), 0.0), 18.0);
+      col += uSunColor * glint * 0.10;
 
-      // رغوة عند السور
-      float shoreBand = smoothstep(6.5, 0.0, uShore - vWorld.z);
-      if (shoreBand > 0.01) {
-        float foamNoise = texture2D(uFoam, vec2(vWorld.x * 0.06 + uTime * 0.01, (uShore - vWorld.z) * 0.32)).r;
-        float foam = smoothstep(0.45, 0.95, foamNoise + shoreBand * 0.55) * shoreBand;
-        col = mix(col, vec3(0.96, 0.97, 0.96), foam * 0.85);
+      // رغوة: بس جنب السور، وبتتقطع بصورة عشوائية مش خطوط
+      float band = smoothstep(9.0, 0.0, offshore);
+      if (band > 0.004) {
+        float f1 = texture2D(uFoam, p * 0.085 + vec2(uTime * 0.012, -uTime * 0.019)).r;
+        float f2 = texture2D(uFoam, p * 0.029 - vec2(uTime * 0.006, uTime * 0.010)).r;
+        float f3 = texture2D(uFoam, p * 0.21 + vec2(-uTime * 0.03, uTime * 0.02)).r;
+        // ضرب طبقتين بيكسر التكرار، والتلاتة بتعمل بقع مش حبال
+        float foamN = f1 * f2 * 2.2 + f3 * 0.35;
+        float foam = smoothstep(0.42, 0.92, foamN * band + band * 0.30) * band;
+        foam *= 0.55 + 0.45 * sin(p.x * 0.35 + uTime * 0.6);
+        col = mix(col, vec3(0.94, 0.96, 0.95), clamp(foam, 0.0, 1.0) * 0.85);
       }
 
-      // خط رغوة رقيق أبعد شوية
-      float line = smoothstep(0.85, 1.0, sin((uShore - vWorld.z) * 1.7 - uTime * 0.9) * 0.5 + 0.5);
-      col = mix(col, vec3(0.92, 0.95, 0.94), line * 0.07 * smoothstep(30.0, 6.0, uShore - vWorld.z));
+      // بالليل: لمبات الكورنيش بتعمل مسحة دافية على الماية جنب السور
+      float lampGlow = exp(-offshore * 0.075) * (0.55 + 0.45 * sin(p.x * 0.55 + uTime * 1.1));
+      col += vec3(0.85, 0.52, 0.22) * lampGlow * 0.12 * uNight;
 
       // ضباب
       float dist = length(vView);
@@ -914,8 +922,7 @@ const seaMat = new THREE.ShaderMaterial({
       col = mix(col, uFogColor, f);
 
       gl_FragColor = vec4(col, 1.0);
-      // من غير السطرين دول الماية بتتكتب لاينر جوه بافر sRGB، فتطلع سودة تقريبًا:
-      // نفس اللي بيحصل لأي ShaderMaterial مكتوب بالإيد.
+      // من غير السطرين دول الماية بتتكتب لاينر جوه بافر sRGB، فتطلع سودة تقريبًا
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`
