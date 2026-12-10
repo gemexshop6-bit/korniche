@@ -1028,12 +1028,59 @@ window.__zCap = function (p) {
 };
 
 // الرصيف البحري (كورنيش) — بلاط حجري حقيقي
-const promenade = slab2(2800, WALK_TOP, 16, 0, WALK_TOP, -12, surfMat(SET_WALK, 2800, 16, 1.6, 0xf2ece0));
+const promenade = slab2(2800, WALK_TOP, 16, 0, WALK_TOP, -12, surfMat(SET_WALK, 2800, 16, 0.85, 0xcbc2b2));
 // الأسفلت
 const road = slab2(2800, 0.12, 16, 0, ROAD_TOP, 4, surfMat(SET_ASPH, 2800, 16, 4.5, 0xd8d8d8));
 const curbMat = surfMat(SET_WALK, 2800, CURB_W, 1.2, 0xdcd6ca);
 // بروز بحري (الحافة بين الطريق والرصيف)
 slab2(2800, WALK_TOP, CURB_W, 0, WALK_TOP, -4.18, curbMat);
+
+// ---- الكورنيش: كرنيه ناحية البحر، ومسار بلاط غامق في النص، ودكك وزبالة وأحواض ----
+// قبل كده كان شريط رملي فاضي بطول ٢٨٠٠ متر: بلاط واحد باهت ومفيش عليه حاجة.
+{
+  const granite = surfMat(SET_WALK, 2800, 0.6, 0.55, 0x8d867a);
+  slab2(2800, 0.36, 0.62, 0, 0.36, -19.45, granite);        // كرنيه ناحية البحر
+  const midBand = surfMat(SET_WALK, 2800, 2.4, 0.9, 0x9a9083);
+  slab2(2800, 0.335, 2.4, 0, 0.335, -12.2, midBand);         // مسار بلاط غامق في النص
+
+  const m4 = new THREE.Matrix4(), qq = new THREE.Quaternion();
+  const vv = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
+
+  // دكك: كل قطعة InstancedMesh واحدة، فتلات نداءات للطول كله
+  const bxs = [];
+  for (let x = -700; x <= 700; x += 42) bxs.push(x);
+  const wood = mat({ color: 0x7a5a3a, roughness: 0.9 });
+  const slat = new THREE.InstancedMesh(new THREE.BoxGeometry(2.0, 0.08, 0.16), wood, bxs.length * 3);
+  const back = new THREE.InstancedMesh(new THREE.BoxGeometry(2.0, 0.14, 0.07), wood, bxs.length * 2);
+  const leg = new THREE.InstancedMesh(new THREE.BoxGeometry(0.08, 0.46, 0.5), ironMat, bxs.length * 2);
+  let i1 = 0, i2 = 0, i3 = 0;
+  for (const bx of bxs) {
+    for (let k = 0; k < 3; k++) { vv.set(bx, 0.78, -13.5 + 0.16 - k * 0.17); m4.compose(vv, qq, one); slat.setMatrixAt(i1++, m4); }
+    for (let k = 0; k < 2; k++) { vv.set(bx, 1.04 + k * 0.2, -13.18); m4.compose(vv, qq, one); back.setMatrixAt(i2++, m4); }
+    for (const sx of [-0.8, 0.8]) { vv.set(bx + sx, 0.55, -13.45); m4.compose(vv, qq, one); leg.setMatrixAt(i3++, m4); }
+  }
+  for (const im of [slat, back, leg]) { im.castShadow = true; im.receiveShadow = true; im.instanceMatrix.needsUpdate = true; scene.add(im); }
+
+  // زبالة
+  const binXs = [];
+  for (let x = -680; x <= 680; x += 84) binXs.push(x);
+  const bin = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.26, 0.22, 0.92, 10), mat({ color: 0x2f3a33, roughness: 0.7, metalness: 0.3 }), binXs.length);
+  binXs.forEach((bx, i) => { vv.set(bx + 21, 0.78, -14.5); m4.compose(vv, qq, one); bin.setMatrixAt(i, m4); });
+  bin.castShadow = true; bin.instanceMatrix.needsUpdate = true; scene.add(bin);
+
+  // أحواض زرع حجرية بشجيرة
+  const pxs = [];
+  for (let x = -660; x <= 660; x += 126) pxs.push(x);
+  const pot = new THREE.InstancedMesh(new THREE.BoxGeometry(1.8, 0.62, 0.8), surfMat(SET_WALK, 1.8, 0.8, 0.8, 0xa89e8e), pxs.length);
+  const bush = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.6, 1), mat({ color: 0x2f5a2a, roughness: 1 }), pxs.length);
+  pxs.forEach((bx, i) => {
+    vv.set(bx - 24, 0.63, -14.2); m4.compose(vv, qq, one); pot.setMatrixAt(i, m4);
+    vv.set(bx - 24, 1.2, -14.2); m4.compose(vv, qq, one); bush.setMatrixAt(i, m4);
+  });
+  pot.castShadow = true; pot.receiveShadow = true; bush.castShadow = true;
+  pot.instanceMatrix.needsUpdate = true; bush.instanceMatrix.needsUpdate = true;
+  scene.add(pot); scene.add(bush);
+}
 
 // الرصيف الأرضي مقطّع عند فتحات الشوارع الجانبية
 const cuts = SIDE_X.map((x) => [x - SIDE_W / 2 - 1.8, x + SIDE_W / 2 + 1.8]).sort((a, b) => a[0] - b[0]);
@@ -2000,7 +2047,8 @@ function bench(x, z) {
   g.position.set(x, 0.3, z); g.rotation.y = Math.PI;
   scene.add(g);
 }
-for (let x = -110; x <= 130; x += 48) bench(x, -13.5);
+// الدكك بقت InstancedMesh على طول الكورنيش تحت، فاللفة القديمة دي اتشالت
+// for (let x = -110; x <= 130; x += 48) bench(x, -13.5);
 
 function umbrella(x, z, color) {
   const g = new THREE.Group();
