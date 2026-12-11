@@ -163,13 +163,23 @@ app.post('/api/orders', async (req, res) => {
 
     const commission = Number(s.commission || 0);
     const mode = s.deliveryMode === 'company' ? 'company' : 'restaurant';
-    const pid = U.publicId();
 
-    const order = (await q(
-      `insert into orders(public_id, restaurant_id, customer_name, customer_phone, address, note, payment, transfer_ref, subtotal, commission, fulfilment)
-       values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning id, created_at`,
-      [pid, rid, name, phone, address, note, payment, transferRef, subtotal, commission, mode]
-    )).rows[0];
+    let pid = '';
+    let order = null;
+    for (let attempt = 0; attempt < 10 && !order; attempt++) {
+      pid = U.orderNumber();
+      try {
+        order = (await q(
+          `insert into orders(public_id, restaurant_id, customer_name, customer_phone, address, note, payment, transfer_ref, subtotal, commission, fulfilment)
+           values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning id, created_at`,
+          [pid, rid, name, phone, address, note, payment, transferRef, subtotal, commission, mode]
+        )).rows[0];
+      } catch (e) {
+        if (e && e.code === '23505') continue;
+        throw e;
+      }
+    }
+    if (!order) return res.status(500).json({ ok: false, error: 'حصلت مشكلة، جرب تاني' });
 
     for (const l of lines) {
       await q('insert into order_items(order_id, name, price, qty) values($1,$2,$3,$4)', [order.id, l.name, l.price, l.qty]);

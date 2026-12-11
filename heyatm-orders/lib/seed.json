@@ -17,7 +17,7 @@
   "tempPhotoLabel": "صورة مؤقتة",
   "tempPhotoLabelPlural": "صور مؤقتة",
   "photoNote": "الصور اللي في الموقع مؤقتة — بتتستبدل بصور حقيقية من المطاعم.",
-  "photoBand": "[\"img/band-heyatm.jpg\",\"img/food-grill.jpg\",\"img/food-chicken.jpg\"]",
+  "photoBand": "[\"/img/dish-grill-spread.jpg\", \"/img/dish-kebab.jpg\", \"/img/dish-shawarma-chicken.jpg\"]",
   "joinIntro": "لو عندك مطعم في الهياتم سجّله معانا. ولو بتشتغل دليفري، سجّل في قائمة الانتظار وهنكلمك أول ما نبدأ توصيلنا.",
   "driverWaitNote": "التوصيل دلوقتي بيتعمل من المطاعم نفسها على موتوسيكلاتها. التسجيل هنا قائمة انتظار، وهنكلمك أول ما نبدأ توصيل بتاعنا.",
   "deliveryMode": "restaurant"
@@ -30,7 +30,7 @@
    "tagline": "كباب وكفتة على الفحم وشاورما عيش سوري",
    "hours": "من 12 الظهر لـ 2 بعد نص الليل",
    "whatsapp": "",
-   "cover": "img/cover-reef-alsham.jpg",
+   "cover": "/img/cover-reef-alsham.jpg",
    "sort": 0,
    "sections": [
     {
@@ -40,61 +40,61 @@
        "name": "شاورما لحم ساندوتش",
        "description": "عيش سوري، لحم، طحينة، مخلل",
        "price": 90,
-       "img": "img/food-shawarma.jpg"
+       "img": "/img/dish-shawarma-meat.jpg"
       },
       {
        "name": "شاورما فراخ ساندوتش",
        "description": "عيش سوري، ثومية، مخلل",
        "price": 75,
-       "img": "img/food-shawarma.jpg"
+       "img": "/img/dish-shawarma-chicken.jpg"
       },
       {
        "name": "شيش طاووق (سيخ)",
        "description": "سيخ فراخ مشوي على الفحم",
        "price": 95,
-       "img": "img/food-grill.jpg"
+       "img": "/img/dish-shish-tawook.jpg"
       },
       {
        "name": "كباب لحم (نصف كيلو)",
        "description": "لحم بلدي مفروم على الفحم",
        "price": 270,
-       "img": "img/food-grill.jpg"
+       "img": "/img/dish-kebab.jpg"
       },
       {
        "name": "كباب لحم (كيلو)",
        "description": "لحم بلدي مفروم على الفحم",
        "price": 520,
-       "img": "img/food-grill.jpg"
+       "img": "/img/dish-kebab.jpg"
       },
       {
        "name": "كفتة مشوية (نصف كيلو)",
        "description": "كفتة لحمة بالبقدونس",
        "price": 240,
-       "img": "img/food-grill.jpg"
+       "img": "/img/dish-kofta.jpg"
       },
       {
        "name": "كفتة مشوية (كيلو)",
        "description": "كفتة لحمة بالبقدونس",
        "price": 450,
-       "img": "img/food-grill.jpg"
+       "img": "/img/dish-kofta.jpg"
       },
       {
        "name": "ريش ضاني (كيلو)",
        "description": "ريش على الفحم",
        "price": 650,
-       "img": "img/food-grill.jpg"
+       "img": "/img/dish-ribs.jpg"
       },
       {
        "name": "طرب ساندوتش",
        "description": "شحم ولبن على عيش سوري",
        "price": 95,
-       "img": "img/food-sides.jpg"
+       "img": "/img/dish-kebab.jpg"
       },
       {
        "name": "حمام محشي (واحدة)",
        "description": "محشي رز بالفرن",
        "price": 190,
-       "img": "img/food-grill.jpg"
+       "img": "/img/dish-pigeon.jpg"
       }
      ]
     },
@@ -105,31 +105,31 @@
        "name": "حمص بالطحينة",
        "description": "طبق وسط",
        "price": 45,
-       "img": "img/food-sides.jpg"
+       "img": "/img/dish-hummus.jpg"
       },
       {
        "name": "متبل باذنجان",
        "description": "طبق وسط",
        "price": 45,
-       "img": "img/food-sides.jpg"
+       "img": "/img/dish-mutabbal.jpg"
       },
       {
        "name": "تبولة",
        "description": "بقدونس وبرغل وليمون",
        "price": 50,
-       "img": "img/food-drinks.jpg"
+       "img": "/img/dish-tabbouleh.jpg"
       },
       {
        "name": "سلطة خضراء",
        "description": "طبق وسط",
        "price": 30,
-       "img": "img/food-sides.jpg"
+       "img": "/img/dish-salad.jpg"
       },
       {
        "name": "عيش صاج (5 أرغفة)",
        "description": "",
        "price": 20,
-       "img": "img/food-sides.jpg"
+       "img": "/img/dish-bread.jpg"
       }
      ]
     },
@@ -140,19 +140,19 @@
        "name": "كولا 330 مل",
        "description": "",
        "price": 20,
-       "img": "img/food-drinks.jpg"
+       "img": "/img/dish-cola.jpg"
       },
       {
        "name": "مياه معدنية",
        "description": "",
        "price": 10,
-       "img": "img/food-drinks.jpg"
+       "img": "/img/dish-water.jpg"
       },
       {
        "name": "ليمون بالنعناع",
        "description": "كوباية كبيرة",
        "price": 35,
-       "img": "img/food-drinks.jpg"
+       "img": "/img/dish-lemon-mint.jpg"
       }
      ]
     }
@@ -165,7 +165,7 @@
    "tagline": "بروست مقرمش ووجبات عائلية",
    "hours": "من 1 الضهر لـ 1 بالليل",
    "whatsapp": "",
-   "cover": "img/cover-el-deek.jpg",
+   "cover": "/img/cover-el-deek.jpg",
    "sort": 1,
    "sections": [
     {
@@ -175,43 +175,43 @@
        "name": "ربع فرخة بروست",
        "description": "مقرمش بالتوابل",
        "price": 95,
-       "img": "img/food-chicken.jpg"
+       "img": "/img/dish-broast.jpg"
       },
       {
        "name": "نصف فرخة بروست",
        "description": "مقرمش بالتوابل",
        "price": 170,
-       "img": "img/food-chicken.jpg"
+       "img": "/img/dish-broast.jpg"
       },
       {
        "name": "فرخة بروست كاملة",
        "description": "8 قطع",
        "price": 300,
-       "img": "img/food-chicken.jpg"
+       "img": "/img/dish-broast.jpg"
       },
       {
        "name": "وجبة ربع فرخة",
        "description": "عيش + بطاطس + كول سلو",
        "price": 125,
-       "img": "img/food-sides.jpg"
+       "img": "/img/dish-broast.jpg"
       },
       {
        "name": "وجبة نصف فرخة",
        "description": "عيش + بطاطس + كول سلو + مشروب",
        "price": 215,
-       "img": "img/food-drinks.jpg"
+       "img": "/img/dish-broast.jpg"
       },
       {
        "name": "ستربس (5 قطع)",
        "description": "صدور فراخ مقرمشة",
        "price": 135,
-       "img": "img/food-chicken.jpg"
+       "img": "/img/dish-strips.jpg"
       },
       {
        "name": "زنجر ساندوتش",
        "description": "فراخ حارة + مايونيز",
        "price": 90,
-       "img": "img/food-chicken.jpg"
+       "img": "/img/dish-zinger.jpg"
       }
      ]
     },
@@ -222,31 +222,31 @@
        "name": "بطاطس وسط",
        "description": "",
        "price": 45,
-       "img": "img/food-sides.jpg"
+       "img": "/img/dish-fries.jpg"
       },
       {
        "name": "بطاطس كبير",
        "description": "",
        "price": 65,
-       "img": "img/food-sides.jpg"
+       "img": "/img/dish-fries.jpg"
       },
       {
        "name": "كول سلو",
        "description": "",
        "price": 30,
-       "img": "img/food-sides.jpg"
+       "img": "/img/dish-coleslaw.jpg"
       },
       {
        "name": "ريزو",
        "description": "رز بالشعرية",
        "price": 35,
-       "img": "img/food-sides.jpg"
+       "img": "/img/dish-rice.jpg"
       },
       {
        "name": "عيش إضافي",
        "description": "رغيف",
        "price": 10,
-       "img": "img/food-sides.jpg"
+       "img": "/img/dish-bread.jpg"
       }
      ]
     },
@@ -257,19 +257,19 @@
        "name": "كولا 330 مل",
        "description": "",
        "price": 20,
-       "img": "img/food-drinks.jpg"
+       "img": "/img/dish-cola.jpg"
       },
       {
        "name": "مياه معدنية",
        "description": "",
        "price": 10,
-       "img": "img/food-drinks.jpg"
+       "img": "/img/dish-water.jpg"
       },
       {
        "name": "عصير مانجو",
        "description": "كوباية",
        "price": 35,
-       "img": "img/food-drinks.jpg"
+       "img": "/img/dish-mango-juice.jpg"
       }
      ]
     }
@@ -282,7 +282,7 @@
    "tagline": "كبدة وسجق وفلافل وبرجر وبيتزا",
    "hours": "من 8 الصبح لـ 2 بعد نص الليل",
    "whatsapp": "",
-   "cover": "img/cover-awlads-elshef.jpg",
+   "cover": "/img/cover-awlads-elshef.jpg",
    "sort": 2,
    "sections": [
     {
@@ -292,37 +292,37 @@
        "name": "كبدة إسكندراني",
        "description": "فلفل وكمون على الصاج",
        "price": 60,
-       "img": "img/food-sandwich.jpg"
+       "img": "/img/dish-liver.jpg"
       },
       {
        "name": "سجق بلدي",
        "description": "سجق بالطماطم والفلفل",
        "price": 55,
-       "img": "img/food-meat.jpg"
+       "img": "/img/dish-sausage.jpg"
       },
       {
        "name": "فلافل",
        "description": "طعمية بلدي + طحينة",
        "price": 20,
-       "img": "img/food-sides.jpg"
+       "img": "/img/dish-falafel.jpg"
       },
       {
        "name": "بطاطس ساندوتش",
        "description": "",
        "price": 25,
-       "img": "img/food-sides.jpg"
+       "img": "/img/dish-fries.jpg"
       },
       {
        "name": "دجاج مشوي",
        "description": "صدور مشوية",
        "price": 75,
-       "img": "img/food-grill.jpg"
+       "img": "/img/dish-grilled-chicken.jpg"
       },
       {
        "name": "شاورما فراخ",
        "description": "",
        "price": 70,
-       "img": "img/food-shawarma.jpg"
+       "img": "/img/dish-shawarma-chicken.jpg"
       }
      ]
     },
@@ -333,43 +333,43 @@
        "name": "برجر لحمة",
        "description": "لحمة بلدي + جبنة",
        "price": 80,
-       "img": "img/food-meat.jpg"
+       "img": "/img/dish-burger.jpg"
       },
       {
        "name": "دبل برجر",
        "description": "قطعتين لحمة",
        "price": 120,
-       "img": "img/food-meat.jpg"
+       "img": "/img/dish-burger.jpg"
       },
       {
        "name": "وجبة برجر",
        "description": "برجر + بطاطس + مشروب",
        "price": 120,
-       "img": "img/food-drinks.jpg"
+       "img": "/img/dish-burger.jpg"
       },
       {
        "name": "بيتزا مارجريتا (وسط)",
        "description": "جبنة وموتزاريلا",
        "price": 120,
-       "img": "img/food-sandwich.jpg"
+       "img": "/img/dish-pizza.jpg"
       },
       {
        "name": "بيتزا سجق (وسط)",
        "description": "",
        "price": 150,
-       "img": "img/food-meat.jpg"
+       "img": "/img/dish-pizza.jpg"
       },
       {
        "name": "بيتزا فراخ (وسط)",
        "description": "",
        "price": 160,
-       "img": "img/food-chicken.jpg"
+       "img": "/img/dish-pizza.jpg"
       },
       {
        "name": "مكرونة بشاميل",
        "description": "طبق",
        "price": 95,
-       "img": "img/food-sandwich.jpg"
+       "img": "/img/dish-bechamel.jpg"
       }
      ]
     },
@@ -380,25 +380,25 @@
        "name": "بطاطس",
        "description": "طبق",
        "price": 35,
-       "img": "img/food-sides.jpg"
+       "img": "/img/dish-fries.jpg"
       },
       {
        "name": "كاتشب / مايونيز",
        "description": "",
        "price": 5,
-       "img": "img/food-sides.jpg"
+       "img": "/img/dish-garlic-sauce.jpg"
       },
       {
        "name": "كولا 330 مل",
        "description": "",
        "price": 20,
-       "img": "img/food-drinks.jpg"
+       "img": "/img/dish-cola.jpg"
       },
       {
        "name": "مياه معدنية",
        "description": "",
        "price": 10,
-       "img": "img/food-drinks.jpg"
+       "img": "/img/dish-water.jpg"
       }
      ]
     }
@@ -411,7 +411,7 @@
    "tagline": "لحوم بلدي طازة بالكيلو وأطباق جاهزة على النار",
    "hours": "من 9 الصبح لـ 11 بالليل",
    "whatsapp": "",
-   "cover": "img/cover-lahoum-center.jpg",
+   "cover": "/img/cover-lahoum-center.jpg",
    "sort": 3,
    "sections": [
     {
@@ -421,49 +421,49 @@
        "name": "لحمة كندوز بلدي",
        "description": "كيلو",
        "price": 520,
-       "img": "img/food-meat.jpg"
+       "img": "/img/dish-raw-meat.jpg"
       },
       {
        "name": "لحمة ضاني",
        "description": "كيلو",
        "price": 600,
-       "img": "img/food-meat.jpg"
+       "img": "/img/dish-raw-meat.jpg"
       },
       {
        "name": "رقبة ضاني",
        "description": "كيلو",
        "price": 560,
-       "img": "img/food-meat.jpg"
+       "img": "/img/dish-raw-meat.jpg"
       },
       {
        "name": "بانيه فراخ",
        "description": "كيلو",
        "price": 340,
-       "img": "img/food-chicken.jpg"
+       "img": "/img/dish-grilled-chicken.jpg"
       },
       {
        "name": "فراخ بلدي كاملة",
        "description": "كيلو",
        "price": 200,
-       "img": "img/food-chicken.jpg"
+       "img": "/img/dish-broast.jpg"
       },
       {
        "name": "سجق بلدي",
        "description": "كيلو",
        "price": 400,
-       "img": "img/food-meat.jpg"
+       "img": "/img/dish-sausage.jpg"
       },
       {
        "name": "كفتة جاهزة",
        "description": "كيلو",
        "price": 430,
-       "img": "img/food-grill.jpg"
+       "img": "/img/dish-kofta.jpg"
       },
       {
        "name": "طرب",
        "description": "كيلو",
        "price": 470,
-       "img": "img/food-grill.jpg"
+       "img": "/img/dish-kebab.jpg"
       }
      ]
     },
@@ -474,25 +474,25 @@
        "name": "طاجن لحمة بالبصل",
        "description": "طاجن فخار",
        "price": 190,
-       "img": "img/food-grill.jpg"
+       "img": "/img/dish-tagine.jpg"
       },
       {
        "name": "كفتة مشوية (نصف كيلو)",
        "description": "جاهزة على الفحم",
        "price": 240,
-       "img": "img/food-grill.jpg"
+       "img": "/img/dish-kofta.jpg"
       },
       {
        "name": "ريش مشوية (نصف كيلو)",
        "description": "جاهزة على الفحم",
        "price": 340,
-       "img": "img/food-grill.jpg"
+       "img": "/img/dish-ribs.jpg"
       },
       {
        "name": "سجق إسكندراني (طبق)",
        "description": "بالطماطم والفلفل",
        "price": 150,
-       "img": "img/food-meat.jpg"
+       "img": "/img/dish-sausage.jpg"
       }
      ]
     }
@@ -505,7 +505,7 @@
    "tagline": "شاورما فراخ ولحم سوري وأطباق",
    "hours": "من 12 الضهر لـ 3 بعد نص الليل",
    "whatsapp": "",
-   "cover": "img/cover-shawarma.jpg",
+   "cover": "/img/cover-shawarma.jpg",
    "sort": 4,
    "sections": [
     {
@@ -515,31 +515,31 @@
        "name": "شاورما فراخ عيش سوري",
        "description": "ثومية ومخلل",
        "price": 75,
-       "img": "img/food-shawarma.jpg"
+       "img": "/img/dish-shawarma-chicken.jpg"
       },
       {
        "name": "شاورما لحم عيش سوري",
        "description": "طحينة ومخلل",
        "price": 90,
-       "img": "img/food-shawarma.jpg"
+       "img": "/img/dish-shawarma-meat.jpg"
       },
       {
        "name": "شاورما فراخ دبل",
        "description": "لحم مضاعف",
        "price": 125,
-       "img": "img/food-shawarma.jpg"
+       "img": "/img/dish-shawarma-chicken.jpg"
       },
       {
        "name": "شاورما لحم دبل",
        "description": "لحم مضاعف",
        "price": 145,
-       "img": "img/food-shawarma.jpg"
+       "img": "/img/dish-shawarma-meat.jpg"
       },
       {
        "name": "شاورما فراخ عيش بلدي",
        "description": "",
        "price": 70,
-       "img": "img/food-shawarma.jpg"
+       "img": "/img/dish-shawarma-chicken.jpg"
       }
      ]
     },
@@ -550,31 +550,31 @@
        "name": "صحن شاورما فراخ",
        "description": "عيش + بطاطس + ثومية",
        "price": 150,
-       "img": "img/food-shawarma.jpg"
+       "img": "/img/dish-shawarma-chicken.jpg"
       },
       {
        "name": "صحن شاورما لحم",
        "description": "عيش + بطاطس + طحينة",
        "price": 170,
-       "img": "img/food-shawarma.jpg"
+       "img": "/img/dish-shawarma-meat.jpg"
       },
       {
        "name": "صحن مشكل شاورما",
        "description": "فراخ ولحم",
        "price": 180,
-       "img": "img/food-shawarma.jpg"
+       "img": "/img/dish-shawarma-chicken.jpg"
       },
       {
        "name": "بطاطس مقلية",
        "description": "طبق",
        "price": 40,
-       "img": "img/food-sides.jpg"
+       "img": "/img/dish-fries.jpg"
       },
       {
        "name": "طحينة / ثومية",
        "description": "علبة صغيرة",
        "price": 15,
-       "img": "img/food-sides.jpg"
+       "img": "/img/dish-garlic-sauce.jpg"
       }
      ]
     },
@@ -585,19 +585,19 @@
        "name": "كولا 330 مل",
        "description": "",
        "price": 20,
-       "img": "img/food-drinks.jpg"
+       "img": "/img/dish-cola.jpg"
       },
       {
        "name": "مياه معدنية",
        "description": "",
        "price": 10,
-       "img": "img/food-drinks.jpg"
+       "img": "/img/dish-water.jpg"
       },
       {
        "name": "عصير مانجو",
        "description": "كوباية",
        "price": 35,
-       "img": "img/food-drinks.jpg"
+       "img": "/img/dish-mango-juice.jpg"
       }
      ]
     }

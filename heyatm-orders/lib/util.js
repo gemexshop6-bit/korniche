@@ -73,8 +73,12 @@ function fmtTime(d) {
   return `${dt.getDate()}/${dt.getMonth() + 1} ${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
 }
 
+function orderNumber() {
+  return String(1000000 + crypto.randomInt(0, 9000000));
+}
+
 function publicId() {
   return 'HY-' + Date.now().toString(36).toUpperCase().slice(-6) + '-' + crypto.randomBytes(2).toString('hex').toUpperCase();
 }
 
-module.exports = { token, sign, makeCookie, readCookie, verifyCookie, digits, waNumber, waLink, money, esc, validPhone, fmtTime, publicId };
+module.exports = { token, sign, makeCookie, readCookie, verifyCookie, digits, waNumber, waLink, money, esc, validPhone, fmtTime, publicId, orderNumber };

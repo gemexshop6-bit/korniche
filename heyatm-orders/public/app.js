@@ -189,7 +189,6 @@
           '<span class="bmark">' + ic('pin') + '</span>' +
           '<span class="btext"><b>طلبات</b><i>' + esc(D.village) + '</i></span>' +
         '</div>' +
-        '<span class="tag-pill">نسخة تجريبية</span>' +
       '</header>' +
 
       '<section class="hero">' +
@@ -230,7 +229,7 @@
         '</div>' +
 
         '<div class="footer">' +
-          'نسخة تجريبية من <b>طلبات ' + esc(D.village) + '</b> — الأسعار لسه مبدئية.<br>بتتعمل لأهل ' + esc(D.village) + '.' +
+          '<b>طلبات ' + esc(D.village) + '</b> — الأسعار بتتحدّث من المطاعم.<br>بتتعمل لأهل ' + esc(D.village) + '.' +
         '</div>' +
       '</div>';
 

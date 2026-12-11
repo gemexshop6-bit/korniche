@@ -510,3 +510,33 @@ body{font-size:16px}
 .menu-section h3 .bar{background:#14239E}
 .panel .head h3{color:#14239E}
 .footer b{color:#14239E}
+
+
+/* ---- readability pass: heavier, larger Arabic ---- */
+body{font-size:17px;font-weight:500;line-height:1.95}
+.hero h2{font-size:31px;line-height:1.7;font-weight:800}
+.hero-sub{font-size:15px;line-height:2.05;font-weight:500}
+.kicker{font-size:12px;letter-spacing:2.2px}
+.hero-chips span{font-size:12.5px;font-weight:700}
+.section-title{font-size:19px;font-weight:800}
+.rcard .body h3{font-size:19px}
+.rcard .body .kind{font-size:13px;font-weight:700}
+.rcard .body .tag{font-size:12.5px;line-height:1.9;font-weight:500}
+.panel p{font-size:13.5px;line-height:2.1;font-weight:500}
+.steps li{font-size:13.5px;line-height:2.1;font-weight:500}
+.item .info .nm{font-size:15.5px;font-weight:700;line-height:1.8}
+.item .info .ds{font-size:12.5px;line-height:1.85;font-weight:500}
+.item .price{font-size:16px;font-weight:800}
+.menu-section h3{font-size:15px;font-weight:800}
+.notice{font-size:12.5px;line-height:2;font-weight:700}
+.field input,.field textarea{font-size:16px;font-weight:500}
+.btn{font-size:15px;font-weight:800}
+.cline .ci .n{font-size:14px;font-weight:700}
+.cline .ci .p{font-size:11.5px}
+.totalrow{font-size:14.5px}
+.hint{font-size:12px;line-height:2}
+.footer{font-size:12px;line-height:2.1}
+.join-intro{font-size:13px;line-height:2}
+.join-card .jt b{font-size:15px}
+.join-card .jt i{font-size:12px}
+.pay-opt{font-size:13px}
