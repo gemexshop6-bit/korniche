@@ -72,7 +72,7 @@
     var out = [];
     r.sections.forEach(function (sec, si) {
       sec.items.forEach(function (it, ii) {
-        out.push({ id: "s" + si + "i" + ii, name: it.name, desc: it.desc || "", price: Number(it.price) });
+        out.push({ id: it.id != null ? String(it.id) : ("s" + si + "i" + ii), name: it.name, desc: it.desc || "", price: Number(it.price) });
       });
     });
     return out;
