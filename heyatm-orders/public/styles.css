@@ -3,9 +3,9 @@
    اللون كله من المتغيرات اللي تحت: غيّر --blue وبس
    ============================================================ */
 :root{
-  --blue:#0037B0;
-  --blue-2:#0037B0;
-  --blue-deep:#0037B0;
+  --blue:#14239E;
+  --blue-2:#14239E;
+  --blue-deep:#14239E;
   --blue-ink:#001F6B;
   --blue-tint:#EBEFFD;
   --blue-soft:#F6F8FF;
@@ -491,22 +491,22 @@ a{color:inherit;text-decoration:none}
 
 
 /* ---- deep flat blue pass + bigger scale ---- */
-.brandbar,.hero,.rhero{background:#0037B0 !important}
-.rcard .cover.ph{background:#0037B0 !important}
-.btn-primary,.cartbar-btn,.addbtn{background:#0037B0 !important;box-shadow:0 8px 18px rgba(0,20,90,.24) !important}
-.section-title{font-size:17.5px;color:#0037B0}
-.section-title .bar{background:#0037B0;height:19px;width:5px}
-.section-title .count{background:#0037B0;color:#fff}
-.rcard .body h3{font-size:17.5px;color:#0037B0}
-.rcard .body .kind{color:#0037B0;font-size:12px}
+.brandbar,.hero,.rhero{background:#14239E !important}
+.rcard .cover.ph{background:#14239E !important}
+.btn-primary,.cartbar-btn,.addbtn{background:#14239E !important;box-shadow:0 8px 18px rgba(0,20,90,.24) !important}
+.section-title{font-size:17.5px;color:#14239E}
+.section-title .bar{background:#14239E;height:19px;width:5px}
+.section-title .count{background:#14239E;color:#fff}
+.rcard .body h3{font-size:17.5px;color:#14239E}
+.rcard .body .kind{color:#14239E;font-size:12px}
 .hero h2{font-size:29px;line-height:1.6}
 .hero-sub{font-size:14px}
 .hero-chips span{font-size:11.5px;padding:6px 12px}
 body{font-size:16px}
 .item .info .nm{font-size:14.5px}
 .item .info .ds{font-size:11.5px}
-.item .price{font-size:15px;color:#0037B0}
-.menu-section h3{font-size:14px;color:#0037B0}
-.menu-section h3 .bar{background:#0037B0}
-.panel .head h3{color:#0037B0}
-.footer b{color:#0037B0}
+.item .price{font-size:15px;color:#14239E}
+.menu-section h3{font-size:14px;color:#14239E}
+.menu-section h3 .bar{background:#14239E}
+.panel .head h3{color:#14239E}
+.footer b{color:#14239E}
