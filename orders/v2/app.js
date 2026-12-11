@@ -36,6 +36,7 @@
   var ICONS = {
     pin: '<path d="M12 21s6.8-6 6.8-11A6.8 6.8 0 1 0 5.2 10c0 5 6.8 11 6.8 11z"/><circle cx="12" cy="10" r="2.5"/>',
     chev: '<path d="M14.5 6L8.5 12l6 6"/>',
+    back: '<path d="M9.5 6l6 6-6 6"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5l3.2 2"/>',
     bike: '<circle cx="6" cy="17.5" r="3"/><circle cx="18" cy="17.5" r="3"/><path d="M9 17.5h6l-3.2-6.5H9.5"/><path d="M13.5 11l1.8-2.5H18"/>',
     cash: '<rect x="3" y="7" width="18" height="10" rx="2"/><circle cx="12" cy="12" r="2.4"/>',
@@ -155,7 +156,7 @@
       '<section class="hero">' +
         '<div class="hero-glow"></div>' +
         '<p class="kicker">أهل ' + esc(D.village) + '</p>' +
-        '<h2>الأكل اللي بتشتهيه<br>يوصلك <em>لحد البيت</em></h2>' +
+        '<h2>الأكل اللي بتشتهيه<br>يوصلك لحد البيت</h2>' +
         '<p class="hero-sub">اطلب من مطاعم ' + esc(D.village) + '، والمطعم يجهّز ويوصّل بنفسه على موتوسيكله.</p>' +
         '<div class="hero-chips">' +
           '<span>' + D.restaurants.length + ' مطاعم</span>' +
@@ -223,7 +224,7 @@
 
     app.innerHTML = '' +
       '<header class="topbar">' +
-        '<a class="back" href="#/" aria-label="رجوع">' + ic('chev') + '</a>' +
+        '<a class="back" href="#/" aria-label="رجوع">' + ic('back') + '</a>' +
         '<div class="wm"><b>طلبات</b><i>' + esc(D.village) + '</i></div>' +
       '</header>' +
 
