@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>طلبات الهياتم</title>
+<meta name="description" content="اطلب من مطاعم الهياتم — كاش عند الاستلام أو فودافون كاش">
+<meta name="theme-color" content="#1B4DE4">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="preload" href="fonts/noto-kufi-arabic-arabic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="fonts.css?v=3">
+<link rel="stylesheet" href="styles.css?v=5">
+</head>
+<body>
+
+<div id="app"></div>
+
+<!-- شريط السلة -->
+<div id="cartbar" class="cartbar" hidden>
+  <button class="cartbar-btn" type="button" data-act="open-cart">
+    <span class="cartbar-count" id="cartbar-count">0</span>
+    <span class="cartbar-label">عرض السلة</span>
+    <span class="cartbar-total" id="cartbar-total">0 ج.م</span>
+  </button>
+</div>
+
+<!-- الشيت (السلة / الفورم / التأكيد) -->
+<div id="sheet-overlay" class="overlay" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+    <div class="sheet-grab"></div>
+    <div class="sheet-head">
+      <h2 id="sheet-title">السلة</h2>
+      <button class="icon-btn" type="button" data-act="close-sheet" aria-label="إغلاق"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div id="sheet-body" class="sheet-body"></div>
+  </div>
+</div>
+
+<script src="/api/site.js"></script>
+<script src="app.js?v=6"></script>
+</body>
+</html>
