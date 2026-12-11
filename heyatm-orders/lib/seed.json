@@ -111,13 +111,13 @@
        "name": "متبل باذنجان",
        "description": "طبق وسط",
        "price": 45,
-       "img": "/img/dish-mutabbal.jpg"
+       "img": "/img/dish-tahini.jpg"
       },
       {
        "name": "تبولة",
        "description": "بقدونس وبرغل وليمون",
        "price": 50,
-       "img": "/img/dish-tabbouleh.jpg"
+       "img": "/img/dish-salad.jpg"
       },
       {
        "name": "سلطة خضراء",
