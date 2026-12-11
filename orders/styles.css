@@ -21,6 +21,9 @@
 }
 
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none !important}
+.ic{width:14px;height:14px;display:inline-block;vertical-align:-2px;flex:0 0 auto}
+.mk{font-size:13px;font-weight:700;color:var(--accent-ink);line-height:1.3;text-align:center;padding:0 4px}
 html,body{margin:0;padding:0}
 body{
   background:var(--bg);
@@ -87,9 +90,10 @@ a{color:inherit;text-decoration:none}
 .rcard .thumb{
   flex:0 0 76px;height:76px;border-radius:13px;
   background:var(--accent-tint);
-  display:grid;place-items:center;font-size:32px;
+  display:grid;place-items:center;
   position:relative;overflow:hidden;
 }
+.rcard .thumb .mk{position:relative;z-index:1;font-size:13.5px}
 .rcard .thumb::after{
   content:"";position:absolute;inset-inline-start:-14px;bottom:-18px;
   width:52px;height:52px;border-radius:50%;background:var(--accent-mid);opacity:.45;
@@ -112,8 +116,9 @@ a{color:inherit;text-decoration:none}
 .soon .head{display:flex;align-items:center;gap:9px;margin-bottom:6px}
 .soon .head .emoji{
   width:34px;height:34px;border-radius:11px;background:var(--accent-tint);
-  display:grid;place-items:center;font-size:17px;
+  display:grid;place-items:center;color:var(--accent);
 }
+.soon .head .emoji .ic{width:16px;height:16px}
 .soon .head h3{margin:0;font-size:14.5px;font-weight:700}
 .soon .head .badge{
   font-size:10.5px;font-weight:600;color:var(--accent-ink);
@@ -152,8 +157,9 @@ a{color:inherit;text-decoration:none}
 .rhero .rthumb{
   flex:0 0 62px;height:62px;border-radius:15px;
   background:#fff;box-shadow:var(--shadow);
-  display:grid;place-items:center;font-size:30px;
+  display:grid;place-items:center;
 }
+.rhero .rthumb .mk{font-size:13px}
 .rhero h2{margin:0;font-size:19px;font-weight:700;line-height:1.5}
 .rhero .kind{font-size:11.5px;color:var(--accent-ink);margin:0;font-weight:500}
 .rhero .tagline{font-size:11.5px;color:var(--ink-soft);margin:2px 0 0;line-height:1.6}
@@ -165,7 +171,8 @@ a{color:inherit;text-decoration:none}
   font-size:11.5px;font-weight:600;line-height:1.7;
   border:1px solid #DCE3FB;
 }
-.notice .i{font-size:13px;line-height:1.4}
+.notice .i{color:var(--accent);display:flex;padding-top:2px}
+.notice .i .ic{width:15px;height:15px}
 
 .meta-row{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 0}
 .meta-row span{
@@ -342,8 +349,12 @@ a{color:inherit;text-decoration:none}
 .done{text-align:center;padding:4px 0 2px}
 .done .big{
   width:46px;height:46px;border-radius:50%;background:var(--accent-tint);
-  color:var(--accent);font-size:22px;display:grid;place-items:center;margin:0 auto 8px;
+  color:var(--accent);display:grid;place-items:center;margin:0 auto 8px;
 }
+.done .big .ic{width:22px;height:22px;stroke-width:2.6}
+.pay-opt .ic{width:13px;height:13px;margin-inline-end:1px}
+.upload .ic{width:15px;height:15px}
+.warn .ic{width:15px;height:15px;margin-top:3px}
 .done h3{font-size:15px;margin:0 0 3px;font-weight:700}
 .done p{font-size:12px;color:var(--ink-soft);margin:0;line-height:1.9}
 

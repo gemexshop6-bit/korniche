@@ -33,6 +33,28 @@
 
   function money(n) { return Number(n).toLocaleString("en-US") + " ج.م"; }
 
+  var ICONS = {
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5l3.2 2"/>',
+    bike: '<circle cx="6" cy="17.5" r="3"/><circle cx="18" cy="17.5" r="3"/><path d="M9 17.5h6l-3.2-6.5H9.5"/><path d="M13.5 11l1.8-2.5H18"/>',
+    cash: '<rect x="3" y="7" width="18" height="10" rx="2"/><circle cx="12" cy="12" r="2.4"/>',
+    phone: '<rect x="7" y="3" width="10" height="18" rx="2.4"/><path d="M10.8 18h2.4"/>',
+    camera: '<path d="M4 8.5h3l1.8-2h6.4l1.8 2h3v10H4z"/><circle cx="12" cy="13" r="3"/>',
+    check: '<path d="M4.5 12.5l4.8 4.8L19.5 7"/>',
+    warn: '<path d="M12 4.2l8.6 15.2H3.4z"/><path d="M12 10v4"/><path d="M12 16.6h.01"/>',
+    tool: '<path d="M14.2 6.2a4 4 0 015.6 5.6l-8.4 8.4-5.6-5.6 8.4-8.4z"/><path d="M6.5 17.5l-.9.9"/>'
+  };
+
+  function ic(name) {
+    return '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" ' +
+      'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[name] || '') + '</svg>';
+  }
+
+  function mark(r) {
+    var w = String(r.name || "").trim().split(/\s+/)[0] || "";
+    if (w.length > 6) w = w.slice(0, 6);
+    return '<span class="mk">' + esc(w) + '</span>';
+  }
+
   function restaurant(id) {
     for (var i = 0; i < D.restaurants.length; i++) if (D.restaurants[i].id === id) return D.restaurants[i];
     return null;
@@ -106,7 +128,7 @@
     var cards = D.restaurants.map(function (r) {
       return '' +
         '<a class="rcard" href="#/r/' + esc(r.id) + '">' +
-          '<div class="thumb">' + esc(r.emoji) + '</div>' +
+          '<div class="thumb">' + mark(r) + '</div>' +
           '<div class="body">' +
             '<h3>' + esc(r.name) + '</h3>' +
             '<p class="kind">' + esc(r.kind) + '</p>' +
@@ -136,7 +158,7 @@
 
         '<div class="section-title">الصيانات</div>' +
         '<div class="soon">' +
-          '<div class="head"><span class="emoji">🛠️</span><h3>صيانات وخدمات</h3><span class="badge">قريبًا</span></div>' +
+          '<div class="head"><span class="emoji">' + ic('tool') + '</span><h3>صيانات وخدمات</h3><span class="badge">قريبًا</span></div>' +
           '<p>القسم ده لسه بيتجهز. هيتضاف فيه ورش وصنايعية القرية وأرقامهم.</p>' +
           '<div class="tags"><span>كهربا</span><span>سباكة</span><span>نجارة</span><span>صيانة أجهزة</span><span>تكييف</span></div>' +
         '</div>' +
@@ -190,11 +212,11 @@
     app.innerHTML = '' +
       '<header class="topbar">' +
         '<a class="back" href="#/" aria-label="رجوع">←</a>' +
-        '<div><h1>' + esc(r.name) + '</h1><div class="sub">' + esc(r.kind) + '</div></div>' +
+        '<div><h1>' + esc(D.siteName) + '</h1><div class="sub">' + esc(r.name) + '</div></div>' +
       '</header>' +
 
       '<div class="rhero">' +
-        '<div class="rthumb">' + esc(r.emoji) + '</div>' +
+        '<div class="rthumb">' + mark(r) + '</div>' +
         '<div>' +
           '<h2>' + esc(r.name) + '</h2>' +
           '<p class="kind">' + esc(r.kind) + '</p>' +
@@ -203,10 +225,10 @@
       '</div>' +
 
       '<div class="wrap">' +
-        '<div class="notice"><span class="i">⚠️</span><span>' + esc(D.priceBanner) + '</span></div>' +
+        '<div class="notice"><span class="i">' + ic('warn') + '</span><span>' + esc(D.priceBanner) + '</span></div>' +
         '<div class="meta-row">' +
-          (r.hours ? '<span>🕐 ' + esc(r.hours) + '</span>' : '') +
-          '<span>🛵 ' + esc(D.deliveryNote) + '</span>' +
+          (r.hours ? '<span>' + ic('clock') + ' ' + esc(r.hours) + '</span>' : '') +
+          '<span>' + esc(D.deliveryNote) + '</span>' +
         '</div>' +
         sections +
         '<div class="footer">الأسعار بتتحدّث من صاحب المطعم.<br>' + esc(D.siteName) + '</div>' +
@@ -287,9 +309,9 @@
     var html = '' +
       '<div class="pay-title">طريقة الدفع</div>' +
       '<div class="pay-opts">' +
-        '<button type="button" class="pay-opt is-on" data-act="pay" data-pay="cash">💵 ' + esc(P.cashLabel || "كاش عند الاستلام") + '<small>الافتراضي</small></button>' +
+        '<button type="button" class="pay-opt is-on" data-act="pay" data-pay="cash">' + ic('cash') + ' ' + esc(P.cashLabel || "كاش عند الاستلام") + '<small>الافتراضي</small></button>' +
         (vc.enabled
-          ? '<button type="button" class="pay-opt" data-act="pay" data-pay="vodafone">📱 ' + esc(vc.label) + '<small>تحويل على المحفظة</small></button>'
+          ? '<button type="button" class="pay-opt" data-act="pay" data-pay="vodafone">' + ic('phone') + ' ' + esc(vc.label) + '<small>تحويل على المحفظة</small></button>'
           : '') +
       '</div>';
 
@@ -300,7 +322,7 @@
             '<button type="button" class="mini" data-act="copy-vc">نسخ</button></div>' +
           '<p class="vc-hint">حوّل <b>' + money(total) + '</b> من فودافون كاش على الرقم ده' +
             (vc.holder ? ' (باسم ' + esc(vc.holder) + ')' : '') + '، وبعدها ارفع صورة التحويل.</p>' +
-          '<label class="upload" id="shot-label" for="i-shot">📷 ارفع صورة التحويل (مطلوب)</label>' +
+          '<label class="upload" id="shot-label" for="i-shot">' + ic('camera') + ' ارفع صورة التحويل (مطلوب)</label>' +
           '<input id="i-shot" type="file" accept="image/*" hidden>' +
           '<div class="shot-prev" id="shot-prev" hidden></div>' +
           '<div class="field" style="margin-top:10px"><label for="i-ref">رقم عملية التحويل (اختياري)</label>' +
@@ -361,7 +383,7 @@
     if (state.shotURL) { try { URL.revokeObjectURL(state.shotURL); } catch (e) {} }
     state.shotURL = URL.createObjectURL(f);
     var lab = document.getElementById("shot-label");
-    if (lab) { lab.classList.add("ok"); lab.textContent = "✅ صورة التحويل اتحددت — اضغط لتغييرها"; }
+    if (lab) { lab.classList.add("ok"); lab.innerHTML = ic('check') + ' صورة التحويل اتحددت — اضغط لتغييرها'; }
     var prev = document.getElementById("shot-prev");
     if (prev) { prev.hidden = false; prev.innerHTML = '<img alt="صورة التحويل" src="' + state.shotURL + '">'; }
     updateSendBtn();
@@ -401,7 +423,7 @@
     var isVoda = pay === "vodafone";
 
     var html = '' +
-      '<div class="done"><div class="big">✓</div>' +
+      '<div class="done"><div class="big">' + ic('check') + '</div>' +
         '<h3>' + (sentTo === "restaurant" ? "الطلب جاهز في واتساب" : "الطلب راح على واتساب") + '</h3>' +
         '<p>' + (sentTo === "restaurant"
             ? "ابعت الرسالة للمطعم عشان يبدأ يجهّز الطلب."
@@ -409,7 +431,7 @@
       '</div>';
 
     if (isVoda) {
-      html += '<div class="warn"><span>📱</span><span>الطلب مش بيتأكد غير لما صورة التحويل توصل. ابعت الصورة في نفس محادثة واتساب.</span></div>';
+      html += '<div class="warn"><span>' + ic('phone') + '</span><span>الطلب مش بيتأكد غير لما صورة التحويل توصل. ابعت الصورة في نفس محادثة واتساب.</span></div>';
       if (state.shotURL) html += '<div class="shot-prev"><img alt="صورة التحويل" src="' + state.shotURL + '"></div>';
     }
 
