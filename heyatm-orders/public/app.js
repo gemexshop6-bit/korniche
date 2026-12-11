@@ -6,7 +6,7 @@
 
   var D = window.VILLAGE_DATA;
   var P = D.payment || {};
-  var CART_KEY = "village_cart_v2";
+  var CART_KEY = "village_cart_v3";
 
   var app = document.getElementById("app");
   var overlay = document.getElementById("sheet-overlay");
@@ -253,7 +253,7 @@
   function renderRestaurant(r) {
     var sections = r.sections.map(function (sec, si) {
       var items = sec.items.map(function (it, ii) {
-        var iid = "s" + si + "i" + ii;
+        var iid = it.id != null ? String(it.id) : ("s" + si + "i" + ii);
         var thumb = it.img || sec.img;
         return '' +
           '<div class="item">' +
