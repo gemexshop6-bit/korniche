@@ -78,6 +78,21 @@
     return out;
   }
 
+  function pruneCart() {
+    var changed = false;
+    Object.keys(cart).forEach(function (rid) {
+      var r = restaurant(rid);
+      if (!r) { delete cart[rid]; changed = true; return; }
+      var valid = {};
+      itemIndex(r).forEach(function (it) { if (it.price > 0) valid[it.id] = true; });
+      Object.keys(cart[rid]).forEach(function (iid) {
+        if (!valid[iid]) { delete cart[rid][iid]; changed = true; }
+      });
+      if (!Object.keys(cart[rid]).length) { delete cart[rid]; changed = true; }
+    });
+    if (changed) saveCart();
+  }
+
   function qtyOf(rid, iid) { var c = cart[rid]; return (c && c[iid]) || 0; }
 
   function setQty(rid, iid, q) {
@@ -193,21 +208,15 @@
 
       '<section class="hero">' +
         '<div class="hero-glow"></div>' +
-        '<p class="kicker">أهل ' + esc(D.village) + '</p>' +
-        '<h2>الأكل اللي بتشتهيه<br>يوصلك لحد البيت</h2>' +
-        '<p class="hero-sub">اطلب من مطاعم ' + esc(D.village) + '، والمطعم يجهّز ويوصّل بنفسه على موتوسيكله.</p>' +
-        '<div class="hero-chips">' +
-          '<span>' + D.restaurants.length + ' مطاعم</span>' +
-          '<span>توصيل داخل ' + esc(D.village) + '</span>' +
-          '<span>' + payLine + '</span>' +
-        '</div>' +
+        '<h2>الأكل اللي بتشتهيه يوصلك لحد البيت</h2>' +
+        '<p class="hero-sub">' + D.restaurants.length + ' مطاعم في ' + esc(D.village) + ' — توصيل على موتوسيكل المطعم، ' + payLine + '.</p>' +
       '</section>' +
-
-      band +
 
       '<div class="wrap">' +
         '<div class="section-title"><span class="bar"></span>المطاعم<span class="count">' + D.restaurants.length + '</span></div>' +
         '<div class="cards">' + cards + '</div>' +
+
+        band +
 
         '<div class="section-title"><span class="bar"></span>الصيانات</div>' +
         '<div class="panel dashed">' +
@@ -743,7 +752,11 @@
 
     if (state.pay === "vodafone" && !state.shot) { updateSendBtn(); return; }
     var lines = cartLines(r);
-    if (!lines.length) { closeSheet(); return; }
+    if (!lines.length) {
+      sheetBody.innerHTML = '<div class="done"><h3>السلة فاضية</h3><p>اختار الأصناف من المنيو تاني.</p></div>' +
+        '<button class="btn btn-primary" type="button" data-act="close-sheet">رجّع للمنيو</button>';
+      return;
+    }
 
     var form = { name: name, phone: phone, address: addr, note: note, pay: state.pay, ref: ref };
     saveCust({ name: name, phone: phone, address: addr });
@@ -850,5 +863,6 @@
     window.scrollTo(0, 0);
   });
 
+  pruneCart();
   render();
 })();
