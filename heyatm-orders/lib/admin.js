@@ -19,6 +19,7 @@ function nav(current) {
     ['/admin/orders', 'الطلبات'],
     ['/admin/applications', 'طلبات الانضمام'],
     ['/admin/restaurants', 'المطاعم'],
+    ['/admin/discounts', 'الخصومات'],
     ['/admin/drivers', 'الدليفري'],
     ['/admin/settings', 'الإعدادات']
   ];
@@ -366,6 +367,102 @@ router.post('/drivers/:id/toggle', async (req, res) => {
   res.redirect('/admin/drivers');
 });
 
+/* ---------------- discounts ---------------- */
+router.get('/discounts', async (req, res) => {
+  const s = {};
+  for (const r of (await q('select key, value from settings')).rows) s[r.key] = r.value;
+  const master = s.discountsEnabled === '1';
+  const rows = (await q(
+    `select d.*, r.name as restaurant_name, mi.name as item_name
+       from discounts d
+       left join restaurants r on r.id = d.restaurant_id
+       left join menu_items mi on mi.id = d.item_id
+      order by d.created_at desc`)).rows;
+  const rests = (await q('select id, name from restaurants order by sort, name')).rows;
+  const items = (await q(
+    `select mi.id, mi.name, mi.price, r.name as restaurant_name
+       from menu_items mi join menu_sections ms on ms.id = mi.section_id
+       join restaurants r on r.id = ms.restaurant_id
+      order by r.sort, ms.sort, mi.sort`)).rows;
+
+  const list = rows.map(d => `<div class="card">
+    <div class="row"><div>
+      <h3>${d.scope === 'restaurant' ? 'المطعم كله: ' + U.esc(d.restaurant_name || '') : U.esc(d.item_name || '')}</h3>
+      <div class="tiny">${d.scope === 'restaurant' ? 'خصم على المطعم كله' : 'خصم على صنف — ' + U.esc(d.restaurant_name || '')}</div>
+    </div><span class="pill ${d.is_active ? 'ok' : ''}">${d.is_active ? 'شغال' : 'متوقف'}</span></div>
+    <div class="muted">${d.kind === 'percent' ? Number(d.value) + '%' : U.money(d.value)}</div>
+    <div class="row" style="margin-top:8px;gap:8px">
+      <form method="post" action="/admin/discounts/${d.id}/toggle"><button class="btn ghost sm" type="submit">${d.is_active ? 'وقفه' : 'شغّله'}</button></form>
+      <form method="post" action="/admin/discounts/${d.id}/delete"><button class="btn ghost sm" type="submit">امسحه</button></form>
+    </div>
+  </div>`).join('');
+
+  const body = `<div class="card">
+    <h2>الخصومات</h2>
+    <form method="post" action="/admin/settings">
+      <label>المفتاح الرئيسي</label>
+      <select name="discountsEnabled">
+        <option value="0" ${master ? '' : 'selected'}>مقفول — مفيش خصم بيظهر للعملاء</option>
+        <option value="1" ${master ? 'selected' : ''}>شغال — الخصومات الشغالة بتظهر</option>
+      </select>
+      <button class="btn wide" type="submit">حفظ المفتاح</button>
+    </form>
+    <div class="tiny">الخصم مش بيظهر غير لما المفتاح ده يبقى شغال والخصم نفسه شغال.</div>
+  </div>
+  <div class="card">
+    <h3>خصم جديد</h3>
+    <form method="post" action="/admin/discounts">
+      <label>النوع</label>
+      <select name="scope">
+        <option value="item">صنف واحد</option>
+        <option value="restaurant">مطعم كله</option>
+      </select>
+      <label>الصنف</label>
+      <select name="item_id">
+        ${items.map(i => `<option value="${i.id}">${U.esc(i.restaurant_name)} — ${U.esc(i.name)} (${U.money(i.price)})</option>`).join('')}
+      </select>
+      <label>أو المطعم (لو اخترت مطعم كله)</label>
+      <select name="restaurant_id">
+        <option value="">—</option>
+        ${rests.map(r => `<option value="${U.esc(r.id)}">${U.esc(r.name)}</option>`).join('')}
+      </select>
+      <div class="grid2">
+        <div><label>نسبة ولا مبلغ</label>
+          <select name="kind"><option value="percent">نسبة %</option><option value="amount">مبلغ ج.م</option></select></div>
+        <div><label>القيمة</label><input name="value" inputmode="decimal" placeholder="10"></div>
+      </div>
+      <button class="btn wide" type="submit">أضف الخصم (بيتضاف متوقف)</button>
+    </form>
+  </div>
+  <h2>الخصومات (${rows.length})</h2>
+  ${list || '<div class="card empty">مفيش خصومات</div>'}`;
+
+  shell(req, res, { title: 'الخصومات', navCurrent: '/admin/discounts', body });
+});
+
+router.post('/discounts', async (req, res) => {
+  const b = req.body || {};
+  const scope = b.scope === 'restaurant' ? 'restaurant' : 'item';
+  const kind = b.kind === 'amount' ? 'amount' : 'percent';
+  const value = Number(b.value) || 0;
+  if (value > 0) {
+    await q(`insert into discounts(scope, restaurant_id, item_id, kind, value, is_active)
+             values($1,$2,$3,$4,$5,false)`,
+      [scope, scope === 'restaurant' ? (b.restaurant_id || null) : null, scope === 'item' ? Number(b.item_id) || null : null, kind, value]);
+  }
+  res.redirect('/admin/discounts');
+});
+
+router.post('/discounts/:id/toggle', async (req, res) => {
+  await q('update discounts set is_active = not is_active where id = $1', [Number(req.params.id)]);
+  res.redirect('/admin/discounts');
+});
+
+router.post('/discounts/:id/delete', async (req, res) => {
+  await q('delete from discounts where id = $1', [Number(req.params.id)]);
+  res.redirect('/admin/discounts');
+});
+
 /* ---------------- settings + stats ---------------- */
 router.get('/settings', async (req, res) => {
   const s = {};
@@ -421,7 +518,7 @@ router.get('/settings', async (req, res) => {
 
 router.post('/settings', async (req, res) => {
   const b = req.body || {};
-  const keys = ['siteName', 'village', 'commission', 'minOrder', 'ownerWhatsApp', 'vodaNumber', 'vodaHolder', 'vodaEnabled', 'deliveryMode', 'priceBanner', 'deliveryNote', 'photoNote'];
+  const keys = ['siteName', 'village', 'commission', 'minOrder', 'ownerWhatsApp', 'vodaNumber', 'vodaHolder', 'vodaEnabled', 'deliveryMode', 'discountsEnabled', 'priceBanner', 'deliveryNote', 'photoNote'];
   for (const k of keys) {
     if (b[k] !== undefined) {
       await q('insert into settings(key,value) values($1,$2) on conflict (key) do update set value = excluded.value', [k, String(b[k]).slice(0, 400)]);

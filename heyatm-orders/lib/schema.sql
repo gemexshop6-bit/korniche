@@ -96,3 +96,14 @@ create table if not exists applications (
   decided_at timestamptz
 );
 create index if not exists applications_status_idx on applications(kind, status, created_at desc);
+
+create table if not exists discounts (
+  id serial primary key,
+  scope text not null,
+  restaurant_id text references restaurants(id) on delete cascade,
+  item_id integer references menu_items(id) on delete cascade,
+  kind text not null default 'percent',
+  value numeric(10,2) not null default 0,
+  is_active boolean not null default false,
+  created_at timestamptz not null default now()
+);

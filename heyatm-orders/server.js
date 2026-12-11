@@ -5,6 +5,7 @@ const { ensureSeed } = require('./lib/seed');
 const U = require('./lib/util');
 const staff = require('./lib/staff');
 const admin = require('./lib/admin');
+const pricing = require('./lib/pricing');
 
 const app = express();
 app.set('trust proxy', 1);
@@ -23,15 +24,19 @@ async function sitePayload() {
   const rest = (await q('select * from restaurants order by sort, name')).rows;
   const secs = (await q('select id, restaurant_id, title from menu_sections order by sort, id')).rows;
   const items = (await q('select id, section_id, name, description, price, img from menu_items where is_available = true order by sort, id')).rows;
+  const disc = await pricing.activeDiscounts(s.discountsEnabled === '1');
+  const restOfSection = new Map(secs.map(x => [x.id, x.restaurant_id]));
 
   const itemsBySection = new Map();
   for (const it of items) {
     if (!itemsBySection.has(it.section_id)) itemsBySection.set(it.section_id, []);
+    const p = pricing.priceFor(it.id, restOfSection.get(it.section_id), it.price, disc);
     itemsBySection.get(it.section_id).push({
       id: String(it.id),
       name: it.name,
       desc: it.description || '',
-      price: Number(it.price),
+      price: p.price,
+      oldPrice: p.oldPrice,
       img: it.img || ''
     });
   }
@@ -143,6 +148,7 @@ app.post('/api/orders', async (req, res) => {
         where mi.id = any($1::int[]) and ms.restaurant_id = $2 and mi.is_available = true`,
       [wanted.map(w => Number(w.id)).filter(Number.isFinite), rid]
     )).rows;
+    const disc = await pricing.activeDiscounts(s.discountsEnabled === '1');
 
     const lines = [];
     let subtotal = 0;
@@ -150,7 +156,7 @@ app.post('/api/orders', async (req, res) => {
       const row = rows.find(r => String(r.id) === String(w.id));
       const qty = Math.max(0, Math.min(50, Number(w.qty) || 0));
       if (!row || !qty) continue;
-      const price = Number(row.price);
+      const price = pricing.priceFor(row.id, rid, row.price, disc).price;
       subtotal += price * qty;
       lines.push({ name: row.name, price, qty });
     }
