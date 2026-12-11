@@ -1,5 +1,5 @@
 /* ============================================================
-   طلبات القرية — منطق الموقع
+   طلبات الهياتم — منطق الموقع
    ============================================================ */
 (function () {
   "use strict";
@@ -14,7 +14,7 @@
   var sheetTitle = document.getElementById("sheet-title");
   var cartbar = document.getElementById("cartbar");
 
-  var state = { rid: null, sheet: null, pay: "cash", shot: null, shotURL: null, msg: "", sentTo: "" };
+  var state = { rid: null, sheet: null, pay: "cash", shot: null, shotURL: null, msg: "", sentTo: "", joinKind: null, pick: { ride: "", licence: "" }, menuShot: null, menuShotURL: null };
 
   /* ---------------- cart ---------------- */
   var cart = (function () {
@@ -44,7 +44,8 @@
     camera: '<path d="M4 8.5h3l1.8-2h6.4l1.8 2h3v10H4z"/><circle cx="12" cy="13" r="3"/>',
     check: '<path d="M4.5 12.5l4.8 4.8L19.5 7"/>',
     warn: '<path d="M12 4.2l8.6 15.2H3.4z"/><path d="M12 10v4"/><path d="M12 16.6h.01"/>',
-    tool: '<path d="M14.2 6.2a4 4 0 015.6 5.6l-8.4 8.4-5.6-5.6 8.4-8.4z"/><path d="M6.5 17.5l-.9.9"/>'
+    tool: '<path d="M14.2 6.2a4 4 0 015.6 5.6l-8.4 8.4-5.6-5.6 8.4-8.4z"/><path d="M6.5 17.5l-.9.9"/>',
+    store: '<path d="M4 9.5h16V20H4z"/><path d="M3.2 9.5l1.5-5h14.6l1.5 5"/><path d="M9.6 20v-5.2h4.8V20"/>'
   };
 
   function ic(name) {
@@ -127,19 +128,53 @@
   }
 
   /* ---------------- home ---------------- */
+  function tempChip(label) {
+    return '<span class="temp-chip">' + esc(label || D.tempPhotoLabel || "صورة مؤقتة") + '</span>';
+  }
+
   function renderHome() {
     var cards = D.restaurants.map(function (r) {
+      var cover = r.cover
+        ? '<div class="cover"><img src="' + esc(r.cover) + '" alt="" loading="lazy">' + tempChip() + '</div>'
+        : '<div class="cover ph">' + mark(r) + '</div>';
       return '' +
-        '<a class="rcard" href="#/r/' + esc(r.id) + '">' +
-          '<div class="thumb">' + mark(r) + '</div>' +
+        '<a class="rcard" href="#/r/' + esc(r.id) + '">' + cover +
           '<div class="body">' +
-            '<h3>' + esc(r.name) + '</h3>' +
-            '<p class="kind">' + esc(r.kind) + '</p>' +
-            '<p class="tag">' + esc(r.tagline) + '</p>' +
+            '<div class="txt">' +
+              '<h3>' + esc(r.name) + '</h3>' +
+              '<p class="kind">' + esc(r.kind) + '</p>' +
+              '<p class="tag">' + esc(r.tagline) + '</p>' +
+            '</div>' +
+            '<span class="go">' + ic('chev') + '</span>' +
           '</div>' +
-          '<span class="go">' + ic('chev') + '</span>' +
         '</a>';
     }).join("");
+
+    var band = (D.photoBand && D.photoBand.length)
+      ? '<div class="wrap"><div class="band">' +
+          D.photoBand.map(function (src) { return '<img src="' + esc(src) + '" alt="" loading="lazy">'; }).join("") +
+          tempChip(D.tempPhotoLabelPlural || D.tempPhotoLabel) +
+        '</div>' +
+        (D.photoNote ? '<p class="band-note">' + esc(D.photoNote) + '</p>' : '') +
+        '</div>'
+      : "";
+
+    var J = D.join || {};
+    var joinHtml = J.title ? '' +
+      '<div class="section-title"><span class="bar"></span>' + esc(J.title) + '</div>' +
+      '<p class="join-intro">' + esc(J.intro) + '</p>' +
+      '<div class="join">' +
+        '<button class="join-card" type="button" data-act="join" data-kind="restaurant">' +
+          '<span class="ji">' + ic('store') + '</span>' +
+          '<span class="jt"><b>' + esc(J.restaurantCta) + '</b><i>' + esc(J.restaurantNote) + '</i></span>' +
+          '<span class="go">' + ic('chev') + '</span>' +
+        '</button>' +
+        '<button class="join-card" type="button" data-act="join" data-kind="driver">' +
+          '<span class="ji">' + ic('bike') + '</span>' +
+          '<span class="jt"><b>' + esc(J.driverCta) + '</b><i>' + esc(J.driverNote) + '</i></span>' +
+          '<span class="go">' + ic('chev') + '</span>' +
+        '</button>' +
+      '</div>' : "";
 
     var payLine = esc(P.cashLabel || "كاش عند الاستلام");
     if (P.vodafone && P.vodafone.enabled) payLine += " أو " + esc(P.vodafone.label);
@@ -165,6 +200,8 @@
         '</div>' +
       '</section>' +
 
+      band +
+
       '<div class="wrap">' +
         '<div class="section-title"><span class="bar"></span>المطاعم<span class="count">' + D.restaurants.length + '</span></div>' +
         '<div class="cards">' + cards + '</div>' +
@@ -175,6 +212,8 @@
           '<p>القسم ده لسه بيتجهز. هيتضاف فيه ورش وصنايعية ' + esc(D.village) + ' وأرقامهم.</p>' +
           '<div class="tags"><span>كهربا</span><span>سباكة</span><span>نجارة</span><span>صيانة أجهزة</span><span>تكييف</span></div>' +
         '</div>' +
+
+        joinHtml +
 
         '<div class="section-title"><span class="bar"></span>إزاي بيشتغل؟</div>' +
         '<div class="panel">' +
@@ -209,8 +248,10 @@
     var sections = r.sections.map(function (sec, si) {
       var items = sec.items.map(function (it, ii) {
         var iid = "s" + si + "i" + ii;
+        var thumb = it.img || sec.img;
         return '' +
           '<div class="item">' +
+            (thumb ? '<img class="thumb" src="' + esc(thumb) + '" alt="" loading="lazy">' : '') +
             '<div class="info">' +
               '<p class="nm">' + esc(it.name) + '</p>' +
               (it.desc ? '<p class="ds">' + esc(it.desc) + '</p>' : '') +
@@ -229,6 +270,9 @@
       '</header>' +
 
       '<section class="rhero">' +
+        (r.cover
+          ? '<div class="rcover"><img src="' + esc(r.cover) + '" alt="" loading="lazy">' + tempChip() + '</div>'
+          : '') +
         '<div class="rhero-in">' +
           '<div class="rtile">' + mark(r) + '</div>' +
           '<div class="rhero-txt">' +
@@ -245,6 +289,9 @@
 
       '<div class="wrap">' +
         '<div class="notice"><span class="i">' + ic('warn') + '</span><span>' + esc(D.priceBanner) + '</span></div>' +
+        (D.photoNote
+          ? '<div class="notice soft"><span class="i">' + ic('camera') + '</span><span>' + esc(D.photoNote) + '</span></div>'
+          : '') +
         sections +
         '<div class="footer">الأسعار بتتحدّث من صاحب المطعم.<br>طلبات ' + esc(D.village) + '</div>' +
       '</div>';
@@ -404,13 +451,183 @@
     updateSendBtn();
   }
 
+  /* ---------------- انضم لينا ---------------- */
+  function val(id) { var el = document.getElementById(id); return el ? String(el.value || "").trim() : ""; }
+
+  function chipGroup(group, opts) {
+    return '<div class="chips">' + opts.map(function (o) {
+      return '<button type="button" class="chip" data-act="pick" data-group="' + group +
+        '" data-v="' + esc(o) + '">' + esc(o) + '</button>';
+    }).join("") + '</div>';
+  }
+
+  function openJoin(kind) {
+    var J = D.join || {};
+    var isRest = kind === "restaurant";
+    state.joinKind = kind;
+    state.pick = { ride: "", licence: "" };
+    state.menuShot = null;
+    if (state.menuShotURL) { try { URL.revokeObjectURL(state.menuShotURL); } catch (e) {} }
+    state.menuShotURL = null;
+
+    openSheet("join", isRest ? (J.restaurantCta || "سجّل مطعمك") : (J.driverCta || "سجّل كدليفري"));
+
+    var head = isRest
+      ? '<p class="hint start">اكتب بيانات المطعم، وهنكلمك على الواتساب.</p>'
+      : '<div class="notice soft"><span class="i">' + ic('warn') + '</span><span>' + esc(J.driverWaitNote || "") + '</span></div>' +
+        '<p class="hint start">سجّل بياناتك، وهنكلمك أول ما نبدأ.</p>';
+
+    var fields = isRest
+      ? '<div class="field" id="f-rname"><label for="i-rname">اسم المطعم</label>' +
+          '<input id="i-rname" type="text" placeholder="اسم المطعم"><div class="err">اكتب اسم المطعم</div></div>' +
+        '<div class="field" id="f-owner"><label for="i-owner">اسم صاحب المطعم</label>' +
+          '<input id="i-owner" type="text" autocomplete="name" placeholder="اسمك"><div class="err">اكتب اسم صاحب المطعم</div></div>' +
+        '<div class="field" id="f-rphone"><label for="i-rphone">رقم الواتساب</label>' +
+          '<input id="i-rphone" type="tel" inputmode="tel" placeholder="01xxxxxxxxx"><div class="err">اكتب رقم واتساب صح (11 رقم يبدأ بـ 01)</div></div>' +
+        '<div class="field" id="f-rarea"><label for="i-rarea">المنطقة في ' + esc(D.village) + '</label>' +
+          '<input id="i-rarea" type="text" placeholder="الشارع أو المنطقة"><div class="err">اكتب المنطقة</div></div>' +
+        '<div class="field" id="f-rfood"><label for="i-rfood">نوع الأكل</label>' +
+          '<input id="i-rfood" type="text" placeholder="مشويات، فراخ، فطار..."><div class="err">اكتب نوع الأكل</div></div>' +
+        '<div class="field" id="f-rhours"><label for="i-rhours">مواعيد العمل</label>' +
+          '<input id="i-rhours" type="text" placeholder="من 12 الظهر لـ 2 بعد نص الليل"><div class="err">اكتب مواعيد العمل</div></div>' +
+        '<div class="field" id="f-jphoto"><label>صورة المنيو بالأسعار</label>' +
+          '<label class="upload" id="jphoto-label" for="i-jphoto">' + ic('camera') + ' ارفع صورة المنيو (مطلوب)</label>' +
+          '<input id="i-jphoto" type="file" accept="image/*" hidden>' +
+          '<div class="shot-prev" id="jphoto-prev" hidden></div>' +
+          '<div class="err">ارفع صورة المنيو</div></div>'
+      : '<div class="field-row">' +
+          '<div class="field" id="f-dname"><label for="i-dname">الاسم</label>' +
+            '<input id="i-dname" type="text" autocomplete="name" placeholder="اسمك"><div class="err">اكتب اسمك</div></div>' +
+          '<div class="field field-age" id="f-dage"><label for="i-dage">السن</label>' +
+            '<input id="i-dage" type="number" inputmode="numeric" min="16" max="70" placeholder="00"><div class="err">السن</div></div>' +
+        '</div>' +
+        '<div class="field" id="f-dphone"><label for="i-dphone">رقم الواتساب</label>' +
+          '<input id="i-dphone" type="tel" inputmode="tel" placeholder="01xxxxxxxxx"><div class="err">اكتب رقم واتساب صح (11 رقم يبدأ بـ 01)</div></div>' +
+        '<div class="field" id="f-dride"><label>بتركب إيه؟</label>' +
+          chipGroup("ride", J.transports || ["موتوسيكل", "توك توك", "عربية"]) +
+          '<div class="err">اختار حاجة</div></div>' +
+        '<div class="field" id="f-dlic"><label>معاك رخصة؟</label>' +
+          chipGroup("licence", J.licence || ["أيوه", "لأ"]) +
+          '<div class="err">اختار حاجة</div></div>' +
+        '<div class="field" id="f-darea"><label for="i-darea">المنطقة في ' + esc(D.village) + '</label>' +
+          '<input id="i-darea" type="text" placeholder="الشارع أو المنطقة"><div class="err">اكتب المنطقة</div></div>' +
+        '<div class="field" id="f-dtime"><label for="i-dtime">بتفضى إمتى؟</label>' +
+          '<input id="i-dtime" type="text" placeholder="من 5 العصر لـ 12 بالليل"><div class="err">اكتب وقتك</div></div>';
+
+    sheetBody.innerHTML = head + fields +
+      '<button class="btn btn-primary" id="btn-join" type="button" data-act="join-submit">إرسال الطلب على واتساب</button>' +
+      '<p class="hint">' + (isRest
+        ? "صورة المنيو بتتبعت من محادثة واتساب بعد ما تفتحها."
+        : "الطلب بيوصل لصاحب الموقع على واتساب.") + '</p>';
+    updateJoinBtn();
+  }
+
+  function onMenuPicked(input) {
+    var f = input && input.files && input.files[0];
+    if (!f) return;
+    state.menuShot = f;
+    if (state.menuShotURL) { try { URL.revokeObjectURL(state.menuShotURL); } catch (e) {} }
+    state.menuShotURL = URL.createObjectURL(f);
+    var lab = document.getElementById("jphoto-label");
+    if (lab) { lab.classList.add("ok"); lab.innerHTML = ic('check') + ' صورة المنيو اتحددت — اضغط لتغييرها'; }
+    var prev = document.getElementById("jphoto-prev");
+    if (prev) { prev.hidden = false; prev.innerHTML = '<img alt="صورة المنيو" src="' + state.menuShotURL + '">'; }
+    var fp = document.getElementById("f-jphoto"); if (fp) fp.classList.remove("bad");
+    updateJoinBtn();
+  }
+
+  function updateJoinBtn() {
+    var b = document.getElementById("btn-join");
+    if (!b) return;
+    var need = state.joinKind === "restaurant" && !state.menuShot;
+    b.disabled = need;
+    b.textContent = need ? "ارفع صورة المنيو الأول" : "إرسال الطلب على واتساب";
+  }
+
+  function submitJoin() {
+    var isRest = state.joinKind === "restaurant";
+    var bad = false;
+    function mark(fieldId, ok) {
+      var el = document.getElementById(fieldId);
+      if (!el) return;
+      el.classList.toggle("bad", !ok);
+      if (!ok && !bad) { bad = true; var i = el.querySelector("input,textarea"); if (i) i.focus(); }
+    }
+    var out = [];
+
+    if (isRest) {
+      var rname = val("i-rname"), owner = val("i-owner"), phone = val("i-rphone"),
+        area = val("i-rarea"), food = val("i-rfood"), hours = val("i-rhours");
+      mark("f-rname", rname.length >= 2);
+      mark("f-owner", owner.length >= 2);
+      mark("f-rphone", validPhone(phone));
+      mark("f-rarea", area.length >= 2);
+      mark("f-rfood", food.length >= 2);
+      mark("f-rhours", hours.length >= 2);
+      mark("f-jphoto", !!state.menuShot);
+      if (bad) return;
+      out.push("طلب انضمام مطعم — " + D.siteName);
+      out.push("--------------------");
+      out.push("اسم المطعم: " + rname);
+      out.push("اسم صاحب المطعم: " + owner);
+      out.push("واتساب: " + phone);
+      out.push("المنطقة في " + D.village + ": " + area);
+      out.push("نوع الأكل: " + food);
+      out.push("مواعيد العمل: " + hours);
+      out.push("صورة المنيو: هتتبعت في نفس المحادثة كصورة");
+    } else {
+      var dname = val("i-dname"), dage = parseInt(val("i-dage"), 10), dphone = val("i-dphone"),
+        darea = val("i-darea"), dtime = val("i-dtime");
+      mark("f-dname", dname.length >= 2);
+      mark("f-dage", !!dage && dage >= 16 && dage <= 70);
+      mark("f-dphone", validPhone(dphone));
+      mark("f-dride", !!state.pick.ride);
+      mark("f-dlic", !!state.pick.licence);
+      mark("f-darea", darea.length >= 2);
+      mark("f-dtime", dtime.length >= 2);
+      if (bad) return;
+      out.push("طلب انضمام دليفري — " + D.siteName);
+      out.push("--------------------");
+      out.push("الاسم: " + dname);
+      out.push("السن: " + dage + " سنة");
+      out.push("واتساب: " + dphone);
+      out.push("بيركب: " + state.pick.ride);
+      out.push("معاه رخصة: " + state.pick.licence);
+      out.push("المنطقة في " + D.village + ": " + darea);
+      out.push("فاضي إمتى: " + dtime);
+      out.push("--------------------");
+      out.push("(قائمة انتظار — التوصيل دلوقتي من المطاعم)");
+    }
+
+    state.msg = out.join("\n");
+    var url = waLink(D.ownerWhatsApp, state.msg);
+    try { window.open(url, "_blank", "noopener"); } catch (e) { location.href = url; }
+
+    openSheet("join-done", isRest ? "طلب انضمام مطعم" : "طلب انضمام دليفري");
+    var html = '<div class="done"><div class="big">' + ic('check') + '</div>' +
+      '<h3>الطلب جاهز في واتساب</h3>' +
+      '<p>' + (isRest
+        ? "ابعت الرسالة، وبعدها ابعت صورة المنيو في نفس المحادثة."
+        : "ابعت الرسالة عشان الطلب يوصل.") + '</p></div>';
+
+    if (isRest && state.menuShotURL) {
+      html += '<div class="warn"><span>' + ic('camera') + '</span><span>الصورة مش بتتبعت لوحدها — افتح واتساب وابعت الصورة اللي تحت في نفس المحادثة.</span></div>' +
+        '<div class="shot-prev"><img alt="صورة المنيو" src="' + state.menuShotURL + '"></div>';
+    }
+    html += '<div class="summary">' + esc(state.msg) + '</div>' +
+      '<a class="btn btn-primary" href="' + url + '" target="_blank" rel="noopener">افتح واتساب تاني</a>' +
+      '<button class="btn btn-ghost btn-sm" type="button" data-act="copy">انسخ الطلب</button>' +
+      '<button class="btn btn-ghost btn-sm" type="button" data-act="close-sheet">إغلاق</button>';
+    sheetBody.innerHTML = html;
+  }
+
   /* ---------------- message ---------------- */
   function buildMessage(r, form) {
     var ls = cartLines(r);
     var total = cartTotal(r);
     var vc = P.vodafone || {};
     var out = [];
-    out.push("طلب جديد من " + D.siteName + " 🛵");
+    out.push("طلب جديد من " + D.siteName);
     out.push("المطعم: " + r.name);
     out.push("----------------");
     ls.forEach(function (l) { out.push(l.qty + " × " + l.name + " — " + (l.qty * l.price) + " ج.م"); });
@@ -538,9 +755,20 @@
     if (act === "close-sheet") { closeSheet(); return; }
     if (act === "to-form" && r) { openSheet("form", "بيانات الطلب"); renderFormSheet(); return; }
     if (act === "pay") { setPay(t.getAttribute("data-pay")); return; }
-    if (act === "copy-vc") { copyText((P.vodafone || {}).number || ""); t.textContent = "اتنسخ ✓"; return; }
+    if (act === "join") { openJoin(t.getAttribute("data-kind")); return; }
+    if (act === "pick") {
+      var grp = t.getAttribute("data-group");
+      state.pick[grp] = t.getAttribute("data-v") || "";
+      var sibs = t.parentNode ? t.parentNode.children : [];
+      for (var ci = 0; ci < sibs.length; ci++) sibs[ci].classList.toggle("is-on", sibs[ci] === t);
+      var fg = document.getElementById(grp === "ride" ? "f-dride" : "f-dlic");
+      if (fg) fg.classList.remove("bad");
+      return;
+    }
+    if (act === "join-submit") { submitJoin(); return; }
+    if (act === "copy-vc") { copyText((P.vodafone || {}).number || ""); t.textContent = "اتنسخ"; return; }
     if (act === "submit") { submitOrder(); return; }
-    if (act === "copy") { copyText(state.msg || ""); t.textContent = "اتنسخ ✓"; return; }
+    if (act === "copy") { copyText(state.msg || ""); t.textContent = "اتنسخ"; return; }
     if (act === "new-order") {
       closeSheet();
       if (r) location.hash = "#/r/" + r.id;
@@ -551,6 +779,7 @@
 
   document.addEventListener("change", function (e) {
     if (e.target && e.target.id === "i-shot") onShotPicked(e.target);
+    if (e.target && e.target.id === "i-jphoto") onMenuPicked(e.target);
   });
 
   overlay.addEventListener("click", function (e) {
