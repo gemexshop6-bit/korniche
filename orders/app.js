@@ -1,11 +1,11 @@
 /* ============================================================
    طلبات القرية — منطق الموقع
-   (مش محتاج تعدّل هنا غير لو عايز تغيّر شكل الفلو)
    ============================================================ */
 (function () {
   "use strict";
 
   var D = window.VILLAGE_DATA;
+  var P = D.payment || {};
   var CART_KEY = "village_cart_v1";
 
   var app = document.getElementById("app");
@@ -14,7 +14,7 @@
   var sheetTitle = document.getElementById("sheet-title");
   var cartbar = document.getElementById("cartbar");
 
-  var state = { rid: null, sheet: null, msg: "", sentTo: "" };
+  var state = { rid: null, sheet: null, pay: "cash", shot: null, shotURL: null, msg: "", sentTo: "" };
 
   /* ---------------- cart ---------------- */
   var cart = (function () {
@@ -42,16 +42,13 @@
     var out = [];
     r.sections.forEach(function (sec, si) {
       sec.items.forEach(function (it, ii) {
-        out.push({ id: "s" + si + "i" + ii, name: it.name, desc: it.desc || "", price: Number(it.price), section: sec.title });
+        out.push({ id: "s" + si + "i" + ii, name: it.name, desc: it.desc || "", price: Number(it.price) });
       });
     });
     return out;
   }
 
-  function qtyOf(rid, iid) {
-    var c = cart[rid];
-    return (c && c[iid]) || 0;
-  }
+  function qtyOf(rid, iid) { var c = cart[rid]; return (c && c[iid]) || 0; }
 
   function setQty(rid, iid, q) {
     if (!cart[rid]) cart[rid] = {};
@@ -72,7 +69,7 @@
   function cartCount(r) { return cartLines(r).reduce(function (a, l) { return a + l.qty; }, 0); }
   function cartTotal(r) { return cartLines(r).reduce(function (a, l) { return a + l.qty * l.price; }, 0); }
 
-  /* ---------------- phone helpers ---------------- */
+  /* ---------------- phones ---------------- */
   function digits(s) { return String(s || "").replace(/\D/g, ""); }
 
   function waNumber(num) {
@@ -84,10 +81,7 @@
     return d;
   }
 
-  function waLink(num, text) {
-    return "https://wa.me/" + waNumber(num) + "?text=" + encodeURIComponent(text);
-  }
-
+  function waLink(num, text) { return "https://wa.me/" + waNumber(num) + "?text=" + encodeURIComponent(text); }
   function validPhone(p) { return /^01[0125]\d{8}$/.test(digits(p)); }
 
   /* ---------------- routing ---------------- */
@@ -112,15 +106,18 @@
     var cards = D.restaurants.map(function (r) {
       return '' +
         '<a class="rcard" href="#/r/' + esc(r.id) + '">' +
-          '<div class="thumb" style="background:linear-gradient(135deg,' + r.color + ',' + r.color2 + ')">' + esc(r.emoji) + '</div>' +
+          '<div class="thumb">' + esc(r.emoji) + '</div>' +
           '<div class="body">' +
             '<h3>' + esc(r.name) + '</h3>' +
             '<p class="kind">' + esc(r.kind) + '</p>' +
             '<p class="tag">' + esc(r.tagline) + '</p>' +
           '</div>' +
-          '<span class="go">اطلب</span>' +
+          '<span class="go">اطلب ‹</span>' +
         '</a>';
     }).join("");
+
+    var payLine = esc(P.cashLabel || "كاش عند الاستلام");
+    if (P.vodafone && P.vodafone.enabled) payLine += " أو " + esc(P.vodafone.label);
 
     app.innerHTML = '' +
       '<header class="topbar">' +
@@ -130,8 +127,8 @@
       '</header>' +
       '<div class="wrap">' +
         '<div class="hero">' +
-          '<h2>اطلب من مطاعم القرية<br>والأكل يوصلك لحد البيت</h2>' +
-          '<p>اختار المطعم، حدد طلبك، وابعته على واتساب. ' + esc(D.cashNote) + ' — ' + esc(D.deliveryNote) + '.</p>' +
+          '<h2>اطلب من مطاعم القرية<br>والأكل يوصلك لحد <em>البيت</em></h2>' +
+          '<p>اختار المطعم، حدد طلبك، وابعته على واتساب. ' + esc(D.deliveryNote) + '.</p>' +
         '</div>' +
 
         '<div class="section-title">المطاعم <span class="count">' + D.restaurants.length + '</span></div>' +
@@ -145,13 +142,17 @@
         '</div>' +
 
         '<div class="section-title">إزاي بيشتغل؟</div>' +
-        '<div class="soon" style="border-style:solid;border-color:var(--line)">' +
-          '<p style="line-height:2">1) تختار المطعم والأصناف.<br>2) تكتب اسمك ورقمك وعنوانك.<br>3) الطلب يروح للمطعم على واتساب، وهو يوصّلك على الموتوسيكل.<br>4) تدفع كاش عند الاستلام.</p>' +
+        '<div class="soon" style="border-style:solid">' +
+          '<ol class="steps">' +
+            '<li>تختار المطعم والأصناف وتحطها في السلة.</li>' +
+            '<li>تكتب اسمك ورقمك وعنوانك، وتختار طريقة الدفع: ' + payLine + '.</li>' +
+            '<li>الطلب يروح للمطعم على واتساب، وهو يوصّلك على الموتوسيكل.</li>' +
+            (P.vodafone && P.vodafone.enabled ? '<li>لو فودافون كاش: تحوّل المبلغ وتبعت صورة التحويل، والطلب يتأكد لما الصورة توصل.</li>' : '') +
+          '</ol>' +
         '</div>' +
 
         '<div class="footer">' +
-          'موقع شغل مؤقت — الاسم والأسعار لسه مش نهائية.' +
-          '<span class="dot">•</span>اتعمل لأهل ' + esc(D.village) + '.' +
+          'موقع شغل مؤقت — الاسم والأسعار لسه مش نهائية.<br>اتعمل لأهل ' + esc(D.village) + '.' +
         '</div>' +
       '</div>';
 
@@ -192,7 +193,7 @@
         '<div><h1>' + esc(r.name) + '</h1><div class="sub">' + esc(r.kind) + '</div></div>' +
       '</header>' +
 
-      '<div class="rhero" style="background:linear-gradient(135deg,' + r.color + ',' + r.color2 + ')">' +
+      '<div class="rhero">' +
         '<div class="rthumb">' + esc(r.emoji) + '</div>' +
         '<div>' +
           '<h2>' + esc(r.name) + '</h2>' +
@@ -206,16 +207,15 @@
         '<div class="meta-row">' +
           (r.hours ? '<span>🕐 ' + esc(r.hours) + '</span>' : '') +
           '<span>🛵 ' + esc(D.deliveryNote) + '</span>' +
-          '<span>💵 ' + esc(D.cashNote) + '</span>' +
         '</div>' +
         sections +
-        '<div class="footer">الأسعار بتتحدّث من صاحب المطعم.<span class="dot">•</span>' + esc(D.siteName) + '</div>' +
+        '<div class="footer">الأسعار بتتحدّث من صاحب المطعم.<br>' + esc(D.siteName) + '</div>' +
       '</div>';
 
     updateCartBar();
   }
 
-  /* ---------------- cart bar / controls ---------------- */
+  /* ---------------- cart bar ---------------- */
   function updateCartBar() {
     var r = restaurant(state.rid);
     var show = false;
@@ -261,7 +261,6 @@
     if (!r) return;
     var ls = cartLines(r);
     if (!ls.length) { closeSheet(); return; }
-    var total = cartTotal(r);
     var rows = ls.map(function (l) {
       return '' +
         '<div class="cline">' +
@@ -276,10 +275,39 @@
     }).join("");
 
     sheetBody.innerHTML = rows +
-      '<div class="totalrow"><span>الإجمالي</span><span class="v">' + money(total) + '</span></div>' +
-      '<p class="hint">' + esc(D.cashNote) + ' — ' + esc(D.deliveryNote) + '</p>' +
+      '<div class="totalrow"><span>الإجمالي</span><span class="v">' + money(cartTotal(r)) + '</span></div>' +
+      '<p class="hint">' + esc(D.deliveryNote) + '</p>' +
       '<button class="btn btn-primary" type="button" data-act="to-form">كمّل الطلب</button>' +
       '<button class="btn btn-ghost btn-sm" type="button" data-act="close-sheet">رجّع للقائمة</button>';
+  }
+
+  /* ---------------- order form ---------------- */
+  function paySectionHtml(total) {
+    var vc = P.vodafone || {};
+    var html = '' +
+      '<div class="pay-title">طريقة الدفع</div>' +
+      '<div class="pay-opts">' +
+        '<button type="button" class="pay-opt is-on" data-act="pay" data-pay="cash">💵 ' + esc(P.cashLabel || "كاش عند الاستلام") + '<small>الافتراضي</small></button>' +
+        (vc.enabled
+          ? '<button type="button" class="pay-opt" data-act="pay" data-pay="vodafone">📱 ' + esc(vc.label) + '<small>تحويل على المحفظة</small></button>'
+          : '') +
+      '</div>';
+
+    if (vc.enabled) {
+      html += '' +
+        '<div class="vc" id="vc-box" hidden>' +
+          '<div class="vc-num"><span>حوّل على رقم</span><strong>' + esc(vc.number) + '</strong>' +
+            '<button type="button" class="mini" data-act="copy-vc">نسخ</button></div>' +
+          '<p class="vc-hint">حوّل <b>' + money(total) + '</b> من فودافون كاش على الرقم ده' +
+            (vc.holder ? ' (باسم ' + esc(vc.holder) + ')' : '') + '، وبعدها ارفع صورة التحويل.</p>' +
+          '<label class="upload" id="shot-label" for="i-shot">📷 ارفع صورة التحويل (مطلوب)</label>' +
+          '<input id="i-shot" type="file" accept="image/*" hidden>' +
+          '<div class="shot-prev" id="shot-prev" hidden></div>' +
+          '<div class="field" style="margin-top:10px"><label for="i-ref">رقم عملية التحويل (اختياري)</label>' +
+            '<input id="i-ref" type="text" inputmode="numeric" placeholder="الرقم اللي في رسالة فودافون"></div>' +
+        '</div>';
+    }
+    return html;
   }
 
   function renderFormSheet() {
@@ -288,25 +316,62 @@
     sheetTitle.textContent = "بيانات الطلب";
     sheetBody.innerHTML = '' +
       '<div class="field" id="f-name"><label for="i-name">الاسم</label>' +
-        '<input id="i-name" type="text" autocomplete="name" placeholder="اسمك" value="">' +
+        '<input id="i-name" type="text" autocomplete="name" placeholder="اسمك">' +
         '<div class="err">اكتب اسمك</div></div>' +
       '<div class="field" id="f-phone"><label for="i-phone">رقم الموبايل</label>' +
-        '<input id="i-phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="01xxxxxxxxx" value="">' +
+        '<input id="i-phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="01xxxxxxxxx">' +
         '<div class="err">اكتب رقم موبايل صح (11 رقم يبدأ بـ 01)</div></div>' +
       '<div class="field" id="f-addr"><label for="i-addr">العنوان</label>' +
         '<textarea id="i-addr" placeholder="الشارع، رقم العمارة، علامة جنب البيت"></textarea>' +
         '<div class="err">اكتب عنوان واضح</div></div>' +
       '<div class="field"><label for="i-note">ملاحظات (اختياري)</label>' +
         '<input id="i-note" type="text" placeholder="مثلاً: من غير مخلل، الجرس بايظ"></div>' +
+      paySectionHtml(cartTotal(r)) +
       '<div class="totalrow"><span>الإجمالي</span><span class="v">' + money(cartTotal(r)) + '</span></div>' +
-      '<button class="btn btn-wa" type="button" data-act="submit">إرسال الطلب على واتساب</button>' +
+      '<button class="btn btn-primary" id="btn-send" type="button" data-act="submit">إرسال الطلب على واتساب</button>' +
       '<button class="btn btn-ghost btn-sm" type="button" data-act="open-cart">رجوع للسلة</button>' +
       '<p class="hint">هيتفتح واتساب برسالة فيها كل الطلب — ابعت الرسالة عشان الطلب يوصل.</p>';
+
+    state.pay = "cash";
+    state.shot = null;
+    updateSendBtn();
   }
 
+  function setPay(m) {
+    state.pay = m;
+    var opts = document.querySelectorAll(".pay-opt");
+    for (var i = 0; i < opts.length; i++) opts[i].classList.toggle("is-on", opts[i].getAttribute("data-pay") === m);
+    var box = document.getElementById("vc-box");
+    if (box) box.hidden = m !== "vodafone";
+    updateSendBtn();
+  }
+
+  function updateSendBtn() {
+    var b = document.getElementById("btn-send");
+    if (!b) return;
+    var need = state.pay === "vodafone" && !state.shot;
+    b.disabled = need;
+    b.textContent = need ? "ارفع صورة التحويل الأول" : "إرسال الطلب على واتساب";
+  }
+
+  function onShotPicked(input) {
+    var f = input && input.files && input.files[0];
+    if (!f) return;
+    state.shot = f;
+    if (state.shotURL) { try { URL.revokeObjectURL(state.shotURL); } catch (e) {} }
+    state.shotURL = URL.createObjectURL(f);
+    var lab = document.getElementById("shot-label");
+    if (lab) { lab.classList.add("ok"); lab.textContent = "✅ صورة التحويل اتحددت — اضغط لتغييرها"; }
+    var prev = document.getElementById("shot-prev");
+    if (prev) { prev.hidden = false; prev.innerHTML = '<img alt="صورة التحويل" src="' + state.shotURL + '">'; }
+    updateSendBtn();
+  }
+
+  /* ---------------- message ---------------- */
   function buildMessage(r, form) {
     var ls = cartLines(r);
     var total = cartTotal(r);
+    var vc = P.vodafone || {};
     var out = [];
     out.push("طلب جديد من " + D.siteName + " 🛵");
     out.push("المطعم: " + r.name);
@@ -314,7 +379,12 @@
     ls.forEach(function (l) { out.push(l.qty + " × " + l.name + " — " + (l.qty * l.price) + " ج.م"); });
     out.push("----------------");
     out.push("الإجمالي: " + total + " ج.م");
-    out.push("الدفع: كاش عند الاستلام");
+    if (form.pay === "vodafone") {
+      out.push("الدفع: " + (vc.label || "فودافون كاش") + " — في انتظار صورة التحويل");
+      if (form.ref) out.push("رقم عملية التحويل: " + form.ref);
+    } else {
+      out.push("الدفع: " + (P.cashNote || "كاش عند الاستلام"));
+    }
     out.push("----------------");
     out.push("الاسم: " + form.name);
     out.push("الموبايل: " + form.phone);
@@ -323,37 +393,53 @@
     return out.join("\n");
   }
 
-  function renderConfirmSheet(r, msg, sentTo) {
-    var target = sentTo === "restaurant" ? waLink(r.whatsapp, msg) : waLink(D.ownerWhatsApp, msg);
-    var second = "";
-    if (sentTo === "restaurant") {
-      second = '<a class="btn btn-ghost btn-sm" href="' + waLink(D.ownerWhatsApp, msg) + '" target="_blank" rel="noopener">ابعت نسخة لصاحب الموقع</a>';
-    }
-    sheetTitle.textContent = "الطلب جاهز";
-    sheetBody.innerHTML = '' +
-      '<div class="done"><div class="big">✅</div>' +
-        '<h3>' + (sentTo === "restaurant" ? "افتح واتساب وابعت الرسالة" : "الطلب راح على واتساب") + '</h3>' +
+  function renderConfirmSheet(r, msg, sentTo, pay) {
+    var vc = P.vodafone || {};
+    var ownerUrl = waLink(D.ownerWhatsApp, msg);
+    var restUrl = r.whatsapp ? waLink(r.whatsapp, msg) : "";
+    var primary = sentTo === "restaurant" ? restUrl : ownerUrl;
+    var isVoda = pay === "vodafone";
+
+    var html = '' +
+      '<div class="done"><div class="big">✓</div>' +
+        '<h3>' + (sentTo === "restaurant" ? "الطلب جاهز في واتساب" : "الطلب راح على واتساب") + '</h3>' +
         '<p>' + (sentTo === "restaurant"
-            ? "لو واتساب مفتحش، اضغط الزر تحت."
+            ? "ابعت الرسالة للمطعم عشان يبدأ يجهّز الطلب."
             : "المطعم لسه مش مربوط برقم واتساب، فالطلب بيروح لصاحب الموقع وهو يوصّله.") + '</p>' +
-      '</div>' +
-      '<div class="summary">' + esc(msg) + '</div>' +
-      '<a class="btn btn-wa" href="' + target + '" target="_blank" rel="noopener">افتح واتساب تاني</a>' +
-      second +
-      '<button class="btn btn-ghost btn-sm" type="button" data-act="copy">انسخ الطلب</button>' +
+      '</div>';
+
+    if (isVoda) {
+      html += '<div class="warn"><span>📱</span><span>الطلب مش بيتأكد غير لما صورة التحويل توصل. ابعت الصورة في نفس محادثة واتساب.</span></div>';
+      if (state.shotURL) html += '<div class="shot-prev"><img alt="صورة التحويل" src="' + state.shotURL + '"></div>';
+    }
+
+    html += '<div class="summary">' + esc(msg) + '</div>';
+
+    html += '<a class="btn btn-primary" href="' + primary + '" target="_blank" rel="noopener">' +
+      (sentTo === "restaurant" ? "افتح واتساب المطعم تاني" : "افتح واتساب تاني") + '</a>';
+
+    if (sentTo === "restaurant") {
+      html += '<a class="btn btn-ghost btn-sm" href="' + ownerUrl + '" target="_blank" rel="noopener">' +
+        (isVoda ? "ابعت الطلب وصورة التحويل لأحمد" : "ابعت نسخة لصاحب الموقع") + '</a>';
+    } else if (isVoda) {
+      html += '<a class="btn btn-ghost btn-sm" href="' + ownerUrl + '" target="_blank" rel="noopener">افتح محادثة التحويل</a>';
+    }
+
+    html += '<button class="btn btn-ghost btn-sm" type="button" data-act="copy">انسخ الطلب</button>' +
       '<button class="btn btn-primary btn-sm" type="button" data-act="new-order">طلب جديد</button>';
+
+    sheetBody.innerHTML = html;
   }
 
-  /* ---------------- actions ---------------- */
+  /* ---------------- submit ---------------- */
   function submitOrder() {
     var r = restaurant(state.rid);
     if (!r) return;
-    var name = (document.getElementById("i-name") || {}).value || "";
-    var phone = (document.getElementById("i-phone") || {}).value || "";
-    var addr = (document.getElementById("i-addr") || {}).value || "";
-    var note = (document.getElementById("i-note") || {}).value || "";
-
-    name = name.trim(); phone = phone.trim(); addr = addr.trim(); note = note.trim();
+    var name = ((document.getElementById("i-name") || {}).value || "").trim();
+    var phone = ((document.getElementById("i-phone") || {}).value || "").trim();
+    var addr = ((document.getElementById("i-addr") || {}).value || "").trim();
+    var note = ((document.getElementById("i-note") || {}).value || "").trim();
+    var ref = ((document.getElementById("i-ref") || {}).value || "").trim();
 
     var bad = false;
     function mark(fieldId, ok) {
@@ -367,9 +453,10 @@
     mark("f-addr", addr.length >= 5);
     if (bad) return;
 
+    if (state.pay === "vodafone" && !state.shot) { updateSendBtn(); return; }
     if (!cartLines(r).length) { closeSheet(); return; }
 
-    var form = { name: name, phone: phone, address: addr, note: note };
+    var form = { name: name, phone: phone, address: addr, note: note, pay: state.pay, ref: ref };
     var msg = buildMessage(r, form);
     var sentTo = r.whatsapp ? "restaurant" : "owner";
     var url = sentTo === "restaurant" ? waLink(r.whatsapp, msg) : waLink(D.ownerWhatsApp, msg);
@@ -383,7 +470,7 @@
     try { window.open(url, "_blank", "noopener"); } catch (e) { location.href = url; }
 
     openSheet("confirm", "الطلب جاهز");
-    renderConfirmSheet(r, msg, sentTo);
+    renderConfirmSheet(r, msg, sentTo, form.pay);
     syncControls();
   }
 
@@ -400,6 +487,7 @@
     document.body.removeChild(ta);
   }
 
+  /* ---------------- events ---------------- */
   document.addEventListener("click", function (e) {
     var t = e.target.closest("[data-act]");
     if (!t) return;
@@ -412,14 +500,20 @@
     if (act === "open-cart" && r) { openSheet("cart", "السلة"); renderCartSheet(); return; }
     if (act === "close-sheet") { closeSheet(); return; }
     if (act === "to-form" && r) { openSheet("form", "بيانات الطلب"); renderFormSheet(); return; }
+    if (act === "pay") { setPay(t.getAttribute("data-pay")); return; }
+    if (act === "copy-vc") { copyText((P.vodafone || {}).number || ""); t.textContent = "اتنسخ ✓"; return; }
     if (act === "submit") { submitOrder(); return; }
     if (act === "copy") { copyText(state.msg || ""); t.textContent = "اتنسخ ✓"; return; }
     if (act === "new-order") {
       closeSheet();
-      if (r) { location.hash = "#/r/" + r.id; }
+      if (r) location.hash = "#/r/" + r.id;
       window.scrollTo(0, 0);
       return;
     }
+  });
+
+  document.addEventListener("change", function (e) {
+    if (e.target && e.target.id === "i-shot") onShotPicked(e.target);
   });
 
   overlay.addEventListener("click", function (e) {
