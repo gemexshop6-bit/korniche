@@ -116,6 +116,7 @@ router.get('/orders', async (req, res) => {
         ${o.status !== 'delivered' ? `<form method="post" action="/admin/orders/${o.id}/deliver"><button class="btn ok sm" type="submit">تم التوصيل (تعديل يدوي)</button></form>` : ''}
         ${o.status !== 'cancelled' && o.status !== 'delivered' ? `<form method="post" action="/admin/orders/${o.id}/cancel"><button class="btn ghost sm" type="submit">إلغاء</button></form>` : ''}
         ${waDriver}
+        <form method="post" action="/admin/orders/${o.id}/delete" onsubmit="return confirm('متأكد إنك عايز تمسح الطلب ${U.esc(o.public_id)}؟ مش هيرجع تاني.');"><button class="btn ghost sm" type="submit">امسح الطلب</button></form>
       </div>
     </div>`;
   }).join('');
@@ -158,6 +159,13 @@ router.post('/orders/:id/assign', async (req, res) => {
 
 router.post('/orders/:id/deliver', async (req, res) => {
   await q(`update orders set status = 'delivered', delivered_at = now(), delivered_by = 'admin' where id = $1`, [Number(req.params.id)]);
+  res.redirect('/admin/orders');
+});
+
+router.post('/orders/:id/delete', async (req, res) => {
+  const id = Number(req.params.id);
+  await q('delete from order_items where order_id = $1', [id]);
+  await q('delete from orders where id = $1', [id]);
   res.redirect('/admin/orders');
 });
 
