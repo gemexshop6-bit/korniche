@@ -1,12 +1,18 @@
 const { q } = require('./db');
 const seed = require('./seed.json');
 
+const U = require('./util');
+
 async function ensureSeed() {
   for (const [key, value] of Object.entries(seed.settings)) {
     await q('insert into settings(key, value) values($1,$2) on conflict (key) do nothing', [key, value]);
   }
   const { rows } = await q('select count(*)::int as n from restaurants');
-  if (rows[0].n > 0) return false;
+  if (rows[0].n > 0) {
+    const missing = await q('select id from restaurants where token is null');
+    for (const r of missing.rows) await q('update restaurants set token = $2 where id = $1', [r.id, U.token()]);
+    return false;
+  }
   for (const r of seed.restaurants) {
     await q(
       `insert into restaurants(id,name,kind,tagline,hours,whatsapp,cover,is_open,sort)
