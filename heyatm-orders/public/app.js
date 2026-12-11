@@ -6,7 +6,7 @@
 
   var D = window.VILLAGE_DATA;
   var P = D.payment || {};
-  var CART_KEY = "village_cart_v1";
+  var CART_KEY = "village_cart_v2";
 
   var app = document.getElementById("app");
   var overlay = document.getElementById("sheet-overlay");
